@@ -14,8 +14,6 @@ public struct RunRecorder: Sendable {
         case paused(time: Double)
         case resumed(time: Double)
         case finished(time: Double)
-        /// Health has the workout, but maybe not its route yet.
-        case savedToHealth(UUID)
     }
 
     public enum State: Equatable, Sendable {
@@ -33,8 +31,6 @@ public struct RunRecorder: Sendable {
     /// The way so far, for the map. Full pieces never change again, so a map
     /// only has to redraw the last one.
     public private(set) var trail: [[RouteTrack.Place]] = []
-    /// The workout Health saved this as.
-    public private(set) var healthID: UUID?
     /// The time of the newest event.
     public private(set) var lastTime = 0.0
 
@@ -68,10 +64,9 @@ public struct RunRecorder: Sendable {
     }
 
     public mutating func apply(_ event: Event) {
-        if case .savedToHealth(let id) = event { healthID = id }
         guard state != .finished else { return }
         switch event {
-        case .started, .savedToHealth:
+        case .started:
             break
         case .location(let point):
             // GPS can repeat an old position when it starts.

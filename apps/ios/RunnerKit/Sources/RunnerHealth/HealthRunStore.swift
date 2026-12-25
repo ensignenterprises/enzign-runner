@@ -4,7 +4,7 @@ import Foundation
 import HealthKit
 import RunnerCore
 
-/// Reads runs and hikes from Apple Health. It never writes to Health.
+/// Reads runs and hikes from Apple Health. `HealthRunWriter` writes them.
 public struct HealthRunStore: Sendable {
     public enum Failure: Error {
         case runNotFound
@@ -27,7 +27,9 @@ public struct HealthRunStore: Sendable {
         try await store.statusForAuthorizationRequest(toShare: [], read: Self.readTypes) == .shouldRequest
     }
 
-    private static let readTypes: Set<HKObjectType> = [
+    /// Reading only. Asking for more here would hide the list from everyone who
+    /// already answered, until they answer again.
+    static let readTypes: Set<HKObjectType> = [
         HKObjectType.workoutType(),
         HKSeriesType.workoutRoute(),
         HKQuantityType(.heartRate),
@@ -52,7 +54,7 @@ public struct HealthRunStore: Sendable {
         return try await query.result(for: store).map { workout in
             HealthRun(
                 id: workout.uuid, activity: workout.activity, startedAt: workout.startDate, time: workout.duration,
-                distance: workout.runningDistance, weather: workout.weather
+                distance: workout.runningDistance, weather: workout.weather, recordedID: workout.recordedID
             )
         }
     }
@@ -88,7 +90,12 @@ public struct HealthRunStore: Sendable {
 
     private func workout(_ id: UUID) async throws -> HKWorkout {
         let query = HKSampleQueryDescriptor(
-            predicates: [.workout(HKQuery.predicateForObject(with: id))],
+            // A run recorded here gets a new id in Health, and a screen may
+            // still have the old one.
+            predicates: [.workout(NSCompoundPredicate(orPredicateWithSubpredicates: [
+                HKQuery.predicateForObject(with: id),
+                HKQuery.predicateForObjects(withMetadataKey: HKMetadataKeyExternalUUID, allowedValues: [id.uuidString]),
+            ]))],
             sortDescriptors: [SortDescriptor(\.startDate)],
             limit: 1
         )

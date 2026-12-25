@@ -1,0 +1,26 @@
+import XCTest
+
+extension XCTestCase {
+    @MainActor func launch(_ arguments: [String]) -> XCUIApplication {
+        let app = XCUIApplication()
+        app.launchArguments = arguments
+        app.launch()
+        return app
+    }
+
+    /// Saves to the folder CI uploads, when there is one.
+    @MainActor func save(_ name: String) {
+        guard let folder = ProcessInfo.processInfo.environment["SCREENSHOTS"] else { return }
+        // Let animations finish.
+        sleep(1)
+        let file = URL(filePath: folder).appending(path: "\(name).png")
+        try? XCUIScreen.main.screenshot().pngRepresentation.write(to: file)
+    }
+
+    /// Gives Apple's map images time to load. They can differ between runs, so
+    /// nothing checks them.
+    @MainActor func saveMap(_ name: String) {
+        sleep(4)
+        save(name)
+    }
+}

@@ -120,27 +120,4 @@ final class FlowTests: XCTestCase {
         // Let the page come back.
         sleep(1)
     }
-
-    /// Gives Apple's map images time to load. They can differ between runs, so
-    /// nothing checks them.
-    @MainActor private func saveMap(_ name: String) {
-        sleep(4)
-        save(name)
-    }
-
-    @MainActor private func launch(_ arguments: [String]) -> XCUIApplication {
-        let app = XCUIApplication()
-        app.launchArguments = arguments
-        app.launch()
-        return app
-    }
-
-    /// Saves to the folder CI uploads, when there is one.
-    @MainActor private func save(_ name: String) {
-        guard let folder = ProcessInfo.processInfo.environment["SCREENSHOTS"] else { return }
-        // Let animations finish.
-        sleep(1)
-        let file = URL(filePath: folder).appending(path: "\(name).png")
-        try? XCUIScreen.main.screenshot().pngRepresentation.write(to: file)
-    }
 }

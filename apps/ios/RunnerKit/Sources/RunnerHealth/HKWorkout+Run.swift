@@ -6,6 +6,12 @@ import RunnerCore
 extension HKWorkout {
     var activity: Activity { workoutActivityType == .hiking ? .hike : .run }
 
+    /// Set by this app. Other apps use the same field for ids of their own,
+    /// which match nothing here.
+    var recordedID: UUID? {
+        (metadata?[HKMetadataKeyExternalUUID] as? String).flatMap(UUID.init)
+    }
+
     var isIndoor: Bool { metadata?[HKMetadataKeyIndoorWorkout] as? Bool ?? false }
 
     var runningDistance: Double? {

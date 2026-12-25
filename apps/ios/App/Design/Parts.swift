@@ -113,6 +113,8 @@ struct EmptyStateView: View {
     let icon: String
     let action: String
     var text: String?
+    /// False when another button is the gold one.
+    var isMain = true
     let perform: () -> Void
 
     var body: some View {
@@ -122,10 +124,11 @@ struct EmptyStateView: View {
             Button(action: perform) {
                 Text(action)
                     .fontWeight(.medium)
-                    .foregroundStyle(Theme.onGold)
+                    .foregroundStyle(isMain ? Theme.onGold : Theme.ink)
                     .padding(.horizontal, 24)
                     .frame(minHeight: 48)
-                    .background(Theme.gold, in: .capsule)
+                    .background(isMain ? Theme.gold : .clear, in: .capsule)
+                    .overlay { if !isMain { Capsule().stroke(Theme.lineStrong) } }
             }
             .buttonStyle(.plain)
         }

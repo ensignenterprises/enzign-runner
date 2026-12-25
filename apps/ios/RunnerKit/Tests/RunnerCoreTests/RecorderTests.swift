@@ -206,12 +206,11 @@ private func isClose(_ value: Double?, _ expected: Double, within tolerance: Dou
         #expect(shelf.items().isEmpty)
     }
 
-    @Test func rememberingHealthSurvivesTheFinish() throws {
+    @Test func removesARun() throws {
         defer { try? FileManager.default.removeItem(at: shelf.folder) }
-        let id = UUID(), workout = UUID()
-        let journal = try shelf.journal(id)
-        for event in events(loop.recording()) + [.savedToHealth(workout)] { journal.add(event) }
-        #expect(shelf.item(id)?.recorder.healthID == workout)
+        let id = UUID()
+        try shelf.journal(id).add(.started(.hike, at: .now))
+        #expect(shelf.items().count == 1)
         try shelf.remove(id)
         #expect(shelf.items().isEmpty)
     }

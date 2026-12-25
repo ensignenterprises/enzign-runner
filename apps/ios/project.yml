@@ -41,12 +41,15 @@ targets:
         SUPPORTS_MACCATALYST: "NO"
         SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD: "NO"
         SUPPORTS_XR_DESIGNED_FOR_IPHONE_IPAD: "NO"
+        # Xcode adds the generated keys below to this file.
         GENERATE_INFOPLIST_FILE: "YES"
+        INFOPLIST_FILE: Support/Info.plist
         INFOPLIST_KEY_CFBundleDisplayName: Enzign Runner
         INFOPLIST_KEY_LSApplicationCategoryType: public.app-category.healthcare-fitness
         INFOPLIST_KEY_NSHealthShareUsageDescription: Show your runs and hikes with their routes, heart rate and calories. This app never uploads them.
-        # The app never asks to write, but Apple can reject an upload without this text.
-        INFOPLIST_KEY_NSHealthUpdateUsageDescription: Enzign Runner doesn't change anything in Health.
+        INFOPLIST_KEY_NSHealthUpdateUsageDescription: Save the runs and hikes you record here, with their distance and route.
+        INFOPLIST_KEY_NSLocationWhenInUseUsageDescription: Record your route, distance and pace, also while the screen is locked. This app never uploads them.
+        INFOPLIST_KEY_NSMotionUsageDescription: Measure how far you climb with the barometer.
         INFOPLIST_KEY_ITSAppUsesNonExemptEncryption: "NO"
         INFOPLIST_KEY_UILaunchScreen_Generation: "YES"
         INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone: UIInterfaceOrientationPortrait
