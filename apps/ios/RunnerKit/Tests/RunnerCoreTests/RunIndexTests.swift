@@ -427,15 +427,74 @@ extension RunIndex {
         #expect(await health.reads.count == 3)
     }
 
-    @Test func anOldRunWithoutARouteIsReadOnce() async {
-        var recording = recorded(today - 3 * day), treadmill = recorded(today)
-        recording.route = []
+    /// Back from a trip, the watch sends its runs first and their routes later.
+    @Test func aRunThatArrivesLateCanStillGetItsRoute() async {
+        var bare = recorded(today - 3 * day)
+        let whole = bare
+        bare.route = []
+        let old = (1...10).map { number in
+            var recording = recorded(today - Double(60 + number) * day)
+            recording.route = []
+            return recording
+        }
+        let health = FakeHealth([bare] + old), trip = health.list[0], clock = Clock()
+        let index = RunIndex(folder: folder.url, version: 1) { clock.date }
+        await index.update(with: Array(health.list.dropFirst()), isComplete: true)
+        await index.build(health)
+        clock.advance(by: hour)
+        await index.update(with: health.list, isComplete: true)
+        await index.build(health)
+        clock.advance(by: hour)
+        await health.set(trip.id, whole)
+        await index.build(health)
+        #expect(await index.history().summaries[trip.id]?.hasRoute == true)
+    }
+
+    /// Without permission for routes, Health gives none and no error.
+    @Test func routesComeOnceTheyAreAllowed() async {
+        let whole = (0..<12).map { recorded(today - Double(60 + $0) * day) }
+        let health = FakeHealth(whole.map { recording in
+            var recording = recording
+            recording.route = []
+            return recording
+        })
+        await folder.index().update(with: health.list, isComplete: true)
+        await folder.index().build(health)
+        #expect(await folder.index().history().summaries.values.allSatisfy { !$0.hasRoute })
+        await health.forgetReads()
+
+        for (run, recording) in zip(health.list, whole) { await health.set(run.id, recording) }
+        let index = folder.index(at: today + 2 * day)
+        await index.build(health)
+        #expect(await index.history().summaries.values.allSatisfy(\.hasRoute))
+        #expect(await health.reads.count == 12)
+        await index.build(health)
+        #expect(await health.reads.count == 12)
+    }
+
+    @Test func aFewOldRunsWithoutARouteAreLookedAtEachTime() async {
+        var treadmill = recorded(today)
         treadmill.route = []
         treadmill.isIndoor = true
-        let health = FakeHealth([treadmill, recording]), index = folder.index()
+        let old = (0..<12).map { number in
+            var recording = recorded(today - Double(60 + number) * day)
+            recording.route = []
+            return recording
+        }
+        let health = FakeHealth([treadmill] + old), clock = Clock()
+        let index = RunIndex(folder: folder.url, version: 1) { clock.date }
         await index.update(with: health.list, isComplete: true)
-        for _ in 0..<3 { await index.build(health) }
-        #expect(await health.reads.count == 2)
+        await index.build(health)
+        let history = await index.history()
+        await health.forgetReads()
+        for start in 1...3 {
+            clock.advance(by: hour)
+            await index.build(health)
+            #expect(await health.reads.count == 5 * start)
+        }
+        // They take turns, and a treadmill has no route to wait for.
+        #expect(await Set(health.reads) == Set(health.list.dropFirst().map(\.id)))
+        #expect(await index.history().revision == history.revision)
     }
 
     // MARK: One run, two ids
@@ -448,8 +507,8 @@ extension RunIndex {
         await index.update(with: before, isComplete: true)
         await index.build(health)
         var choices = RunChoices()
-        choices.mark(own, asRace: true)
-        choices.reject(own, over: 400)
+        choices.mark([own], over: 1000, asRace: true)
+        choices.reject([own], over: 400)
         let records = await index.history().records(choices)
 
         let saved = listed(recording, recordedID: id)
@@ -465,7 +524,7 @@ extension RunIndex {
             #expect(now.distances == records.distances)
             #expect(now.best(400).map(\.run) == [health.list[0].id])
             #expect(now.best(1000).count == 2)
-            #expect(choices.isRace(saved))
+            #expect(choices.isRace([saved], over: 1000))
         }
         #expect(await index.routes(of: [saved], hidingEnds: false).count == 1)
         #expect(folder.files.count == 5)
@@ -506,13 +565,94 @@ extension RunIndex {
         #expect(history.records(RunChoices()).best(1000).count == 2)
         #expect(history.climb(in: DateInterval(start: today, duration: day)) == history.summaries[health.list[1].id]?.climb)
 
+        // Both copies lead to the one that counts, with what was decided on either.
+        let copies = [health.list[1], health.list[0]]
+        #expect(copies.allSatisfy { history.copies(of: $0) == copies })
+        #expect(history.copies(of: health.list[2]) == [health.list[2]])
+        var choices = RunChoices()
+        choices.reject([health.list[0]], over: 1000)
+        #expect(history.records(choices).best(1000).map(\.run) == [health.list[2].id])
+        #expect(history.rejected(choices).map(\.run) == [health.list[1].id])
+
         // Without the better one, the other counts and is read.
         await index.update(with: [health.list[0], health.list[2]], isComplete: true)
         await index.build(health)
         #expect(await index.history().summaries[health.list[0].id] != nil)
     }
 
+    /// Another app often saves the same run without its route, and a few
+    /// seconds longer.
+    @Test func theCopyWithARouteCounts() async throws {
+        let watch = recorded(), other = recorded(today - day)
+        var app = watch
+        app.route = []
+        app.elapsed += 6
+        let health = FakeHealth([app, watch, other]), index = folder.index(), steps = Steps()
+        await index.update(with: health.list, isComplete: true)
+        await index.build(hidingEndsWith: key, reading: { try await health.read($0) }, onProgress: { await steps.add($0) })
+        #expect(await health.reads == health.list.map(\.id))
+        #expect(await steps.all == [0, 1, 2].map { .init(done: $0, total: 2) })
+        for index in [index, folder.index()] {
+            let history = await index.history()
+            #expect(history.runs == Array(health.list.dropFirst()) && history.progress == .init(done: 2, total: 2))
+            #expect(history.records(RunChoices()).best(1000).count == 2 && history.mostClimb != nil)
+            #expect(await index.routes(of: history.runs, hidingEnds: false).count == 2)
+        }
+        await health.forgetReads()
+        await index.build(health)
+        #expect(await !health.reads.contains(health.list[1].id))
+    }
+
+    @Test func aCopyOfHalfTheRunNeverCounts() async {
+        var watch = recorded()
+        let half = recorded(meters: 750)
+        watch.route = []
+        let health = FakeHealth([watch, half]), index = folder.index()
+        await index.update(with: health.list, isComplete: true)
+        await index.build(health)
+        #expect(await index.history().runs == [health.list[0]])
+        #expect(await health.reads == [health.list[0].id])
+    }
+
+    @Test func aTreadmillRunHasNoRouteInAnyCopy() async {
+        var treadmill = recorded()
+        // The phone saw the gym's walls.
+        let phone = recorded(today + 5)
+        (treadmill.route, treadmill.isIndoor) = ([], true)
+        treadmill.elapsed += 6
+        let health = FakeHealth([phone, treadmill]), index = folder.index()
+        await index.update(with: health.list, isComplete: true)
+        await index.build(health)
+        #expect(await index.history().runs == [health.list[1]])
+    }
+
     // MARK: Routes
+
+    /// Starts 4 km south, so it runs past where the others start.
+    private var passing: RunRecording {
+        var recording = recorded(today - 2 * day, meters: 8000)
+        for index in recording.route.indices { recording.route[index].latitude -= 4000 / 111_195 }
+        return recording
+    }
+
+    @Test(arguments: [false, true]) func hidesWhereEveryRunStarts(hasPoorGPS: Bool) async throws {
+        var home = recorded(meters: 3000)
+        // A place now and then is too little to be sure of the start.
+        if hasPoorGPS { home.route = home.route.enumerated().filter { $0.offset % 40 == 0 }.map(\.element) }
+        let recordings = [home, passing], health = FakeHealth(recordings), index = folder.index()
+        await index.update(with: health.list, isComplete: true)
+        await index.build(health)
+        #expect(await index.routes(of: health.list, hidingEnds: false).count == 2)
+        // Also when a filter leaves out the run that starts there.
+        for shown in [health.list, [health.list[1]]] {
+            let map = VisitMap(await index.routes(of: shown, hidingEnds: true)), lines = map.lines()
+            #expect(map.ids.contains(health.list[1].id))
+            let drawn = try #require(RouteTrack(lines: lines.map(\.places)))
+            for end in try recordings.flatMap({ [try #require($0.route.first), try #require($0.route.last)] }) {
+                #expect(try #require(drawn.nearest(latitude: end.latitude, longitude: end.longitude)).away > 200)
+            }
+        }
+    }
 
     @Test func hidesTheEndsOnTheMap() async throws {
         let long = recorded(meters: 4000), short = recorded(today - day)
@@ -593,7 +733,7 @@ private final class Clock: @unchecked Sendable {
         // A tunnel.
         recording.route.removeAll { $0.time > 200 && $0.time < 260 }
         let run = RunAnalysis(recording), whole = try #require(RouteTrack(recording, run))
-        let light = try #require(LightRoute(recording, run, key: key)?.track(hidingEnds: false))
+        let light = try #require(LightRoute(recording, run)?.track)
         #expect(whole.lines.count == 3 && light.lines.count == 3)
         for (line, full) in zip(light.lines, whole.lines) {
             #expect(line.count < full.count / 5)

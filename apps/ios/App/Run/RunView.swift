@@ -8,6 +8,8 @@ struct RunView: View {
     /// The part that holds a record, lit when the page opens.
     let effort: BestEffort?
     let isRace: Bool
+    /// How the page opens. Its eye button still shows them.
+    let hidesEnds: Bool
     @State private var model = RunModel()
     @State private var isSharing = false
     private let format = RunFormat.current
@@ -22,7 +24,7 @@ struct RunView: View {
                     Task { await model.load(run.id, from: source) }
                 }
             case .ready(let loaded):
-                RunDetails(loaded: loaded, format: format, effort: effort, isRace: isRace)
+                RunDetails(loaded: loaded, format: format, effort: effort, isRace: isRace, hidesEnds: hidesEnds)
                     .navigationDestination(isPresented: $isSharing) { ShareView(loaded: loaded, format: format) }
                     .toolbar { shareButton }
             }
@@ -69,16 +71,17 @@ private struct RunDetails: View {
     @State private var cursor: Double?
     @State private var touch: Double?
     @State private var metric = Metric.pace
-    @State private var hidesEnds = false
+    @State private var hidesEnds: Bool
     @State private var isReplaying = false
     @State private var isPastMap = false
 
-    init(loaded: RunModel.Loaded, format: RunFormat, effort: BestEffort?, isRace: Bool) {
+    init(loaded: RunModel.Loaded, format: RunFormat, effort: BestEffort?, isRace: Bool, hidesEnds: Bool) {
         self.loaded = loaded
         self.format = format
         self.isRace = isRace
         record = effort.map { ($0, loaded.analysis.stretch(of: $0)) }
         _selected = State(initialValue: record?.stretch)
+        _hidesEnds = State(initialValue: hidesEnds)
     }
 
     private var run: RunAnalysis { loaded.analysis }

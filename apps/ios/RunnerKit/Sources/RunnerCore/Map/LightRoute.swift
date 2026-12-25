@@ -7,24 +7,16 @@ struct LightRoute: Codable, Equatable, Sendable {
     static let step = 20.0
 
     /// Each line as packed places, because there can be a million of them.
-    private let whole: [Data]
-    /// The same route without the area around the start and finish. Nil when
-    /// the phone's privacy key couldn't be read.
-    private let shown: [Data]?
+    private let lines: [Data]
 
     /// Nil when there is no route to draw.
-    init?(_ recording: RunRecording, _ run: RunAnalysis, key: PrivacyKey?) {
+    init?(_ recording: RunRecording, _ run: RunAnalysis) {
         guard let track = RouteTrack(recording, run) else { return nil }
-        whole = Self.packed(track)
-        shown = key.map { key in RouteTrack(recording, run, hidingEndsWith: key).map(Self.packed) ?? [] }
+        lines = Self.packed(track)
     }
 
-    var knowsEnds: Bool { shown != nil }
-
-    /// Nil when nothing is left to draw, or it isn't known what to hide.
-    func track(hidingEnds: Bool) -> RouteTrack? {
-        RouteTrack(lines: ((hidingEnds ? shown : whole) ?? []).map(Self.unpacked))
-    }
+    /// Nil when nothing is left to draw.
+    var track: RouteTrack? { RouteTrack(lines: lines.map(Self.unpacked)) }
 
     private static func packed(_ track: RouteTrack) -> [Data] {
         track.lines.map { line in

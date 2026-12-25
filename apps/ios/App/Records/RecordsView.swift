@@ -29,7 +29,7 @@ struct RecordsView: View {
     }
 
     private func row(_ record: Records.Record, of run: HealthRun) -> some View {
-        let isRace = model.choices.isRace(run), effort = record.effort
+        let effort = record.effort, isRace = model.isRace(run, over: effort.distance)
         let line = RecordLine(record, isRace: isRace, format: format)
         return NavigationLink(value: Page.run(run, effort: effort)) { line }
             .buttonStyle(.plain)
@@ -37,10 +37,10 @@ struct RecordsView: View {
             .accessibilityValue("\(isRace ? "Race" : "Training"), \(line.details)")
             .accessibilityIdentifier("record")
             .contextMenu {
-                Button { model.change { $0.mark(run, asRace: !isRace) } } label: {
+                Button { model.mark(run, over: effort.distance, asRace: !isRace) } label: {
                     Label(isRace ? "Training" : "Race", image: isRace ? "Icons/timer" : "Icons/medal")
                 }
-                Button(role: .destructive) { model.change { $0.reject(run, over: effort.distance) } } label: {
+                Button(role: .destructive) { model.reject(run, over: effort.distance) } label: {
                     Label("Wrong", image: "Icons/x")
                 }
             }
@@ -63,9 +63,9 @@ struct RecordsView: View {
     }
 
     private func rejectedRow(_ record: Records.Record, of run: HealthRun) -> some View {
-        var line = RecordLine(record, isRace: model.choices.isRace(run), format: format)
+        var line = RecordLine(record, isRace: model.isRace(run, over: record.effort.distance), format: format)
         line.icon = "rotate-ccw"
-        return Button { model.change { $0.restore(run, over: record.effort.distance) } } label: { line.opacity(0.7) }
+        return Button { model.restore(run, over: record.effort.distance) } label: { line.opacity(0.7) }
             .buttonStyle(.plain)
             .accessibilityLabel("Bring back \(line.name)")
             .accessibilityValue(line.details)
@@ -85,7 +85,7 @@ struct RecordsView: View {
                 icon: "mountain", name: "Most climbed", showsName: false, value: format.height(meters), date: run.startedAt
             ))
         }
-        if let (week, meters) = model.history.biggestWeek() {
+        if let (week, meters) = model.biggestWeek {
             let line = RecordLine(
                 icon: "calendar-check", name: "Biggest week", showsName: false, value: format.total(meters), date: week.start
             )

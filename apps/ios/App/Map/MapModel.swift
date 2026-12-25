@@ -49,8 +49,7 @@ final class MapModel {
         let known = history.history, filter = filter
         // Zero means that nothing was loaded yet, not that there are no runs.
         guard known.revision > 0, drawing?.filter != filter || drawing?.revision != known.revision else { return }
-        let new = await Self.draw(filter, known, with: history)
-        guard !Task.isCancelled else { return }
+        guard let new = await Self.draw(filter, known, with: history), !Task.isCancelled else { return }
         if drawing?.filter != filter { wasMoved = false }
         drawing = new
         version += 1
@@ -73,13 +72,16 @@ final class MapModel {
 
     func showAll() { spot = nil }
 
-    /// Off the main thread, because years of runs take a while.
+    /// Off the main thread, because years of runs take a while. Nil once nobody
+    /// waits for it anymore.
     private nonisolated static func draw(
         _ filter: VisitFilter, _ known: RunHistory, with history: HistoryModel
-    ) async -> Drawing {
+    ) async -> Drawing? {
         let runs = filter.runs(in: known.runs)
         let map = await history.visitMap(of: runs, hidingEnds: filter.hidesEnds)
+        guard !Task.isCancelled else { return nil }
         let streets = map.lines(), ids = Set(map.ids)
+        guard !Task.isCancelled else { return nil }
         return Drawing(
             filter: filter, revision: known.revision, map: map, streets: streets,
             // The ones passed most often go on top.

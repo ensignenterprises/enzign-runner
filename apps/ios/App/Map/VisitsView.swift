@@ -121,7 +121,7 @@ struct VisitsView: View {
                 .overlay { RoundedRectangle(cornerRadius: 8).stroke(year == nil ? Theme.line : Theme.lineStrong) }
             }
             .accessibilityLabel("Year")
-            .accessibilityValue(year.map { "\($0)" } ?? "All years")
+            .accessibilityValue(year.map { String($0) } ?? "All years")
         }
     }
 
@@ -143,7 +143,7 @@ struct VisitsView: View {
             ScrollView {
                 LazyVStack(spacing: 0) {
                     ForEach(model.runs) { run in
-                        NavigationLink(value: Page.run(run)) {
+                        NavigationLink(value: Page.run(run, hidesEnds: model.filter.hidesEnds)) {
                             // The outline would show the ends that are hidden above it.
                             RunRow(
                                 run: run, outline: model.filter.hidesEnds ? nil : activity.outlines[run.id],

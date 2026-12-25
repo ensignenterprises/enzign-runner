@@ -7,6 +7,14 @@ public struct RunSummary: Codable, Equatable, Sendable {
     /// summaries are then made again.
     public static let currentVersion = 1
 
+    /// What a map that hides starts and finishes leaves out, of this run and of
+    /// any other that passes there. Real coordinates, so never share them.
+    struct Ends: Codable, Equatable, Sendable {
+        var areas: [HiddenAreas.Area] = []
+        /// Nobody can say where the run started, so all of it is hidden.
+        var isUnknown = false
+    }
+
     /// The run as it was when it was read.
     public internal(set) var run: HealthRun
     /// Meters. Nil when the height isn't known.
@@ -17,8 +25,8 @@ public struct RunSummary: Codable, Equatable, Sendable {
     public let hasRoute: Bool
 
     var version: Int
-    /// See `LightRoute.knowsEnds`.
-    let knowsEnds: Bool
+    /// Nil when the phone's privacy key couldn't be read.
+    let ends: Ends?
     let isIndoor: Bool
     var readAt: Date
 
@@ -27,11 +35,11 @@ public struct RunSummary: Codable, Equatable, Sendable {
         _ run: HealthRun, from recording: RunRecording, key: PrivacyKey?, version: Int, at now: Date
     ) -> (summary: RunSummary, route: LightRoute?) {
         let analysis = RunAnalysis(recording)
-        let route = LightRoute(recording, analysis, key: key)
+        let route = LightRoute(recording, analysis)
         let summary = RunSummary(
             run: run, climb: analysis.total.gain, movingTime: analysis.total.movingTime,
             efforts: analysis.bestEfforts(), hasRoute: route != nil, version: version,
-            knowsEnds: route?.knowsEnds ?? true, isIndoor: recording.isIndoor, readAt: now
+            ends: route == nil ? Ends() : key.map { Ends(recording, key: $0) }, isIndoor: recording.isIndoor, readAt: now
         )
         return (summary, route)
     }
@@ -44,10 +52,15 @@ public struct RunSummary: Codable, Equatable, Sendable {
             || abs(run.startedAt.timeIntervalSince(now.startedAt)) > 1
     }
 
-    /// A watch sends the route after the run itself, so one without a route
-    /// that was read within a day may still get it.
-    var mayGetRoute: Bool {
-        !hasRoute && !isIndoor && readAt.timeIntervalSince(run.startedAt) < run.time + 86_400
+    /// Whether a route is missing that Health may still have.
+    var lacksRoute: Bool { !hasRoute && !isIndoor }
+
+    /// A watch sends the route after the run itself, so one that was read
+    /// without it within a day of showing up may still get it. Runs that were
+    /// old by then came with Health, and there can be hundreds of those.
+    func mayGetRoute(firstSeen: Date) -> Bool {
+        lacksRoute && readAt.timeIntervalSince(firstSeen) < 86_400
+            && firstSeen.timeIntervalSince(run.startedAt) < 30 * 86_400
     }
 
     /// Whether nothing changed but the time it was read.
@@ -55,5 +68,16 @@ public struct RunSummary: Codable, Equatable, Sendable {
         var other = other
         other.readAt = readAt
         return self == other
+    }
+}
+
+extension RunSummary.Ends {
+    init(_ recording: RunRecording, key: PrivacyKey) {
+        let clock = ActiveClock(elapsed: max(0, recording.elapsed), pauses: recording.pauses)
+        let hidden = HiddenPlaces(recording, route: recording.cleanRoute(clock), clock: clock, key: key)
+        isUnknown = hidden.isUnknown
+        areas = hidden.circles.map {
+            HiddenAreas.Area(latitude: $0.center.latitude, longitude: $0.center.longitude, radius: $0.radius)
+        }
     }
 }

@@ -109,11 +109,13 @@ public struct RunFormat: Sendable {
     public func energy(_ kilocalories: Double) -> String { "\(grouped(kilocalories)) cal" }
 
     private func whole(_ value: Double) -> Int { Int(value.rounded()) }
-    /// With a comma for thousands.
+    /// With a comma every three digits.
     private func grouped(_ value: Double) -> String {
         let number = whole(value), digits = String(abs(number))
-        let split = max(0, digits.count - 3)
-        let text = split > 0 ? "\(digits.prefix(split)),\(digits.suffix(3))" : digits
+        let text = digits.enumerated().reduce(into: "") { text, digit in
+            if digit.offset > 0, (digits.count - digit.offset) % 3 == 0 { text += "," }
+            text.append(digit.element)
+        }
         return number < 0 ? "-\(text)" : text
     }
 

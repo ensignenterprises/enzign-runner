@@ -55,6 +55,8 @@ import Testing
         #expect(kilometers.total(99_960) == "100 km" && kilometers.total(2_204_300) == "2,204 km")
         #expect(miles.goal(20 * 1609.344) == "20 mi" && miles.goal(30_000) == "19 mi")
         #expect(kilometers.totalDuration(0) == "0 min" && kilometers.totalDuration(3599) == "1 h 0 min")
+        #expect(kilometers.height(1_234_567) == "1,234,567 m" && kilometers.height(-1_000_005) == "-1,000,005 m")
+        #expect(kilometers.height(999) == "999 m" && kilometers.height(100_000) == "100,000 m")
         #expect(kilometers.totalDuration(25_500) == "7 h 5 min" && kilometers.totalDuration(4_356_000) == "1,210 h")
     }
 

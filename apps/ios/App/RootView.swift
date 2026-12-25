@@ -3,8 +3,9 @@ import SwiftUI
 
 /// What opens on top of the first screen.
 enum Page: Hashable {
-    /// The effort is the part of the run to light up.
-    case run(HealthRun, effort: BestEffort? = nil)
+    /// The effort is the part of the run to light up. A map that hides starts
+    /// and finishes opens the run without them too.
+    case run(HealthRun, effort: BestEffort? = nil, hidesEnds: Bool = false)
     case records
 }
 
@@ -17,8 +18,6 @@ struct RootView: View {
     @State private var tab = RootTab.activity
     @State private var map = MapModel()
     @State private var path: [Page] = []
-    /// When the app was last opened. A new day needs new totals.
-    @State private var now = Date.now
     @Environment(\.scenePhase) private var scenePhase
 
     var body: some View {
@@ -29,8 +28,11 @@ struct RootView: View {
                 .background(Theme.paper)
                 .navigationDestination(for: Page.self) { page in
                     switch page {
-                    case .run(let run, let effort):
-                        RunView(run: run, source: activity.source, effort: effort, isRace: history.choices.isRace(run))
+                    case .run(let run, let effort, let hidesEnds):
+                        RunView(
+                            run: run, source: activity.source, effort: effort,
+                            isRace: effort.map { history.isRace(run, over: $0.distance) } ?? false, hidesEnds: hidesEnds
+                        )
                     case .records:
                         RecordsView(model: history)
                     }
@@ -41,7 +43,6 @@ struct RootView: View {
             if scenePhase == .background { history.pause() }
             // During a run the list is out of sight, and reading it costs battery.
             guard scenePhase == .active, !record.isOpen else { return }
-            now = .now
             history.refresh()
             await activity.refresh()
             let before = activity.runs
@@ -68,7 +69,7 @@ struct RootView: View {
     private var tabs: some View {
         ZStack {
             // Stays, so it keeps its place in the list.
-            ActivityView(model: activity, history: history, now: now)
+            ActivityView(model: activity, history: history)
                 .opacity(tab == .activity ? 1 : 0)
                 .accessibilityHidden(tab != .activity)
             // Apple sees which area a map shows, so it loads only when it's open.

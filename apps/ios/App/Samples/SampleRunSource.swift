@@ -70,13 +70,18 @@ struct SampleRunSource: RunSource {
         let even = Leg(meters: 4760, grade: 0, speed: 3.3, bpm: 155, burn: 12)
         let reservoir = Self.record(.run, [even], along: .reservoir, laps: 2)
         let usual = [long, short, reservoir, short, threeLaps, short, short]
-        samples = (0..<56).map { index in
+        let recent = (0..<56).map { index in
             // They get faster over the months, with good and bad days.
             let trend = 1 + 0.003 * Double(index) + 0.04 * sin(Double(index) * 2.1)
             // One hike, and the reservoir is new, so the map shows some places once or twice.
             let outing = index == 9 ? hike : index > 16 && index % 7 == 2 ? short : usual[index % 7]
             return sample(outing, daysAgo: 2.3 * Double(index), slowdown: trend)
-        } + [385.0, 392, 410].map { sample(short, daysAgo: $0, slowdown: 1.3) }
+        }
+        let old = [385.0, 392, 410].map { sample(short, daysAgo: $0, slowdown: 1.3) }
+        // Never far from its start, so a map that hides starts shows nothing of it.
+        let easy = Leg(meters: 450, grade: 0, speed: 3, bpm: 140, burn: 11)
+        let brief = sample(Self.record(.run, [easy], along: .short, laps: 0.1), daysAgo: 411)
+        samples = recent + old + [brief]
     }
 
     func needsAccess() async throws -> Bool { false }

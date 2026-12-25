@@ -57,11 +57,12 @@ public struct VisitMap: Sendable {
     /// The runs that crossed each square, as positions in `ids`.
     private var visits: [Cell: [Int]] = [:]
 
-    /// Leave duplicates out first, or one run counts as two visits.
+    /// Leave duplicates out first, or one run counts as two visits. When its
+    /// task is cancelled it stops early, and then the map isn't complete.
     public init(_ runs: [(id: UUID, track: RouteTrack)]) {
         ids = runs.map(\.id)
         tracks = runs.map(\.track)
-        for (index, track) in tracks.enumerated() {
+        for (index, track) in tracks.enumerated() where !Task.isCancelled {
             for line in track.lines {
                 for place in Self.even(line) {
                     let cell = Cell(latitude: place.latitude, longitude: place.longitude)
@@ -97,6 +98,7 @@ public struct VisitMap: Sendable {
     }
 
     /// Lines to draw. A street is drawn once, by the first run that took it.
+    /// Some are missing when the task is cancelled.
     public func lines() -> [Line] {
         var lines: [Line] = [], levels: [Cell: Level] = [:]
         // One place on the lines so far for each square they cross, and every
@@ -109,7 +111,7 @@ public struct VisitMap: Sendable {
             return Cell(latitude: place.latitude, longitude: place.longitude).block
                 .compactMap { drawn[$0] }.min { away($0) < away($1) }.map { [$0] } ?? []
         }
-        for track in tracks {
+        for track in tracks where !Task.isCancelled {
             var own: [Cell: RouteTrack.Place] = [:]
             for line in track.lines {
                 var open: Line?, passing: RouteTrack.Place?

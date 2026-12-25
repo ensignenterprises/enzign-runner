@@ -211,7 +211,7 @@ extension RouteTrack.Place {
     }
 
     /// Degrees east, the short way around at the 180th meridian.
-    private static func across(from: Double, to: Double) -> Double {
+    static func across(from: Double, to: Double) -> Double {
         let across = to - from
         return across > 180 ? across - 360 : across < -180 ? across + 360 : across
     }

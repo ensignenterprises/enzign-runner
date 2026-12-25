@@ -137,6 +137,11 @@ private func run(_ startedAt: Date, _ meters: Double?, time: Double = 1800) -> H
         #expect(streak([20_000, 12_000, 11_000], goal: goal) == 2)
     }
 
+    @Test func theOrderOfTheRunsDoesNotMatter() {
+        let runs = [date(2026, 12, 21), date(2026, 12, 13), date(2026, 12, 23), date(2026, 12, 19, 23)].map { run($0, 10_000) }
+        #expect(WeeklyGoal(meters: 20_000, from: now).streak(of: runs, now: now, calendar: calendar) == 2)
+    }
+
     @Test func savesAndLoads() throws {
         let goal = WeeklyGoal(meters: 10_000, from: now)
         #expect(try JSONDecoder().decode(WeeklyGoal.self, from: JSONEncoder().encode(goal)) == goal)

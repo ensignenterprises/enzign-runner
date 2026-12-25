@@ -21,8 +21,8 @@ public struct Records: Equatable, Sendable {
         public var effort: BestEffort
     }
 
-    /// An effort the owner said is wrong.
-    public struct Rejection: Codable, Hashable, Sendable {
+    /// One run's effort over one distance.
+    public struct Key: Codable, Hashable, Sendable {
         public var run: UUID
         public var distance: Double
 
@@ -37,10 +37,10 @@ public struct Records: Equatable, Sendable {
     private let records: [Double: [Record]]
 
     /// Leave duplicates out first, or one run takes two places.
-    public init(_ entries: [Entry], rejected: Set<Rejection> = []) {
+    public init(_ entries: [Entry], rejected: Set<Key> = []) {
         let all = entries.flatMap { entry in
             entry.efforts
-                .filter { !rejected.contains(Rejection(run: entry.run, distance: $0.distance)) }
+                .filter { !rejected.contains(Key(run: entry.run, distance: $0.distance)) }
                 .map { Record(run: entry.run, startedAt: entry.startedAt, effort: $0) }
         }
         // The first to run a time holds it.

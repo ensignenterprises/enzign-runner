@@ -353,6 +353,17 @@ extension RunReplayTests {
         }
     }
 
+    /// Nobody waits for the map of an old filter.
+    @Test func stopsWhenItsTaskIsCancelled() async throws {
+        let runs = try (0..<3).map { (id: UUID(), track: try street(200 * Double($0))) }, map = VisitMap(runs)
+        let middle = try #require(runs[0].track.place(at: 300))
+        await Task {
+            withUnsafeCurrentTask { $0?.cancel() }
+            #expect(map.lines().isEmpty)
+            #expect(VisitMap(runs).runs(nearLatitude: middle.latitude, longitude: middle.longitude).isEmpty)
+        }.value
+    }
+
     @Test func nothingYetIsEmpty() {
         let map = VisitMap([])
         #expect(map.lines().isEmpty && map.ids.isEmpty && map.opening(of: []).isEmpty)

@@ -18,7 +18,10 @@ public actor RunIndex {
         /// Failed reads since the last good one, with this version.
         var tries = 0
         var triedAt = Date.distantPast
+        var firstSeen: Date
         var version: Int
+
+        var checkedAt: Date { max(triedAt, summary?.readAt ?? .distantPast) }
     }
 
     private static let list = "runs"
@@ -28,6 +31,9 @@ public actor RunIndex {
     private let now: @Sendable () -> Date
     private var isLoaded = false
     private var all: [HealthRun] = []
+    /// Each run with its duplicates, the best one by the list alone first.
+    private var copies: [[HealthRun]] = []
+    /// The copies that count.
     private var runs: [HealthRun] = []
     private var entries: [UUID: Entry] = [:]
     private var revision = 0
@@ -51,6 +57,9 @@ public actor RunIndex {
         var history = RunHistory()
         history.all = all
         history.runs = runs
+        for (run, copies) in zip(runs, copies) where copies.count > 1 {
+            for copy in copies { history.copies[copy.id] = [run] + copies.filter { $0.id != run.id } }
+        }
         history.summaries = Dictionary(runs.compactMap { run in entries[run.id]?.summary.map { (run.id, $0) } }) { $1 }
         history.progress = progress
         history.revision = revision
@@ -88,9 +97,32 @@ public actor RunIndex {
     private func show(_ list: [HealthRun]) {
         guard list != all else { return }
         all = list
-        runs = list.withoutDuplicates()
+        copies = list.withCopies()
         revision += 1
+        choose()
         try? listFile.write(list)
+    }
+
+    /// Another app may save the same run without its route. The list doesn't
+    /// tell, so which copy counts can change once both were read.
+    private func choose() {
+        let best = copies.map { copies in
+            wanted(copies).first { entries[$0.id]?.summary?.hasRoute == true } ?? copies[0]
+        }
+        guard best != runs else { return }
+        runs = best
+        revision += 1
+    }
+
+    /// The copies of a run to read: the first, and the others only when that one
+    /// has no route. Leaves out a copy that would lose distance or time.
+    private func wanted(_ copies: [HealthRun]) -> [HealthRun] {
+        guard copies.count > 1 else { return copies }
+        let first = copies[0], entry = entries[first.id]
+        guard entry?.summary?.lacksRoute ?? ((entry?.tries ?? 0) > 0) else { return [first] }
+        return [first] + copies.dropFirst().filter {
+            $0.time >= 0.8 * first.time && ($0.distance != nil || first.distance == nil)
+        }
     }
 
     private func remove(_ id: UUID) {
@@ -111,6 +143,10 @@ public actor RunIndex {
     /// anything is missing because of an error, because what it returns is
     /// taken as the whole run.
     ///
+    /// Health gives no route and no error when it isn't allowed to show routes.
+    /// So each build looks at a few runs without one again, and at all of them
+    /// once one of those has a route.
+    ///
     /// Without a key, the map can't hide where runs start until a later build
     /// has one.
     public func build(
@@ -121,8 +157,14 @@ public actor RunIndex {
         load()
         let turn = UUID()
         self.turn = turn
-        var tried: Set<UUID> = [], failuresInARow = 0
-        while self.turn == turn, !Task.isCancelled, let run = next(after: tried, hasKey: key != nil) {
+        var tried: Set<UUID> = [], failuresInARow = 0, checksLeft = 5
+        while self.turn == turn, !Task.isCancelled {
+            var run = next(after: tried, hasKey: key != nil)
+            if run == nil, checksLeft > 0 {
+                run = nextWithoutRoute(after: tried)
+                checksLeft -= 1
+            }
+            guard let run else { return }
             tried.insert(run.id)
             // On disk before it starts, so a run that crashes the app counts as
             // failed and can't do it again at every launch.
@@ -133,7 +175,9 @@ public actor RunIndex {
                 // A cancelled read can end early without an error.
                 try Task.checkCancellation()
                 let made = await Self.summary(of: run, from: recording, key: key, version: version, at: start)
-                keep(made.summary, made.route)
+                if keep(made.summary, made.route) {
+                    readAgain(entries.filter { $0.value.summary?.lacksRoute == true && !tried.contains($0.key) }.map(\.key))
+                }
                 failuresInARow = 0
             } catch {
                 // A run that takes forever can't hold up the others each time.
@@ -160,8 +204,10 @@ public actor RunIndex {
     }
 
     private var progress: RunHistory.Progress {
-        let done = runs.count { run in
-            entries[run.id].map { $0.tries > 0 || $0.summary?.version == version } ?? false
+        let done = copies.count { copies in
+            wanted(copies).allSatisfy { run in
+                entries[run.id].map { $0.tries > 0 || $0.summary?.version == version } ?? false
+            }
         }
         return RunHistory.Progress(done: done, total: runs.count)
     }
@@ -169,12 +215,21 @@ public actor RunIndex {
     /// Runs that failed before wait until the others are done.
     private func next(after tried: Set<UUID>, hasKey: Bool) -> HealthRun? {
         var best: (run: HealthRun, tries: Int)?
-        for run in runs where !tried.contains(run.id) && needsRead(run, hasKey: hasKey) {
-            let tries = entries[run.id]?.tries ?? 0
-            if tries < best?.tries ?? .max { best = (run, tries) }
-            if tries == 0 { break }
+        for copies in copies {
+            for run in wanted(copies) where !tried.contains(run.id) && needsRead(run, hasKey: hasKey) {
+                let tries = entries[run.id]?.tries ?? 0
+                if tries == 0 { return run }
+                if tries < best?.tries ?? .max { best = (run, tries) }
+            }
         }
         return best?.run
+    }
+
+    /// The run without a route that wasn't looked at for the longest time.
+    private func nextWithoutRoute(after tried: Set<UUID>) -> HealthRun? {
+        copies.flatMap(wanted)
+            .filter { !tried.contains($0.id) && entries[$0.id]?.summary?.lacksRoute == true }
+            .min { entries[$0.id]?.checkedAt ?? .distantPast < entries[$1.id]?.checkedAt ?? .distantPast }
     }
 
     private func needsRead(_ run: HealthRun, hasKey: Bool) -> Bool {
@@ -182,11 +237,11 @@ public actor RunIndex {
         // After three failures, once a week is enough.
         if entry.tries >= 3, abs(now().timeIntervalSince(entry.triedAt)) < 7 * 86_400 { return false }
         guard let summary = entry.summary, summary.version == version else { return true }
-        return summary.isOutdated(by: run) || summary.mayGetRoute || (hasKey && !summary.knowsEnds)
+        return summary.isOutdated(by: run) || summary.mayGetRoute(firstSeen: entry.firstSeen) || (hasKey && summary.ends == nil)
     }
 
     private func failed(_ run: HealthRun) -> Entry {
-        var entry = entries[run.id] ?? Entry(version: version)
+        var entry = entries[run.id] ?? Entry(firstSeen: now(), version: version)
         entry.tries += 1
         entry.triedAt = now()
         return entry
@@ -201,16 +256,26 @@ public actor RunIndex {
         }
     }
 
-    private func keep(_ summary: RunSummary, _ route: LightRoute?) {
+    /// Whether a route turned up so late that a watch can't be the reason, but
+    /// only that Health may show routes now.
+    private func keep(_ summary: RunSummary, _ route: LightRoute?) -> Bool {
         // It can get a new id or disappear while it is being read.
-        guard let run = current(summary.run) else { return remove(summary.run.id) }
+        guard let run = current(summary.run) else {
+            remove(summary.run.id)
+            return false
+        }
         var summary = summary
         if run.id != summary.run.id { summary.run = run }
-        if entries[run.id]?.summary?.saysTheSame(as: summary) != true { revision += 1 }
-        let entry = Entry(summary: summary, version: version)
+        let old = entries[run.id]
+        if old?.summary?.saysTheSame(as: summary) != true { revision += 1 }
+        let entry = Entry(summary: summary, firstSeen: old?.firstSeen ?? summary.readAt, version: version)
         entries[run.id] = entry
         if let route { try? routeFile(run.id).write(route) }
         try? entryFile(run.id).write(entry)
+        choose()
+        // One that is read again for this very reason has no version.
+        guard let old, let before = old.summary, before.version == version else { return false }
+        return summary.hasRoute && before.lacksRoute && !before.mayGetRoute(firstSeen: old.firstSeen)
     }
 
     private func current(_ run: HealthRun) -> HealthRun? {
@@ -220,14 +285,17 @@ public actor RunIndex {
     // MARK: Routes
 
     /// The routes of some runs for a `VisitMap`, in the same order. Leaves out
-    /// runs without one, and with `hidingEnds` also what is near each start
-    /// and finish.
+    /// runs without one, and with `hidingEnds` also what is near the start and
+    /// finish of any run, whether it is one of these or not.
     public nonisolated func routes(of runs: [HealthRun], hidingEnds: Bool) async -> [(id: UUID, track: RouteTrack)] {
         var routes: [(id: UUID, track: RouteTrack)] = [], lost: [UUID] = []
-        for id in await withRoute(runs) {
+        let hidden = hidingEnds ? HiddenAreas(await everyArea()) : nil
+        for id in await withRoute(runs, hidingEnds: hidingEnds) {
             if Task.isCancelled { return [] }
             switch try? routeFile(id).read() {
-            case .value(let route): route.track(hidingEnds: hidingEnds).map { routes.append((id, $0)) }
+            case .value(let route):
+                guard let track = route.track, let shown = hidden == nil ? track : hidden?.cut(track) else { continue }
+                routes.append((id, shown))
             case .missing, .damaged: lost.append(id)
             // It can't be read right now.
             case nil: break
@@ -237,12 +305,21 @@ public actor RunIndex {
         return routes
     }
 
-    private func withRoute(_ runs: [HealthRun]) -> [UUID] {
+    /// Hides a whole run when it isn't known what to hide of it.
+    private func withRoute(_ runs: [HealthRun], hidingEnds: Bool) -> [UUID] {
         load()
-        return runs.map(\.id).filter { entries[$0]?.summary?.hasRoute == true }
+        return runs.map(\.id).filter { id in
+            guard let summary = entries[id]?.summary, summary.hasRoute else { return false }
+            return !hidingEnds || summary.ends?.isUnknown == false
+        }
     }
 
-    /// The rest of the summary is still right until then.
+    private func everyArea() -> [HiddenAreas.Area] {
+        load()
+        return entries.values.flatMap { $0.summary?.ends?.areas ?? [] }
+    }
+
+    /// The summary is still shown until then.
     private func readAgain(_ ids: [UUID]) {
         for id in ids {
             guard var entry = entries[id] else { continue }
@@ -276,10 +353,11 @@ public actor RunIndex {
             if entry.version != version { (entry.tries, entry.version) = (0, version) }
             entries[id] = entry
         }
-        guard all.isEmpty else { return }
+        guard all.isEmpty else { return choose() }
         all = value(listFile) ?? entries.values.compactMap(\.summary?.run).sorted { $0.startedAt > $1.startedAt }
-        runs = all.withoutDuplicates()
+        copies = all.withCopies()
         revision += 1
+        choose()
     }
 
     private func savedIDs() -> [UUID] {

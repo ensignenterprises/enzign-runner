@@ -4,7 +4,6 @@ import SwiftUI
 /// What all runs add up to: a period, the weekly goal and the records.
 struct HomeSummary: View {
     let model: HistoryModel
-    let now: Date
     let format: RunFormat
     @State private var period = Period.week
     @State private var isSettingGoal = false
@@ -14,7 +13,7 @@ struct HomeSummary: View {
         let week = sums(.week), totals = period == .week ? week : sums(period)
         VStack(alignment: .leading, spacing: 16) {
             header(totals)
-            PeriodBars(period: period, totals: totals, now: now, format: format)
+            PeriodBars(period: period, totals: totals, now: model.now, format: format)
             figures(totals)
             goal(week)
             RecordStrip(model: model, format: format)
@@ -23,12 +22,12 @@ struct HomeSummary: View {
         .opacity(model.history.all.isEmpty ? 0 : 1)
         .sheet(isPresented: $isSettingGoal) {
             GoalSheet(goal: model.choices.goal?.meters, format: format) { meters in
-                model.change { $0.setGoal(meters: meters) }
+                model.setGoal(meters: meters)
             }
         }
     }
 
-    private func sums(_ period: Period) -> PeriodTotals { PeriodTotals(period, of: model.history.runs, now: now) }
+    private func sums(_ period: Period) -> PeriodTotals { PeriodTotals(period, of: model.history.runs, now: model.now) }
 
     // MARK: The period
 
@@ -97,7 +96,7 @@ struct HomeSummary: View {
     /// A goal of zero is the same as none.
     @ViewBuilder private func goal(_ week: PeriodTotals) -> some View {
         if let goal = model.choices.goal, goal.meters > 0 {
-            let streak = goal.streak(of: model.history.runs, now: now)
+            let streak = model.streak
             let progress = "\(format.total(week.meters ?? 0)) of \(format.goal(goal.meters))"
             Button { isSettingGoal = true } label: {
                 VStack(spacing: 8) {
@@ -191,7 +190,7 @@ private struct RecordStrip: View {
             ForEach(shown, id: \.effort.distance) { record in
                 VStack(alignment: .leading, spacing: 2) {
                     Text(format.recordDistance(record.effort.distance)).font(.footnote).foregroundStyle(Theme.muted)
-                    Text(format.recordTime(record.effort, isRace: model.isRace(record)))
+                    Text(format.recordTime(record.effort, isRace: isRace(record)))
                         .font(.subheadline)
                         .foregroundStyle(Theme.ink)
                 }
@@ -202,8 +201,12 @@ private struct RecordStrip: View {
         }
     }
 
+    private func isRace(_ record: Records.Record) -> Bool {
+        model.history.run(record.run).map { model.isRace($0, over: record.effort.distance) } ?? false
+    }
+
     private func spoken(_ record: Records.Record) -> String {
-        "\(format.recordDistance(record.effort.distance)) \(format.spokenRecordTime(record.effort, isRace: model.isRace(record)))"
+        "\(format.recordDistance(record.effort.distance)) \(format.spokenRecordTime(record.effort, isRace: isRace(record)))"
     }
 }
 

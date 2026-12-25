@@ -10,11 +10,11 @@ final class MapTests: XCTestCase {
         let app = launch(["-many-sample-runs"])
         waitUntilRead(app)
         openMap(in: app)
-        XCTAssertTrue(count("On the map: 59", in: app).waitForExistence(timeout: 30))
+        XCTAssertTrue(count("On the map: 60", in: app).waitForExistence(timeout: 30))
         saveMap("50-map")
 
         tapAStreet(in: app)
-        XCTAssertFalse(count("On the map: 59", in: app).exists)
+        XCTAssertFalse(count("On the map: 60", in: app).exists)
         saveMap("51-map-street")
         app.buttons.matching(identifier: "run").element(boundBy: 0).tap()
         XCTAssertTrue(app.buttons["Share"].waitForExistence(timeout: 30))
@@ -22,7 +22,7 @@ final class MapTests: XCTestCase {
         let showAll = app.buttons["Show all"]
         XCTAssertTrue(showAll.waitForExistence(timeout: 10))
         showAll.tap()
-        XCTAssertTrue(count("On the map: 59", in: app).waitForExistence(timeout: 5))
+        XCTAssertTrue(count("On the map: 60", in: app).waitForExistence(timeout: 5))
 
         filter(in: app)
         app.buttons["Activity"].tap()
@@ -74,7 +74,7 @@ final class MapTests: XCTestCase {
         hikes.tap()
         XCTAssertTrue(app.staticTexts["No routes"].waitForExistence(timeout: 10))
         runs.tap()
-        XCTAssertTrue(count("On the map: 58", in: app).waitForExistence(timeout: 10))
+        XCTAssertTrue(count("On the map: 59", in: app).waitForExistence(timeout: 10))
         hikes.tap()
 
         // The oldest runs are from the year before the others.
@@ -83,18 +83,27 @@ final class MapTests: XCTestCase {
         let choice = app.buttons["\(year)"]
         XCTAssertTrue(choice.waitForExistence(timeout: 5))
         choice.tap()
-        for _ in 0..<10 where count("On the map: 59", in: app).exists { sleep(1) }
-        XCTAssertFalse(count("On the map: 59", in: app).exists)
+        for _ in 0..<10 where count("On the map: 60", in: app).exists { sleep(1) }
+        XCTAssertFalse(count("On the map: 60", in: app).exists)
         XCTAssertEqual(app.buttons["Year"].value as? String, "\(year)")
         saveMap("53-map-year")
         app.buttons["Year"].tap()
         app.buttons["All years"].tap()
-        XCTAssertTrue(count("On the map: 59", in: app).waitForExistence(timeout: 10))
+        XCTAssertTrue(count("On the map: 60", in: app).waitForExistence(timeout: 10))
 
         ends.tap()
         XCTAssertTrue(ends.isSelected)
+        // One run is too short to show any of it.
+        XCTAssertTrue(count("On the map: 59", in: app).waitForExistence(timeout: 10))
         XCTAssertTrue(app.maps.firstMatch.waitForExistence(timeout: 10))
         saveMap("54-map-hidden-ends")
+        // A run opened from here doesn't show them either.
+        app.buttons.matching(identifier: "run").element(boundBy: 0).tap()
+        let runEnds = app.buttons["Hide start and finish"]
+        XCTAssertTrue(runEnds.waitForExistence(timeout: 30))
+        XCTAssertTrue(runEnds.isSelected)
+        app.navigationBars.buttons.element(boundBy: 0).tap()
+        XCTAssertTrue(ends.waitForExistence(timeout: 10))
     }
 
     @MainActor private func count(_ label: String, in app: XCUIApplication) -> XCUIElement {

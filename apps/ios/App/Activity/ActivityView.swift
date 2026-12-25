@@ -5,7 +5,6 @@ import SwiftUI
 struct ActivityView: View {
     let model: ActivityModel
     let history: HistoryModel
-    let now: Date
     private let format = RunFormat.current
 
     var body: some View {
@@ -44,7 +43,7 @@ struct ActivityView: View {
                 }
                 .buttonStyle(.plain)
                 .task(id: newest.id) { await model.appeared(newest) }
-                HomeSummary(model: history, now: now, format: format)
+                HomeSummary(model: history, format: format)
                 LazyVStack(spacing: 0) {
                     ForEach(model.runs.dropFirst()) { run in
                         NavigationLink(value: Page.run(run)) {
@@ -93,9 +92,14 @@ private struct NewestRun: View {
         .background(Theme.surface, in: .rect(cornerRadius: 16))
         .accessibilityElement(children: .combine)
         .accessibilityLabel(run.spoken(format))
-        .accessibilityValue(record.map { "Record over \(format.recordDistance($0))" } ?? "")
+        .accessibilityValue(spoken)
         .accessibilityAddTraits(.isButton)
         .accessibilityIdentifier("run")
+    }
+
+    private var spoken: String {
+        let time = format.spokenDuration(run.time)
+        return record.map { "\(time), record over \(format.recordDistance($0))" } ?? time
     }
 }
 
@@ -125,6 +129,7 @@ struct RunRow: View {
         .contentShape(.rect)
         .accessibilityElement(children: .combine)
         .accessibilityLabel(run.spoken(format, date: date))
+        .accessibilityValue(format.spokenDuration(run.time))
         .accessibilityAddTraits(.isButton)
         .accessibilityIdentifier("run")
     }

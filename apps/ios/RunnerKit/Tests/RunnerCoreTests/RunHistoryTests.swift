@@ -23,7 +23,7 @@ private func date(_ month: Int, _ day: Int) -> Date {
             history.summaries[run.id] = RunSummary(
                 run: run, climb: climb, movingTime: 1800,
                 efforts: [BestEffort(distance: 400, time: 100 + (meters ?? 0) / 1000, start: 0)],
-                hasRoute: false, version: 1, knowsEnds: true, isIndoor: false, readAt: startedAt
+                hasRoute: false, version: 1, ends: nil, isIndoor: false, readAt: startedAt
             )
         }
         history.runs = history.all
@@ -79,11 +79,11 @@ private func date(_ month: Int, _ day: Int) -> Date {
     @Test func rejectedRecordsComeBack() throws {
         let history = history([(.run, date(12, 23), 5000, 40), (.run, date(12, 1), 9000, 40)])
         var choices = RunChoices()
-        for run in history.runs { choices.reject(run, over: 400) }
+        for run in history.runs { choices.reject([run], over: 400) }
         #expect(history.records(choices).distances.isEmpty)
         let rejected = history.rejected(choices)
         #expect(rejected.map(\.run) == history.runs.map(\.id) && rejected.allSatisfy { $0.effort.distance == 400 })
-        choices.restore(history.runs[1], over: 400)
+        choices.restore([history.runs[1]], over: 400)
         #expect(history.records(choices).best(400).map(\.run) == [history.runs[1].id])
         #expect(history.rejected(choices).count == 1)
     }
@@ -106,8 +106,8 @@ private func date(_ month: Int, _ day: Int) -> Date {
         #expect(choices.goal == nil)
         choices.setGoal(meters: 20_000, on: date(11, 1))
         choices.setGoal(meters: 30_000, on: date(12, 1))
-        choices.mark(run(), asRace: true)
-        choices.reject(run(), over: 1609.344)
+        choices.mark([run()], over: 5000, asRace: true)
+        choices.reject([run()], over: 1609.344)
         try file.save(choices)
         #expect(try file.load() == choices)
         #expect(choices.goal?.meters == 30_000 && choices.goal?.changes.count == 2)
@@ -116,13 +116,36 @@ private func date(_ month: Int, _ day: Int) -> Date {
     @Test func followARunToItsNewID() {
         let id = UUID(), own = run(id, recordedID: id), saved = run(recordedID: id), other = run()
         var choices = RunChoices()
-        choices.mark(own, asRace: true)
-        choices.reject(own, over: 5000)
-        #expect(choices.isRace(saved) && choices.isRejected(saved, over: 5000))
-        #expect(!choices.isRace(other) && !choices.isRejected(saved, over: 1000))
-        choices.mark(saved, asRace: false)
-        choices.restore(saved, over: 5000)
+        choices.mark([own], over: 5000, asRace: true)
+        choices.reject([own], over: 5000)
+        #expect(choices.isRace([saved], over: 5000) && choices.isRejected([saved], over: 5000))
+        #expect(!choices.isRace([other], over: 5000) && !choices.isRejected([saved], over: 1000))
+        choices.mark([saved], over: 5000, asRace: false)
+        choices.restore([saved], over: 5000)
         #expect(choices == RunChoices())
+    }
+
+    /// Only the whole course was measured, not the fastest 5 km on the way.
+    @Test func aRaceIsOnlyItsOwnDistance() {
+        let half = run()
+        var choices = RunChoices()
+        choices.mark([half], over: 21_097.5, asRace: true)
+        #expect(choices.isRace([half], over: 21_097.5) && !choices.isRace([half], over: 5000))
+    }
+
+    @Test func aChoiceCountsForEveryCopy() {
+        let phone = run(), watch = run(), other = run()
+        var choices = RunChoices()
+        choices.mark([phone], over: 5000, asRace: true)
+        choices.reject([phone], over: 1000)
+        #expect(choices.isRace([watch, phone], over: 5000) && choices.isRejected([watch, phone], over: 1000))
+        #expect(!choices.isRace([watch, other], over: 5000))
+        choices.mark([watch, phone], over: 5000, asRace: false)
+        choices.restore([watch, phone], over: 1000)
+        #expect(choices == RunChoices())
+        // Also once the copy it was made on is gone.
+        choices.mark([watch, phone], over: 5000, asRace: true)
+        #expect(choices.isRace([phone], over: 5000) && choices.isRace([watch], over: 5000))
     }
 
     @Test func aDamagedFileIsPutAside() throws {

@@ -14,6 +14,12 @@ final class HistoryModel {
     /// screen asks for them each time it draws.
     private(set) var records = Records([])
     private(set) var rejected: [Records.Record] = []
+    /// When the app was opened or a run ended. The totals go by it.
+    private(set) var now = Date.now
+    /// Weeks in a row that met the goal. Kept like the biggest week, because
+    /// counting years of weeks is too slow to do each time a screen draws.
+    private(set) var streak = 0
+    private(set) var biggestWeek: (week: DateInterval, meters: Double)?
     /// Nil when no runs are being read.
     private(set) var progress: RunHistory.Progress?
 
@@ -37,7 +43,9 @@ final class HistoryModel {
     /// Looks for new and removed runs and reads the new ones. Call it when the
     /// app opens and after a recording. It returns at once.
     func refresh() {
+        now = .now
         loadChoices()
+        countStreak()
         work?.cancel()
         work = Task(priority: .utility) {
             show(await index.history())
@@ -64,9 +72,27 @@ final class HistoryModel {
         progress = nil
     }
 
+    func isRace(_ run: HealthRun, over distance: Double) -> Bool {
+        choices.isRace(history.copies(of: run), over: distance)
+    }
+
+    func mark(_ run: HealthRun, over distance: Double, asRace isRace: Bool) {
+        change { $0.mark(history.copies(of: run), over: distance, asRace: isRace) }
+    }
+
+    func reject(_ run: HealthRun, over distance: Double) {
+        change { $0.reject(history.copies(of: run), over: distance) }
+    }
+
+    func restore(_ run: HealthRun, over distance: Double) {
+        change { $0.restore(history.copies(of: run), over: distance) }
+    }
+
+    func setGoal(meters: Double) { change { $0.setGoal(meters: meters) } }
+
     /// Changes the goal, a race or a rejected record, and saves it. Nothing
     /// changes when it can't be saved.
-    func change(_ edit: (inout RunChoices) -> Void) {
+    private func change(_ edit: (inout RunChoices) -> Void) {
         loadChoices()
         guard hasChoices else { return }
         var changed = choices
@@ -75,17 +101,18 @@ final class HistoryModel {
             try choicesFile.save(changed)
             choices = changed
             rank()
+            countStreak()
         } catch {
             log.error("Saving choices failed: \(error.localizedDescription, privacy: .public)")
         }
     }
 
-    func isRace(_ record: Records.Record) -> Bool { history.run(record.run).map(choices.isRace) ?? false }
-
     /// The longest distance a run holds the record for. Nil until every run was
     /// read, because an older one may still turn out to be faster.
     func recordDistance(of run: HealthRun) -> Double? {
-        history.progress.isFinished ? records.held(by: run.id).last : nil
+        // The list has every copy of a run, but only one of them has records.
+        guard history.progress.isFinished, let counted = history.copies(of: run).first else { return nil }
+        return records.held(by: counted.id).last
     }
 
     /// Everywhere some runs went, worked out off the main thread. It stays
@@ -124,9 +151,15 @@ final class HistoryModel {
         shownAt = .now
         // The list of runs is long, so views only hear about real changes.
         guard new.revision != history.revision || new.progress != history.progress else { return }
+        let hasNewRuns = new.runs != history.runs
         history = new
         rank()
+        guard hasNewRuns else { return }
+        biggestWeek = history.biggestWeek()
+        countStreak()
     }
+
+    private func countStreak() { streak = choices.goal?.streak(of: history.runs, now: now) ?? 0 }
 
     private func rank() {
         records = history.records(choices)
