@@ -12,20 +12,43 @@ struct RunMap: View {
     @Binding var metric: Metric
     @Binding var hidesEnds: Bool
     let openReplay: () -> Void
+    /// The part of the route for the selected row. Kept, because the cursor
+    /// draws the map again many times a second.
+    @State private var lit: (parts: [[RouteTrack.Place]], hidesEnds: Bool)?
 
     var body: some View {
+        ZStack {
+            if let shown {
+                canvas(shown)
+            } else {
+                // Even an empty map would show where the hidden route is.
+                Theme.surface
+            }
+        }
+        .overlay(alignment: .bottom) { buttons }
+        .onChange(of: selected) { light() }
+        .onChange(of: hidesEnds) { light() }
+    }
+
+    private func canvas(_ shown: RouteMap) -> some View {
         MapCanvas(
-            lines: shown?.lines(by: metric, lighting: selected) ?? [],
-            markers: shown.map { $0.markers(runner: cursor.flatMap($0.track.place(at:))) } ?? [],
+            // Never the part of the other map, which can reach into the hidden ends.
+            lines: shown.lines(by: metric, lighting: lit.flatMap { $0.hidesEnds == hidesEnds ? $0.parts : nil }),
+            markers: shown.markers(runner: cursor.flatMap { shown.track.place(at: $0) }),
+            // Staying framed on the whole route would give the hidden ends away.
+            fitKey: hidesEnds ? 1 : 0,
             isInteractive: false,
             // The status bar, and the buttons at the bottom.
             insets: EdgeInsets(top: 60, leading: 12, bottom: 64, trailing: 12),
             onTap: { _, _ in
-                if shown?.replay != nil { openReplay() }
+                if shown.replay != nil { openReplay() }
             }
         )
         .accessibilityHidden(true)
-        .overlay(alignment: .bottom) { buttons }
+    }
+
+    private func light() {
+        lit = selected.map { (parts: shown?.part(of: $0) ?? [], hidesEnds: hidesEnds) }
     }
 
     private var buttons: some View {
@@ -57,6 +80,8 @@ struct MapToggle: View {
     var body: some View {
         Button(action: action) {
             Icon(icon)
+                // A larger icon would leave its button.
+                .dynamicTypeSize(...DynamicTypeSize.accessibility1)
                 .foregroundStyle(isOn == false ? Theme.muted : Theme.ink)
                 .frame(width: 44, height: 44)
                 .background(isOn == true ? Theme.surface : Theme.paper, in: .rect(cornerRadius: 8))
@@ -88,6 +113,7 @@ struct MapLegend: View {
         .font(.caption)
         .monospacedDigit()
         .lineLimit(1)
+        .minimumScaleFactor(0.6)
         .foregroundStyle(Theme.muted)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("\(shading.metric.name) on the map: \(low) to \(high)")

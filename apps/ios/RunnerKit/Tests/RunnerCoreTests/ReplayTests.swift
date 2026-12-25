@@ -77,6 +77,17 @@ private func between(_ a: Double, _ b: Double) -> Double {
         for _ in 0..<120 { camera.follow(back, seconds: 1.0 / 60) }
         #expect(camera.latitude == place.latitude)
     }
+
+    @Test func goesBackToTheFirstPlaceWhenGPSWasLate() throws {
+        var recording = straight.recording()
+        recording.route.removeAll { $0.time < 300 }
+        let replay = try replay(recording), start = ChaseCamera(replay)
+        var camera = start
+        camera.jump(to: replay.moment(at: replay.duration))
+        #expect(camera != start)
+        camera.jump(to: replay.moment(at: 0))
+        #expect(replay.moment(at: 0).place == nil && camera == start)
+    }
 }
 
 @Suite struct ReplayClockTests {
@@ -134,6 +145,7 @@ private func between(_ a: Double, _ b: Double) -> Double {
             $0.meters(toLatitude: start.latitude, longitude: start.longitude) >= 200
         })
         // What is left keeps its distance, so the charts still point at the right place.
+        #expect(whole.start == start && hidden.start == nil)
         #expect(hidden.place(at: 0) == nil && hidden.place(at: 8000) == nil)
         #expect(hidden.place(at: 4000) == whole.place(at: 4000))
     }

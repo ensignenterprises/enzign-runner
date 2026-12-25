@@ -99,10 +99,17 @@ final class FlowTests: XCTestCase {
         save("2d-replay-playing")
         XCTAssertNotEqual(position.value as? String, start)
 
-        // Back to about a third, whether or not it is still playing.
+        // At four times the speed it soon ends. After that only the drag moves it.
+        let speed = app.buttons["Speed"]
+        speed.tap()
+        speed.tap()
+        XCTAssertEqual(speed.value as? String, "4 times")
+        XCTAssertTrue(app.buttons["Play"].waitForExistence(timeout: 60))
+        let end = position.value as? String
+
         position.coordinate(withNormalizedOffset: CGVector(dx: 0.8, dy: 0.5))
             .press(forDuration: 0.1, thenDragTo: position.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0.5)))
-        XCTAssertNotEqual(position.value as? String, start)
+        XCTAssertNotEqual(position.value as? String, end)
         saveMap("2e-replay-scrubbed")
 
         let follow = app.buttons["Follow"]

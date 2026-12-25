@@ -11,6 +11,9 @@ public struct ChaseCamera: Equatable, Sendable {
     /// How far away the camera is. A long run plays faster, so it's seen from further.
     public let meters: Double
 
+    /// The first moment with a place, which can be well into the run.
+    private let first: RunReplay.Moment
+
     /// Where the camera waited during a GPS gap, and how much of the way back
     /// to the runner is left.
     private var waited: RouteTrack.Place?
@@ -19,18 +22,23 @@ public struct ChaseCamera: Equatable, Sendable {
     /// The fastest turn, in degrees a second.
     static let fastestTurn = 90.0
 
-    /// Starts at the first place there is, which can be well into the run.
+    /// Starts at the first place there is.
     public init(_ replay: RunReplay) {
         let start = replay.track.lines[0][0]
+        var first = replay.moment(at: start.time)
+        first.place = start
+        self.first = first
         latitude = start.latitude
         longitude = start.longitude
-        heading = replay.moment(at: start.time).heading ?? 0
+        heading = first.heading ?? 0
         meters = min(max(replay.moment(at: replay.duration).distance / 6, 600), 5000)
     }
 
-    /// Goes straight there, for scrubbing. Stays put in a gap.
+    /// Goes straight there, for scrubbing. Stays put in a gap, but before the
+    /// first place it goes to where the runner will turn up.
     public mutating func jump(to moment: RunReplay.Moment) {
         waited = nil
+        let moment = moment.place == nil && moment.time < first.time ? first : moment
         guard let place = moment.place else { return }
         (latitude, longitude) = (place.latitude, place.longitude)
         heading = moment.heading ?? heading

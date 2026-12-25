@@ -101,6 +101,7 @@ struct ReplayView: View {
             ZStack {
                 Button { togglePlaying() } label: { GoldCircle(icon: isPlaying ? "pause" : "play", size: 60) }
                     .buttonStyle(.plain)
+                    .dynamicTypeSize(...DynamicTypeSize.accessibility1)
                     .accessibilityLabel(isPlaying ? "Pause" : "Play")
                 HStack {
                     speedButton

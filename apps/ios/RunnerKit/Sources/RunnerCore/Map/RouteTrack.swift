@@ -22,6 +22,8 @@ public struct RouteTrack: Equatable, Sendable {
     /// Lines to draw, in order. A pause or a GPS gap starts a new one, because
     /// nobody knows the way taken in between.
     public let lines: [[Place]]
+    /// Nil when GPS found the runner well after the start, or the start is hidden.
+    public let start: Place?
     public let rests: [Rest]
     public let highest: Place?
 
@@ -57,6 +59,10 @@ public struct RouteTrack: Equatable, Sendable {
         lines.removeAll { $0.count < 2 }
         guard !lines.isEmpty else { return nil }
         self.lines = lines
+        // GPS often needs a few seconds, which doesn't show on a map.
+        let first = lines[0][0]
+        let isStart = run.tracks.canPlaceDistance ? first.distance <= 50 : first.time <= 15
+        start = key == nil && isStart ? first : nil
 
         guard run.tracks.canPlaceDistance else {
             rests = []
@@ -73,6 +79,11 @@ public struct RouteTrack: Equatable, Sendable {
 
     /// Nil inside a gap, instead of a guess.
     public func place(at distance: Double) -> Place? { Self.place(at: distance, in: lines) }
+
+    /// Close enough to the highest point that their markers would overlap.
+    public func isAtTheTop(_ rest: Rest) -> Bool {
+        highest.map { rest.place.meters(toLatitude: $0.latitude, longitude: $0.longitude) < 100 } ?? false
+    }
 
     /// The place on the route closest to a point on the map, and how many
     /// meters away it is.

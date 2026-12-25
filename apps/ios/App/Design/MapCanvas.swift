@@ -8,11 +8,26 @@ import SwiftUI
 /// Loading a map tells Apple which area is on screen, but never the route.
 struct MapCanvas: UIViewRepresentable {
     struct Line: Equatable {
-        var places: [RouteTrack.Place]
+        /// Many parts still draw as one, which keeps a long route fast.
+        var parts: [[RouteTrack.Place]]
         var color: Color
-        var width: CGFloat = 4.5
+        var width: CGFloat
         /// Draws only up to this distance from the start of the run, in meters.
+        /// Works for a line of one part.
         var end: Double?
+
+        init(places: [RouteTrack.Place], color: Color, width: CGFloat = 4.5, end: Double? = nil) {
+            parts = [places]
+            self.color = color
+            self.width = width
+            self.end = end
+        }
+
+        init(parts: [[RouteTrack.Place]], color: Color, width: CGFloat = 4.5) {
+            self.parts = parts
+            self.color = color
+            self.width = width
+        }
     }
 
     struct Marker: Equatable, Identifiable {
@@ -31,6 +46,8 @@ struct MapCanvas: UIViewRepresentable {
         var style: Style
         /// Short text beside the marker.
         var label: String?
+        /// Moves it to the right, off another marker at the same place.
+        var isAside = false
     }
 
     enum Camera: Equatable {
@@ -46,6 +63,8 @@ struct MapCanvas: UIViewRepresentable {
     var lines: [Line] = []
     var markers: [Marker] = []
     var camera = Camera.fit
+    /// `.fit` fits again when this changes.
+    var fitKey = 0
     var isSatellite = false
     /// A map that can't be moved lets the page around it scroll.
     var isInteractive = true
@@ -66,8 +85,17 @@ struct MapCanvas: UIViewRepresentable {
         map.insetsLayoutMarginsFromSafeArea = false
         let tap = UITapGestureRecognizer(target: context.coordinator, action: #selector(Coordinator.tapped))
         tap.delegate = context.coordinator
+        // Apple's Legal link has to get its own taps.
+        tap.cancelsTouchesInView = false
         map.addGestureRecognizer(tap)
-        for move in [UIPanGestureRecognizer(), UIPinchGestureRecognizer(), UIRotationGestureRecognizer()] {
+        // MapKit zooms in on a double tap and out on a tap with two fingers.
+        let doubleTap = UITapGestureRecognizer(), twoFingerTap = UITapGestureRecognizer()
+        doubleTap.numberOfTapsRequired = 2
+        twoFingerTap.numberOfTouchesRequired = 2
+        let moves: [UIGestureRecognizer] = [
+            UIPanGestureRecognizer(), UIPinchGestureRecognizer(), UIRotationGestureRecognizer(), doubleTap, twoFingerTap,
+        ]
+        for move in moves {
             move.addTarget(context.coordinator, action: #selector(Coordinator.moved))
             move.delegate = context.coordinator
             map.addGestureRecognizer(move)
@@ -100,7 +128,7 @@ struct MapCanvas: UIViewRepresentable {
     @MainActor
     final class Coordinator: NSObject, MKMapViewDelegate, UIGestureRecognizerDelegate {
         private var shown: MapCanvas?
-        private var overlays: [(line: Line, overlay: RouteLine)] = []
+        private var overlays: [(line: Line, overlay: any MKOverlay)] = []
         private var pins: [String: MarkerPin] = [:]
 
         func update(_ map: SizedMapView, to canvas: MapCanvas) {
@@ -129,7 +157,7 @@ struct MapCanvas: UIViewRepresentable {
             place(canvas.markers, on: map)
             let showsPhone = canvas.camera == .phone
             if map.showsUserLocation != showsPhone { map.showsUserLocation = showsPhone }
-            if before?.camera != canvas.camera || before?.insets != canvas.insets {
+            if before?.camera != canvas.camera || before?.insets != canvas.insets || before?.fitKey != canvas.fitKey {
                 aim(map, canvas, animated: before != nil && !canvas.camera.isMoving)
             }
         }
@@ -145,28 +173,51 @@ struct MapCanvas: UIViewRepresentable {
                 overlays.removeSubrange(same...)
             }
             for line in lines[same...] {
-                let overlay = RouteLine.make(line)
+                let overlay = Self.overlay(for: line)
                 overlays.append((line, overlay))
                 map.addOverlay(overlay, level: .aboveRoads)
             }
             for index in 0..<same where lines[index].end != overlays[index].line.end {
                 overlays[index].line = lines[index]
-                let overlay = overlays[index].overlay
-                overlay.share = overlay.share(upTo: lines[index].end)
+                guard let overlay = overlays[index].overlay as? RouteLine else { continue }
+                let share = overlay.share(upTo: lines[index].end)
+                // Most parts are fully behind or ahead of the runner.
+                guard share != overlay.share else { continue }
+                overlay.share = share
                 guard let renderer = map.renderer(for: overlay) as? MKPolylineRenderer else { continue }
-                renderer.strokeEnd = overlay.share
+                renderer.strokeEnd = share
                 renderer.setNeedsDisplay()
             }
         }
 
+        private static func overlay(for line: Line) -> any MKOverlay {
+            guard line.parts.count == 1 else {
+                return MKMultiPolyline(line.parts.map { part in
+                    let places = part.map(\.coordinate)
+                    return MKPolyline(coordinates: places, count: places.count)
+                })
+            }
+            return RouteLine.make(line.parts[0], upTo: line.end)
+        }
+
         func mapView(_ mapView: MKMapView, rendererFor overlay: any MKOverlay) -> MKOverlayRenderer {
-            guard let line = overlay as? RouteLine else { return MKOverlayRenderer(overlay: overlay) }
-            let renderer = MKPolylineRenderer(polyline: line)
-            renderer.strokeColor = line.color
+            guard let line = overlays.first(where: { $0.overlay === overlay })?.line else {
+                return MKOverlayRenderer(overlay: overlay)
+            }
+            let renderer: MKOverlayPathRenderer
+            if let one = overlay as? RouteLine {
+                let part = MKPolylineRenderer(polyline: one)
+                part.strokeEnd = one.share
+                renderer = part
+            } else if let many = overlay as? MKMultiPolyline {
+                renderer = MKMultiPolylineRenderer(multiPolyline: many)
+            } else {
+                return MKOverlayRenderer(overlay: overlay)
+            }
+            renderer.strokeColor = UIColor(line.color)
             renderer.lineWidth = line.width
             renderer.lineCap = .round
             renderer.lineJoin = .round
-            renderer.strokeEnd = line.share
             return renderer
         }
 
@@ -182,7 +233,8 @@ struct MapCanvas: UIViewRepresentable {
                 let coordinate = CLLocationCoordinate2D(latitude: marker.latitude, longitude: marker.longitude)
                 if let pin = pins[marker.id] {
                     pin.coordinate = coordinate
-                    guard pin.marker?.style != marker.style || pin.marker?.label != marker.label else { continue }
+                    guard pin.marker?.style != marker.style || pin.marker?.label != marker.label
+                        || pin.marker?.isAside != marker.isAside else { continue }
                     pin.marker = marker
                     (map.view(for: pin) as? MarkerView)?.show(marker)
                 } else {
@@ -221,7 +273,7 @@ struct MapCanvas: UIViewRepresentable {
                 )
                 map.setCamera(camera, animated: animated)
             case .fit:
-                let area = overlays.map(\.overlay.boundingMapRect).reduce(MKMapRect.null) { $0.union($1) }
+                let area = overlays.reduce(MKMapRect.null) { $0.union($1.overlay.boundingMapRect) }
                 guard !area.isNull else { return }
                 fit(area, inside: canvas.insets, on: map, animated: animated)
             }
@@ -263,12 +315,17 @@ struct MapCanvas: UIViewRepresentable {
 
         @objc func tapped(_ tap: UITapGestureRecognizer) {
             guard let onTap = shown?.onTap, let map = tap.view as? MKMapView else { return }
-            let place = map.convert(tap.location(in: map), toCoordinateFrom: map)
+            let point = tap.location(in: map)
+            // Apple's logo and Legal link sit just above the bottom margin.
+            guard point.y < map.bounds.height - map.layoutMargins.bottom - 32 else { return }
+            let place = map.convert(point, toCoordinateFrom: map)
             onTap(place.latitude, place.longitude)
         }
 
         @objc func moved(_ gesture: UIGestureRecognizer) {
-            if gesture.state == .began, shown?.isInteractive == true { shown?.onMove() }
+            // A tap has no beginning. It only reports that it happened.
+            guard gesture.state == .began || gesture is UITapGestureRecognizer else { return }
+            if shown?.isInteractive == true { shown?.onMove() }
         }
 
         func gestureRecognizer(
@@ -298,25 +355,27 @@ extension MapCanvas.Camera {
 
 extension MapCanvas.Line {
     fileprivate func isSameLine(as other: Self) -> Bool {
-        color == other.color && width == other.width && places == other.places
+        color == other.color && width == other.width && parts == other.parts
+    }
+}
+
+extension RouteTrack.Place {
+    fileprivate var coordinate: CLLocationCoordinate2D {
+        CLLocationCoordinate2D(latitude: latitude, longitude: longitude)
     }
 }
 
 /// A line that knows how far along the run each of its points is.
 private final class RouteLine: MKPolyline {
-    fileprivate var color = UIColor.white
-    fileprivate var width: CGFloat = 1
     /// The part to draw, from 0 to 1.
     fileprivate var share: CGFloat = 1
     private var distances: [Double] = []
 
-    static func make(_ line: MapCanvas.Line) -> RouteLine {
-        let places = line.places.map { CLLocationCoordinate2D(latitude: $0.latitude, longitude: $0.longitude) }
+    static func make(_ part: [RouteTrack.Place], upTo end: Double?) -> RouteLine {
+        let places = part.map(\.coordinate)
         let overlay = RouteLine(coordinates: places, count: places.count)
-        overlay.color = UIColor(line.color)
-        overlay.width = line.width
-        overlay.distances = line.places.map(\.distance)
-        overlay.share = overlay.share(upTo: line.end)
+        overlay.distances = part.map(\.distance)
+        overlay.share = overlay.share(upTo: end)
         return overlay
     }
 
@@ -367,6 +426,7 @@ private final class MarkerView: MKAnnotationView {
         }
         let size: CGFloat = isIcon ? 24 : marker.style == .dot ? 18 : 14
         bounds = CGRect(x: 0, y: 0, width: size, height: size)
+        centerOffset = CGPoint(x: marker.isAside ? size + 2 : 0, y: 0)
         dot.frame = bounds
         dot.layer.cornerRadius = size / 2
         dot.backgroundColor = marker.style == .dot ? ink : paper

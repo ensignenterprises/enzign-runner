@@ -19,7 +19,6 @@ struct RouteMap: Sendable {
     /// The route with fewer points, for drawing.
     private let outline: [[RouteTrack.Place]]
     private let activity: Activity
-    private let showsEnds: Bool
 
     /// Nil without a route. With a key, the area around the start and finish
     /// is left out.
@@ -32,40 +31,48 @@ struct RouteMap: Sendable {
         replay = RunReplay(track, run)
         outline = track.lines.map { RouteTrack.simplified($0) }
         activity = recording.activity
-        showsEnds = key == nil
+    }
+
+    /// The part of the route for one row of a table. Work it out once per row,
+    /// because it reads the whole route.
+    func part(of stretch: Stretch) -> [[RouteTrack.Place]] {
+        track.part(from: stretch.start, to: stretch.end).map { RouteTrack.simplified($0) }
     }
 
     /// The colored route, or one lit part of it with the rest dimmed.
-    func lines(by metric: Metric, lighting stretch: Stretch?) -> [MapCanvas.Line] {
-        if let stretch {
-            let lit = track.part(from: stretch.start, to: stretch.end).map {
-                MapCanvas.Line(places: RouteTrack.simplified($0), color: Theme.ink)
-            }
-            return casing + drawn(Theme.lineStrong, width: 3) + lit
+    func lines(by metric: Metric, lighting lit: [[RouteTrack.Place]]?) -> [MapCanvas.Line] {
+        if let lit {
+            let dimmed = [casing, whole(Theme.lineStrong, width: 3)]
+            // The part can be inside the hidden area or a GPS gap.
+            return lit.isEmpty ? dimmed : dimmed + [MapCanvas.Line(parts: lit, color: Theme.ink)]
         }
-        guard let shading = shadings.first(where: { $0.metric == metric }) else { return casing + drawn(Theme.ink) }
-        return casing + shading.route.pieces.map { piece -> MapCanvas.Line in
-            guard let level = piece.level else {
-                return MapCanvas.Line(places: piece.places, color: Theme.lineStrong, width: 2)
-            }
-            return MapCanvas.Line(places: piece.places, color: Theme.shades[level])
+        guard let shading = shadings.first(where: { $0.metric == metric }) else { return [casing, whole(Theme.ink)] }
+        // One line for each shade, because a long hike changes shade hundreds of times.
+        var lines = [casing]
+        let unknown = shading.route.parts(at: nil)
+        if !unknown.isEmpty { lines.append(MapCanvas.Line(parts: unknown, color: Theme.lineStrong, width: 2)) }
+        for level in Theme.shades.indices {
+            let parts = shading.route.parts(at: level)
+            if !parts.isEmpty { lines.append(MapCanvas.Line(parts: parts, color: Theme.shades[level])) }
         }
+        return lines
     }
 
     /// The route in a replay: what is behind the runner is bright.
     func lines(upTo distance: Double) -> [MapCanvas.Line] {
-        casing + drawn(Theme.lineStrong) + drawn(Theme.ink, end: distance)
+        [casing, whole(Theme.lineStrong)]
+            + outline.map { MapCanvas.Line(places: $0, color: Theme.ink, end: distance) }
     }
 
     /// The start, a hike's rests and highest point, and where the runner is.
     func markers(runner: RouteTrack.Place?) -> [MapCanvas.Marker] {
         var markers: [MapCanvas.Marker] = []
-        if showsEnds, let start = track.lines.first?.first {
-            markers.append(MapCanvas.Marker("start", at: start, .ring))
-        }
+        if let start = track.start { markers.append(MapCanvas.Marker("start", at: start, .ring)) }
         if activity == .hike {
             for (index, rest) in track.rests.enumerated() {
-                markers.append(MapCanvas.Marker("rest-\(index)", at: rest.place, .icon("pause")))
+                var marker = MapCanvas.Marker("rest-\(index)", at: rest.place, .icon("pause"))
+                marker.isAside = track.isAtTheTop(rest)
+                markers.append(marker)
             }
             if let highest = track.highest { markers.append(MapCanvas.Marker("highest", at: highest, .icon("mountain"))) }
         }
@@ -74,10 +81,10 @@ struct RouteMap: Sendable {
     }
 
     /// Goes under the route, so it can be read on any map.
-    private var casing: [MapCanvas.Line] { drawn(Theme.paper, width: 8) }
+    private var casing: MapCanvas.Line { whole(Theme.paper, width: 8) }
 
-    private func drawn(_ color: Color, width: CGFloat = 4.5, end: Double? = nil) -> [MapCanvas.Line] {
-        outline.map { MapCanvas.Line(places: $0, color: color, width: width, end: end) }
+    private func whole(_ color: Color, width: CGFloat = 4.5) -> MapCanvas.Line {
+        MapCanvas.Line(parts: outline, color: color, width: width)
     }
 }
 

@@ -21,8 +21,8 @@ struct SampleRunSource: RunSource {
         Leg(meters: 1900, grade: 0, speed: 3.2, bpm: 158, burn: 11.9),
     ]
     private static let mountain = [
-        Leg(meters: 3600, grade: 0.11, speed: 0.85, bpm: 134, burn: 8, rest: 600),
-        Leg(meters: 2400, grade: 0.11, speed: 0.85, bpm: 134, burn: 8),
+        Leg(meters: 3600, grade: 0.11, speed: 0.85, bpm: 134, burn: 8, rest: 300),
+        Leg(meters: 2400, grade: 0.11, speed: 0.85, bpm: 134, burn: 8, rest: 600),
         Leg(meters: 6000, grade: -0.11, speed: 1.15, bpm: 112, burn: 5.5),
     ]
 
