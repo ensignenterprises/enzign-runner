@@ -1,0 +1,63 @@
+import RunnerCore
+import SwiftUI
+
+/// The Warm style. Gold is only for the one main action on a screen.
+enum Theme {
+    static let paper = color(0x12100D)
+    static let surface = color(0x1C1915)
+    static let ink = color(0xF1EBE1)
+    static let muted = color(0xA59C8D)
+    static let line = color(0x2E2923)
+    static let lineStrong = color(0x6E6557)
+    static let gold = color(0xD9A35B)
+    static let onGold = color(0x1A1208)
+
+    static let date = Date.FormatStyle().weekday(.abbreviated).month(.abbreviated).day()
+
+    static func serif(_ style: Font.TextStyle) -> Font { .system(style, design: .serif, weight: .medium) }
+
+    private static func color(_ hex: UInt32) -> Color {
+        Color(
+            red: Double(hex >> 16 & 0xFF) / 255, green: Double(hex >> 8 & 0xFF) / 255, blue: Double(hex & 0xFF) / 255
+        )
+    }
+}
+
+extension RunFormat {
+    /// Miles where road signs use them.
+    static var current: RunFormat {
+        RunFormat(units: Locale.current.measurementSystem == .metric ? .kilometers : .miles)
+    }
+}
+
+extension Activity {
+    var icon: String { self == .hike ? "footprints" : "route" }
+}
+
+extension Terrain {
+    var icon: String {
+        switch self {
+        case .uphill: "trending-up"
+        case .downhill: "trending-down"
+        case .flat: "move-right"
+        }
+    }
+
+    var name: String { rawValue.capitalized }
+}
+
+extension Weather {
+    /// A thermometer when only the temperature is known, not a guess at the sky.
+    var icon: String {
+        switch condition {
+        case .clear: "sun"
+        case .cloudy: "cloud"
+        case .fog: "cloud-fog"
+        case .rain: "cloud-rain"
+        case .snow: "snowflake"
+        case .storm: "cloud-lightning"
+        case .wind: "wind"
+        case nil: "thermometer"
+        }
+    }
+}

@@ -1,0 +1,95 @@
+# Builds the iPhone app, signs it and uploads it to TestFlight with the App
+# Store Connect API key in the `ios-beta` environment, which only main can use.
+# Signing is cloud-managed, so no certificate or profile is stored anywhere.
+# Same setup as Enzign Audio's ios-release, plus the Apple Health permission.
+name: ios-release
+
+on:
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  testflight:
+    runs-on: macos-26
+    timeout-minutes: 45
+    environment: ios-beta
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_26.6.app/Contents/Developer
+      ARCHIVE: out/ios/EnzignRunner.xcarchive
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Check the signing secrets
+        env:
+          ASC_PRIVATE_KEY: ${{ secrets.ASC_PRIVATE_KEY }}
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+        run: |
+          for name in ASC_PRIVATE_KEY ASC_KEY_ID ASC_ISSUER_ID APPLE_TEAM_ID; do
+            [ -n "${!name}" ] || { echo "::error::$name is not set in the ios-beta environment"; exit 1; }
+          done
+
+      - name: Generate the Xcode project
+        run: tools/ios-project.sh
+
+      - name: Archive (Release)
+        run: |
+          mkdir -p out/ios
+          xcodebuild archive -project apps/ios/EnzignRunner.xcodeproj -scheme EnzignRunner \
+            -configuration Release -destination 'generic/platform=iOS' \
+            -archivePath "$ARCHIVE" -derivedDataPath out/ios/derived \
+            CURRENT_PROJECT_VERSION="$GITHUB_RUN_NUMBER" CODE_SIGNING_ALLOWED=NO -quiet
+          # An unsigned archive has no entitlements, and the export copies them
+          # from here. Without this the app can't ask for Apple Health.
+          codesign --force --sign - --generate-entitlement-der \
+            --entitlements apps/ios/App/Resources/EnzignRunner.entitlements \
+            "$ARCHIVE/Products/Applications/EnzignRunner.app"
+
+      - name: Sign, check and upload to TestFlight
+        env:
+          ASC_PRIVATE_KEY: ${{ secrets.ASC_PRIVATE_KEY }}
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+        run: |
+          set -o pipefail
+          # The key exists only for this step, after every build step has run.
+          key="$RUNNER_TEMP/AuthKey_$ASC_KEY_ID.p8"
+          trap 'rm -f "$key"' EXIT
+          (umask 077; printf '%s\n' "$ASC_PRIVATE_KEY" > "$key")
+          grep -q 'BEGIN PRIVATE KEY' "$key" || { echo "::error::ASC_PRIVATE_KEY is not the .p8 file's text"; exit 1; }
+
+          export_app() { # export or upload
+            local options="$RUNNER_TEMP/$1.plist"
+            plutil -create xml1 "$options"
+            plutil -insert method -string app-store-connect "$options"
+            plutil -insert destination -string "$1" "$options"
+            plutil -insert teamID -string "$APPLE_TEAM_ID" "$options"
+            plutil -insert signingStyle -string automatic "$options"
+            plutil -insert manageAppVersionAndBuildNumber -bool false "$options"
+            xcodebuild -exportArchive -archivePath "$ARCHIVE" -exportOptionsPlist "$options" \
+              -exportPath "out/ios/$1" -allowProvisioningUpdates \
+              -authenticationKeyPath "$key" -authenticationKeyID "$ASC_KEY_ID" \
+              -authenticationKeyIssuerID "$ASC_ISSUER_ID"
+          }
+
+          export_app export
+          unzip -q out/ios/export/*.ipa -d out/ios/ipa
+          codesign -d --entitlements - --xml out/ios/ipa/Payload/EnzignRunner.app 2>/dev/null \
+            | plutil -extract 'com\.apple\.developer\.healthkit' raw - | grep -q true \
+            || { echo "::error::The signed app has no Apple Health permission. Turn on HealthKit for com.ensignenterprises.runner in the Apple Developer portal."; exit 1; }
+          export_app upload
+          echo "Uploaded build $GITHUB_RUN_NUMBER. It appears in TestFlight after Apple processes it."
+
+      - name: Remove the API key
+        if: always()
+        run: rm -f "$RUNNER_TEMP"/AuthKey_*.p8
