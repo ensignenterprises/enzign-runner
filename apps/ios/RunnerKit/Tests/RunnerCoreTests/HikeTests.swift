@@ -88,6 +88,14 @@ import Testing
         #expect(total.movingTime == total.time)
     }
 
+    @Test func aGapInLunchKeepsTheRestOfIt() {
+        var recording = mountain.recording()
+        let top = 4000 / 0.9
+        recording.route.removeAll { $0.time > top + 600 && $0.time < top + 960 }
+        let total = RunAnalysis(recording).total
+        #expect(abs(total.time - total.movingTime - (1800 - 360)) <= 5)
+    }
+
     @Test func runsCountStandingStill() {
         var run = mountain
         run.activity = .run

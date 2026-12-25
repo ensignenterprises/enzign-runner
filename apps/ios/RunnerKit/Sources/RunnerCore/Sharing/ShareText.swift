@@ -26,7 +26,8 @@ public enum ShareText {
     private static func summary(of run: RunAnalysis, weather: Weather?, format: RunFormat) -> [String] {
         let total = run.total
         let verb = run.activity == .hike ? "hiked" : "ran"
-        var lines = ["I \(verb) \(format.distance(total.distance)) in \(format.duration(total.time))"]
+        let time = format.duration(total.time)
+        var lines = [run.knownDistance.map { "I \(verb) \(format.distance($0)) in \(time)" } ?? "I \(verb) for \(time)"]
         if total.time - total.movingTime >= 60 { lines[0] += ", \(format.duration(total.movingTime)) moving" }
         let energy = total.energy.map {
             (run.energySource == .estimated ? "about " : "") + format.energy($0)

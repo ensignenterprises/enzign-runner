@@ -25,9 +25,9 @@ struct Tracks: Sendable {
         self.distance = distance
         canPlaceDistance = track.isMeasured
         let stops = recording.activity == .hike && track.isMeasured
-            ? Self.stops(in: distance, until: duration).filter { stop in
-                !track.unknown.contains { $0.start < stop.end && $0.end > stop.start }
-            }
+            ? Self.stops(in: distance, until: duration)
+                .flatMap { Coverage.cut(track.unknown, from: $0) }
+                .filter { $0.end - $0.start >= Self.shortestStop }
             : []
         self.stops = stops
 
@@ -117,6 +117,9 @@ struct Tracks: Sendable {
         return Elevation(totalDistance: total, gaps: gaps) { height.value(at: distance.position(of: $0)) }
     }
 
+    /// A minute, less the seconds at each end that are partly moving.
+    private static let shortestStop = 58.0
+
     /// Rests of a minute or more. Hikers rarely pause their watch for one.
     private static func stops(in distance: Curve, until end: Double) -> [Span] {
         func moved(_ start: Double, _ end: Double) -> Double { distance.value(at: end) - distance.value(at: start) }
@@ -131,9 +134,7 @@ struct Tracks: Sendable {
                 stops.append(Span(start: start, end: stop))
             }
         }
-        // The seconds at each end are partly moving, so a one-minute rest can
-        // measure 58.
-        return stops.filter { $0.end - $0.start >= 58 && moved($0.start, $0.end) < 0.2 * ($0.end - $0.start) }
+        return stops.filter { $0.end - $0.start >= shortestStop && moved($0.start, $0.end) < 0.2 * ($0.end - $0.start) }
     }
 
     private static func estimatedEnergy(

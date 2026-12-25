@@ -45,6 +45,17 @@ struct Coverage: Sendable {
         return gaps
     }
 
+    /// What is left of a span after taking others out of it.
+    static func cut(_ removed: [Span], from span: Span) -> [Span] {
+        removed.reduce([span]) { pieces, cut in
+            pieces.flatMap { piece -> [Span] in
+                guard cut.start < piece.end, cut.end > piece.start else { return [piece] }
+                return [Span(start: piece.start, end: cut.start), Span(start: cut.end, end: piece.end)]
+                    .filter { $0.end > $0.start }
+            }
+        }
+    }
+
     static func overlap(_ spans: [Span], from start: Double, to end: Double) -> Double {
         spans.reduce(0) { $0 + max(0, min(end, $1.end) - max(start, $1.start)) }
     }

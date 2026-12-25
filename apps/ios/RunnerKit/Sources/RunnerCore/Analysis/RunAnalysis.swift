@@ -18,6 +18,9 @@ public struct RunAnalysis: Equatable, Sendable {
     public var energySource: EnergySource?
     var tracks: Tracks
 
+    /// Nil when nothing measured the distance, such as some treadmill runs.
+    public var knownDistance: Double? { total.distance > 0 ? total.distance : nil }
+
     public static func == (a: Self, b: Self) -> Bool {
         a.activity == b.activity && a.total == b.total && a.sections == b.sections && a.terrain == b.terrain
             && a.points == b.points && a.energySource == b.energySource

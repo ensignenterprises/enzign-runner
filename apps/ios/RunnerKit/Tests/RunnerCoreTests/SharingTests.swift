@@ -21,6 +21,12 @@ import Testing
         #expect(text.contains("Last 0.50 mi: 4:28"))
     }
 
+    @Test func leavesOutAnUnknownDistance() {
+        let run = RunAnalysis(RunRecording(startedAt: recording.startedAt, elapsed: 1800))
+        #expect(run.knownDistance == nil)
+        #expect(ShareText.make(for: run, weather: nil, format: RunFormat(units: .miles)) == "I ran for 30:00")
+    }
+
     @Test func saysWhenCaloriesAreEstimated() {
         var recording = recording
         recording.energy = []
