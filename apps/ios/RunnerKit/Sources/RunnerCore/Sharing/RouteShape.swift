@@ -48,7 +48,8 @@ public struct RouteShape: Equatable, Sendable {
     }
 
     /// About 400 points are enough for a picture. Keeps one at least every
-    /// 150 m, so skipping points can't cut far into a hidden circle.
+    /// 150 m, and both ends of every GPS gap, so skipping points can't cut far
+    /// into a hidden circle.
     static func thinned(_ lines: [[RoutePoint]]) -> [[RoutePoint]] {
         let stride = max(1, lines.reduce(0) { $0 + $1.count } / 400)
         return lines.map { line in
@@ -56,7 +57,9 @@ public struct RouteShape: Equatable, Sendable {
             for (index, point) in line.enumerated() {
                 if index > 0 { traveled += line[index - 1].distance(to: point) }
                 skipped += 1
-                guard index == 0 || index == line.count - 1 || skipped >= stride || traveled >= 150 else { continue }
+                let isEnd = index == 0 || index == line.count - 1
+                let isAtGap = !isEnd && (line[index - 1].distance(to: point) > 20 || line[index + 1].distance(to: point) > 20)
+                guard isEnd || isAtGap || skipped >= stride || traveled >= 150 else { continue }
                 kept.append(point)
                 skipped = 0
                 traveled = 0
