@@ -29,6 +29,7 @@ public struct WeeklyGoal: Codable, Equatable, Sendable {
 
     /// Weeks in a row that met the goal, this one included once it does. One
     /// missed week is a rest when the three before it were met, and doesn't count.
+    /// Leave duplicates out of `runs` first.
     public func streak(of runs: [HealthRun], now: Date = .now, calendar: Calendar = .current) -> Int {
         guard var week = calendar.dateInterval(of: .weekOfYear, for: now),
               let first = runs.map(\.startedAt).min() else { return 0 }

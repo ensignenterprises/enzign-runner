@@ -53,6 +53,24 @@ private func run(_ startedAt: Date, _ meters: Double?, time: Double = 1800) -> H
         #expect(march.previousMeters == 4000 && march.meters == 7000)
     }
 
+    @Test func leapYearsCompareTheSameDate() {
+        func before(_ runs: [HealthRun], now: Date) -> Double? {
+            PeriodTotals(.year, of: runs, now: now, calendar: calendar).previousMeters
+        }
+        #expect(before([run(date(2028, 3, 1), 1000), run(date(2028, 3, 2), 500)], now: date(2029, 3, 1, 12)) == 1000)
+        #expect(before([run(date(2027, 3, 1), 1000), run(date(2027, 3, 2), 500)], now: date(2028, 3, 1, 12)) == 1000)
+        #expect(before([run(date(2027, 2, 28, 20), 1000), run(date(2027, 3, 1), 500)], now: date(2028, 2, 29, 12)) == 1000)
+    }
+
+    @Test func clockChangesKeepTheTimeOfDay() {
+        func before(_ startedAt: Date, now: Date) -> Double? {
+            PeriodTotals(.week, of: [run(startedAt, 1000)], now: now, calendar: calendar).previousMeters
+        }
+        // Clocks go forward on Sunday, March 8.
+        #expect(before(date(2026, 3, 1, 8) + 1800, now: date(2026, 3, 8, 9)) == 1000)
+        #expect(before(date(2026, 3, 8, 9) + 1800, now: date(2026, 3, 15, 9)) == 0)
+    }
+
     @Test func eachPeriodHasItsOwnBars() {
         let runs = [run(date(2024, 5, 1), 1000), run(date(2026, 12, 1), 2000), run(date(2026, 12, 6), 3000)]
         // December 2026 starts on a Tuesday and touches five weeks.

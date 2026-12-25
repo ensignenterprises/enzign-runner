@@ -40,7 +40,9 @@ public struct RouteTrack: Equatable, Sendable {
                 latitude: point.latitude, longitude: point.longitude,
                 distance: run.tracks.distance.value(at: time), time: time
             )
-            if let previous, steps[index - 1] <= longest, !clock.hasPause(from: previous.time, to: point.time) {
+            // Ran far but ended up close by, such as out and back through a tunnel.
+            let ran = run.tracks.canPlaceDistance ? place.distance - (lines.last?.last?.distance ?? 0) : 0
+            if let previous, max(steps[index - 1], ran) <= longest, !clock.hasPause(from: previous.time, to: point.time) {
                 lines[lines.count - 1].append(place)
             } else {
                 lines.append([place])
@@ -162,8 +164,10 @@ extension RouteTrack.Place {
 
     func moved(_ share: Double, towards other: Self) -> Self {
         func between(_ a: Double, _ b: Double) -> Double { a + (b - a) * share }
+        let east = longitude + Self.across(from: longitude, to: other.longitude) * share
         return Self(
-            latitude: between(latitude, other.latitude), longitude: between(longitude, other.longitude),
+            latitude: between(latitude, other.latitude),
+            longitude: east > 180 ? east - 360 : east < -180 ? east + 360 : east,
             distance: between(distance, other.distance), time: between(time, other.time)
         )
     }
@@ -178,10 +182,14 @@ extension RouteTrack.Place {
     }
 
     private func offset(toLatitude other: Double, longitude otherLongitude: Double) -> (east: Double, north: Double) {
-        // The short way around at the 180th meridian.
-        var across = otherLongitude - longitude
-        if across > 180 { across -= 360 } else if across < -180 { across += 360 }
         let squeeze = cos((latitude + other) / 2 * .pi / 180)
+        let across = Self.across(from: longitude, to: otherLongitude)
         return (across * squeeze * Self.metersPerDegree, (other - latitude) * Self.metersPerDegree)
+    }
+
+    /// Degrees east, the short way around at the 180th meridian.
+    private static func across(from: Double, to: Double) -> Double {
+        let across = to - from
+        return across > 180 ? across - 360 : across < -180 ? across + 360 : across
     }
 }

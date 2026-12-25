@@ -23,12 +23,13 @@ public struct VisitMap: Sendable {
     private struct Cell: Hashable {
         var x: Int32, y: Int32
 
-        /// Web Mercator squares, which fit together everywhere on Earth.
+        /// A degree of longitude gets shorter away from the equator. Using one
+        /// width for each whole degree of latitude keeps the squares lined up.
         init(latitude: Double, longitude: Double) {
-            let count = Double(1 << 21)
-            let sine = sin(min(max(latitude, -85), 85) * .pi / 180)
-            x = Int32(((longitude + 180) / 360 * count).rounded(.down))
-            y = Int32(((0.5 - log((1 + sine) / (1 - sine)) / (4 * .pi)) * count).rounded(.down))
+            let perDegree = RouteTrack.Place.metersPerDegree / 15
+            let squeeze = cos((latitude.rounded(.down) + 0.5) * .pi / 180)
+            x = Int32((longitude * squeeze * perDegree).rounded(.down))
+            y = Int32((latitude * perDegree).rounded(.down))
         }
 
         private init(x: Int32, y: Int32) {
@@ -48,6 +49,7 @@ public struct VisitMap: Sendable {
     /// The runs that crossed each square, as positions in `ids`.
     private var visits: [Cell: [Int]] = [:]
 
+    /// Leave duplicates out first, or one run counts as two visits.
     public init(_ runs: [(id: UUID, track: RouteTrack)]) {
         ids = runs.map(\.id)
         tracks = runs.map(\.track)
@@ -68,11 +70,21 @@ public struct VisitMap: Sendable {
 
     /// Lines to draw. A street is drawn once, by the first run that took it.
     public func lines() -> [Line] {
-        var lines: [Line] = [], drawn: Set<Cell> = [], levels: [Cell: Level] = [:]
+        var lines: [Line] = [], levels: [Cell: Level] = [:]
+        // One place on the lines so far for each square they cross, and every
+        // square close enough to be the same street.
+        var drawn: [Cell: RouteTrack.Place] = [:], covered: Set<Cell> = []
+        func nearestDrawn(to place: RouteTrack.Place) -> [RouteTrack.Place] {
+            func away(_ other: RouteTrack.Place) -> Double {
+                place.meters(toLatitude: other.latitude, longitude: other.longitude)
+            }
+            return Cell(latitude: place.latitude, longitude: place.longitude).block
+                .compactMap { drawn[$0] }.min { away($0) < away($1) }.map { [$0] } ?? []
+        }
         for track in tracks {
-            var own: Set<Cell> = []
+            var own: [Cell: RouteTrack.Place] = [:]
             for line in track.lines {
-                var open: Line?
+                var open: Line?, passing: RouteTrack.Place?
                 func close() {
                     if let done = open, done.places.count > 1 {
                         lines.append(Line(level: done.level, places: RouteTrack.simplified(done.places)))
@@ -81,25 +93,29 @@ public struct VisitMap: Sendable {
                 }
                 for place in Self.even(line) {
                     let cell = Cell(latitude: place.latitude, longitude: place.longitude)
-                    guard !drawn.contains(cell) else {
-                        // Reach the line that is already there.
-                        open?.places.append(place)
+                    guard !covered.contains(cell) else {
+                        // End on the line that is already there.
+                        if open != nil { open?.places += [place] + nearestDrawn(to: place) }
                         close()
+                        passing = place
                         continue
                     }
                     let level = levels[cell] ?? Level(visits: passed(cell).count)
                     levels[cell] = level
-                    own.formUnion(cell.block)
+                    if own[cell] == nil { own[cell] = place }
                     if open?.level != level {
                         open?.places.append(place)
                         close()
-                        open = Line(level: level, places: [])
+                        // Start from the line it leaves.
+                        open = Line(level: level, places: passing.map(nearestDrawn) ?? [])
+                        passing = nil
                     }
                     open?.places.append(place)
                 }
                 close()
             }
-            drawn.formUnion(own)
+            drawn.merge(own) { first, _ in first }
+            for cell in own.keys { covered.formUnion(cell.block) }
         }
         return lines
     }

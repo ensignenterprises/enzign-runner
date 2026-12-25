@@ -18,10 +18,10 @@ public struct BestEffort: Codable, Equatable, Sendable {
 extension RunAnalysis {
     /// The best effort for each distance the run is long enough for. Leaves out
     /// what can't be trusted, because one false record is worse than a missing
-    /// one: hikes, treadmills, stretched distances, steep drops and speeds
-    /// nobody runs.
+    /// one: hikes, treadmills, stretched distances, drops that are steep or
+    /// unknown, and any part at a speed nobody runs.
     public func bestEfforts(over distances: [Double] = BestEffort.distances) -> [BestEffort] {
-        guard activity == .run, !isIndoor, tracks.canPlaceDistance,
+        guard activity == .run, !isIndoor, tracks.canPlaceDistance, let elevation = tracks.elevation,
               abs(tracks.distanceStretch - 1) <= 0.03 else { return [] }
         let clock = RaceClock(tracks)
         return distances.compactMap { distance in
@@ -29,29 +29,15 @@ extension RunAnalysis {
             guard distance > 0, distance <= total.distance + 0.01 else { return nil }
             var best: BestEffort?
             for start in clock.starts(for: distance) {
-                let time = clock.time(from: start, to: start + distance)
-                guard time < best?.time ?? .infinity, !clock.isTooFast(from: start, to: start + distance),
-                      distance / time <= Self.record(for: distance), !drops(from: start, over: distance)
+                let end = start + distance, time = clock.time(from: start, to: end)
+                // Losing over 1% of the distance in height is a real help.
+                guard time < best?.time ?? .infinity, !clock.isTooFast(from: start, to: end),
+                      elevation.height(at: start) - elevation.height(at: end) <= 0.01 * distance
                 else { continue }
                 best = BestEffort(distance: distance, time: time, start: start)
             }
             return best
         }
-    }
-
-    /// Losing over 1% of the distance in height is a real help.
-    private func drops(from start: Double, over distance: Double) -> Bool {
-        guard let elevation = tracks.elevation else { return false }
-        return elevation.height(at: start) - elevation.height(at: start + distance) > 0.01 * distance
-    }
-
-    /// About the speed of the men's world record, in meters per second. The
-    /// next shorter distance covers those in between.
-    private static func record(for distance: Double) -> Double {
-        let records: [(distance: Double, speed: Double)] = [
-            (0, 10.5), (400, 9.3), (1000, 7.6), (1609, 7.25), (5000, 6.65), (10_000, 6.4), (21_097, 6.2), (42_195, 5.9),
-        ]
-        return records.last { $0.distance <= distance }?.speed ?? 10.5
     }
 }
 
@@ -61,6 +47,13 @@ private struct RaceClock {
     private let meters: [Double]
     /// Where a run moved faster than anyone can, such as in a car.
     private var tooFast: [Span] = []
+
+    /// Just over the speed of the men's world record, in meters per second. The
+    /// first one is a sprinter's top speed, and catches a jump in the distance.
+    private static let limits: [(meters: Double, speed: Double)] = [
+        (20, 12.5), (100, 10.5), (200, 10.5), (400, 9.3), (1000, 7.6), (1609, 7.25),
+        (5000, 6.65), (10_000, 6.4), (21_097, 6.2), (42_195, 5.9),
+    ]
 
     init(_ tracks: Tracks) {
         var times: [Double] = [], meters: [Double] = [], paused = 0.0
@@ -79,13 +72,16 @@ private struct RaceClock {
         self.times = times
         self.meters = meters
 
-        let length = 100.0
-        for start in stride(from: 0, through: (meters.last ?? 0) - length, by: 20) where
-            time(from: start, to: start + length) < 9.5 {
-            if let last = tooFast.last, start <= last.end {
-                tooFast[tooFast.count - 1].end = start + length
-            } else {
-                tooFast.append(Span(start: start, end: start + length))
+        // Each length has its own limit. A car in slow traffic is no faster
+        // than a sprinter, but nobody sprints for a kilometer.
+        for (length, speed) in Self.limits {
+            for start in stride(from: 0, through: (meters.last ?? 0) - length, by: min(20, length / 4)) where
+                time(from: start, to: start + length) * speed < length {
+                if let last = tooFast.last, last.start <= start, start <= last.end {
+                    tooFast[tooFast.count - 1].end = max(last.end, start + length)
+                } else {
+                    tooFast.append(Span(start: start, end: start + length))
+                }
             }
         }
     }
@@ -109,6 +105,8 @@ private struct RaceClock {
 
     /// The first moment at a distance.
     private func reached(_ distance: Double) -> Double {
+        // Standing around after the finish isn't part of getting there.
+        let distance = min(distance, meters.last ?? 0)
         let index = firstIndex { $0 >= distance }
         guard index > 0 else { return times.first ?? 0 }
         guard index < meters.count else { return times.last ?? 0 }

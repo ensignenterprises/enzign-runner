@@ -89,7 +89,11 @@ struct Tracks: Sendable {
     }
 
     func chartPoint(at position: Double) -> ChartPoint {
-        let time = distance.position(of: position)
+        chartPoint(at: position, time: distance.position(of: position))
+    }
+
+    /// Someone resting stays in one position while the readings go on.
+    func chartPoint(at position: Double, time: Double) -> ChartPoint {
         let elevation = elevation.flatMap { $0.isMeasured(at: position) ? $0 : nil }
         return ChartPoint(
             distance: position, time: time,

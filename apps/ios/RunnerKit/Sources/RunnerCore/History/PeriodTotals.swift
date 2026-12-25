@@ -35,11 +35,13 @@ public struct PeriodTotals: Equatable, Sendable {
             }))
         }
         previousMeters = period.component.flatMap { component in
-            guard let start = calendar.date(byAdding: component, value: -1, to: whole.start) else { return nil }
-            let passed = calendar.dateComponents([.day, .hour, .minute, .second], from: whole.start, to: now)
-            // February has no 30th, so stop where this period began.
-            let end = min(calendar.date(byAdding: passed, to: start) ?? whole.start, whole.start)
-            return Self.distance(of: runs.filter { start <= $0.startedAt && $0.startedAt <= end })
+            guard let start = calendar.date(byAdding: component, value: -1, to: whole.start),
+                  var end = calendar.date(byAdding: component, value: -1, to: now) else { return nil }
+            // February has no 30th, so its last day counts in full.
+            if component != .weekOfYear, calendar.component(.day, from: end) < calendar.component(.day, from: now) {
+                end = calendar.dateInterval(of: .day, for: end)?.end ?? end
+            }
+            return Self.distance(of: runs.filter { start <= $0.startedAt && $0.startedAt < end })
         }
     }
 

@@ -36,6 +36,7 @@ public struct Records: Equatable, Sendable {
     public let distances: [Double]
     private let records: [Double: [Record]]
 
+    /// Leave duplicates out first, or one run takes two places.
     public init(_ entries: [Entry], rejected: Set<Rejection> = []) {
         let all = entries.flatMap { entry in
             entry.efforts

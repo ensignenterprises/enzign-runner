@@ -54,6 +54,35 @@ private func draw(_ recording: RunRecording) -> RouteTrack? { RouteTrack(recordi
         #expect(track.place(at: middle - 150) != nil && track.place(at: middle + 150) != nil)
     }
 
+    /// Out and back through a tunnel: GPS returns right where it was lost.
+    @Test func aGapThatEndsWhereItBeganIsStillAGap() throws {
+        var recording = SyntheticRun(legs: [.init(meters: 3000, grade: 0, speed: 3)]).recording()
+        for index in recording.route.indices {
+            // North for 1300 m, then back south.
+            let north = 3 * recording.route[index].time
+            recording.route[index].latitude = 30 + (north <= 1300 ? north : 2600 - north) / 111_195
+        }
+        recording.route.removeAll { $0.time > 1000.0 / 3 && $0.time < 1590.0 / 3 }
+        let track = try #require(draw(recording))
+        #expect(track.lines.count == 2)
+        #expect(track.place(at: 1300) == nil)
+    }
+
+    @Test func crossesThe180thMeridian() throws {
+        var recording = SyntheticRun(legs: [.init(meters: 1000, grade: 0, speed: 3)]).recording()
+        for index in recording.route.indices {
+            let east = 179.998 + 3 * recording.route[index].time / 96_300
+            recording.route[index].longitude = east > 180 ? east - 360 : east
+            recording.route[index].latitude = 30
+        }
+        recording.route = recording.route.enumerated().filter { $0.offset % 10 == 0 }.map(\.element)
+        let track = try #require(draw(recording))
+        for distance in stride(from: 0.0, through: 980, by: 7) {
+            #expect(abs(try #require(track.place(at: distance)).longitude) > 179.98)
+        }
+        #expect(VisitMap([(UUID(), track)]).lines().flatMap(\.places).allSatisfy { abs($0.longitude) > 179.98 })
+    }
+
     @Test func pointsFarApartStillMakeALine() throws {
         var recording = bend.recording()
         recording.route = recording.route.enumerated().filter { $0.offset % 40 == 0 }.map(\.element)
@@ -179,6 +208,24 @@ private func draw(_ recording: RunRecording) -> RouteTrack? { RouteTrack(recordi
     }
 }
 
+extension RunReplayTests {
+    @Test func aRestShowsTheRest() throws {
+        var recording = SyntheticRun(
+            activity: .hike,
+            legs: [.init(meters: 1500, grade: 0, speed: 1.2), .init(meters: 1500, grade: 0, speed: 1.2)],
+            restAfterLeg: [0: 900]
+        ).recording()
+        let lunch = 1500 / 1.2
+        for time in stride(from: lunch + 5, to: lunch + 895, by: 5) {
+            recording.heartRate.append(HeartRateSample(time: time, bpm: 80))
+        }
+        let run = RunAnalysis(recording), track = try #require(RouteTrack(recording, run))
+        let reading = try #require(RunReplay(track, run)).moment(at: lunch + 450).reading
+        #expect(reading.speed < 0.05)
+        #expect(abs((reading.heartRate ?? 0) - 80) < 1)
+    }
+}
+
 @Suite struct VisitMapTests {
     /// The same street with a few meters of GPS error, or a parallel one.
     private func street(_ seed: Double = 0, meters: Double = 600, turn: Double = 0) throws -> RouteTrack {
@@ -207,12 +254,45 @@ private func draw(_ recording: RunRecording) -> RouteTrack? { RouteTrack(recordi
         #expect(abs(length(map.lines()) - 1200) < 60)
     }
 
-    @Test func aBranchReachesTheStreetItLeaves() throws {
-        let map = VisitMap([(UUID(), try street()), (UUID(), try street(turn: 0.4))])
-        let branch = try #require(map.lines().last)
-        #expect(branch.level == .once)
-        let start = try #require(branch.places.first)
-        #expect(try #require(try street().nearest(latitude: start.latitude, longitude: start.longitude)).away < 45)
+    /// A run up the street that turns right after 300 m, and one coming back.
+    @Test func sideStreetsTouchTheStreetTheyLeave() throws {
+        let main = try street()
+        var turn = SyntheticRun(legs: [.init(meters: 600, grade: 0, speed: 3)]).recording()
+        for index in turn.route.indices {
+            let along = 3 * turn.route[index].time
+            turn.route[index].latitude = 30 + min(along, 300) / 111_195
+            turn.route[index].longitude = -40 + max(0, along - 300) / 96_300
+        }
+        var back = turn
+        let places = turn.route.reversed()
+        for (index, place) in places.enumerated() {
+            back.route[index].latitude = place.latitude
+            back.route[index].longitude = place.longitude
+        }
+        for side in [turn, back] {
+            let track = try #require(draw(side))
+            let branch = try #require(VisitMap([(UUID(), main), (UUID(), track)]).lines().last)
+            #expect(branch.level == .once)
+            let ends = try [branch.places.first, branch.places.last].map { place in
+                let place = try #require(place)
+                return try #require(main.nearest(latitude: place.latitude, longitude: place.longitude)).away
+            }
+            #expect(try #require(ends.min()) < 5)
+            #expect(try #require(ends.max()) > 280)
+        }
+    }
+
+    @Test func farNorthStreetsStayWhole() throws {
+        func north(_ east: Double) throws -> RouteTrack {
+            var run = SyntheticRun(legs: [.init(meters: 600, grade: 0, speed: 3)]).recording()
+            for index in run.route.indices {
+                run.route[index].latitude += 38
+                run.route[index].longitude = 20 + east / (111_195 * cos(68 * .pi / 180))
+            }
+            return try #require(draw(run))
+        }
+        let map = VisitMap([(UUID(), try north(0)), (UUID(), try north(14))])
+        #expect(map.lines().map(\.level) == [.few])
     }
 
     @Test func nothingYetIsEmpty() {

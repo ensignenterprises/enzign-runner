@@ -90,6 +90,58 @@ import Testing
         #expect(efforts(run, over: [5000]).isEmpty)
     }
 
+    /// 9 m/s is too slow to stand out over 100 m, but nobody holds it for a kilometer.
+    @Test(arguments: [8.0, 9, 11.5]) func aSlowDriveHomeIsNoRecord(speed: Double) {
+        let run = SyntheticRun(legs: [
+            .init(meters: 4000, grade: 0, speed: 3), .init(meters: 2000, grade: 0, speed: speed),
+        ])
+        #expect(efforts(run, over: [5000]).isEmpty)
+        #expect(abs((efforts(run, over: [1000]).first?.speed ?? 0) - 3) < 0.2)
+    }
+
+    @Test func wobblyGPSAloneStillHasRecords() throws {
+        var run = SyntheticRun(legs: [.init(meters: 3000, grade: 0, speed: 3)])
+        run.positionNoise = 3
+        run.altitudeNoise = 2
+        var recording = run.recording()
+        recording.distance = []
+        recording.totalDistance = nil
+        let efforts = RunAnalysis(recording).bestEfforts(over: [400, 1000])
+        #expect(efforts.count == 2)
+        #expect(efforts.allSatisfy { abs($0.speed - 3) < 0.25 })
+    }
+
+    @Test func aJumpInDistanceIsNoRecord() throws {
+        let steady = SyntheticRun(legs: [.init(meters: 1500, grade: 0, speed: 3), .init(meters: 1500, grade: 0, speed: 3)])
+        var jump = steady.recording()
+        jump.distance[300].amount += 57
+        jump.totalDistance = 3057
+        // The same, saved while the watch was paused.
+        var paused = steady
+        paused.pauseAfterLeg = [0: 60]
+        var whilePaused = paused.recording()
+        whilePaused.distance.append(Measured(start: 520, end: 540, amount: 60))
+        whilePaused.totalDistance = 3060
+        for recording in [jump, whilePaused] {
+            let best = try #require(RunAnalysis(recording).bestEfforts(over: [400]).first)
+            #expect(abs(best.time - 400.0 / 3) < 1)
+        }
+    }
+
+    @Test func anUnknownDropIsNoRecord() {
+        var recording = SyntheticRun(legs: [.init(meters: 3000, grade: -0.05, speed: 4)]).recording()
+        for index in recording.route.indices where (200..<500).contains(recording.route[index].time) {
+            recording.route[index].altitudeAccuracy = -1
+        }
+        #expect(RunAnalysis(recording).bestEfforts(over: [1000]).isEmpty)
+    }
+
+    @Test func standingAfterTheFinishDoesNotCount() throws {
+        var run = SyntheticRun(legs: [.init(meters: 4999.995, grade: 0, speed: 3.3)])
+        run.restAfterLeg = [0: 300]
+        #expect(abs(try #require(efforts(run, over: [5000]).first).time - 5000 / 3.3) < 1)
+    }
+
     @Test func aRunOfExactlyOneDistanceCounts() throws {
         let run = SyntheticRun(legs: [.init(meters: 5000, grade: 0, speed: 3.3)])
         #expect(abs(try #require(efforts(run, over: [5000]).first).time - 5000 / 3.3) < 0.5)
