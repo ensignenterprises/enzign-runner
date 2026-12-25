@@ -12,6 +12,7 @@ public struct RunAnalysis: Equatable, Sendable {
     public var sections: [Section]
     /// All uphill, downhill and flat running added up, in that order.
     public var terrain: [TerrainTotal]
+    /// Empty when only the total distance is known.
     public var points: [ChartPoint]
     /// Nil when there are no calories to show.
     public var energySource: EnergySource?

@@ -7,6 +7,8 @@ struct Elevation: Sendable {
     let positions: [Double]
     /// Slope of each step between two positions.
     let grades: [Double]
+    private let gain: Curve
+    private let loss: Curve
 
     /// `heightAt` gives the recorded height at a distance from the start.
     init?(totalDistance: Double, heightAt: (Double) -> Double) {
@@ -21,6 +23,7 @@ struct Elevation: Sendable {
         let raw = positions.map(heightAt)
         let smooth = Self.average(Self.average(raw, reach: 2), reach: 2)
         heights = smooth
+        (gain, loss) = Self.climbs(smooth, at: positions, noise: 2)
 
         grades = (0..<count).map { index in
             let from = max(0, index - 2), to = min(count, index + 3)
@@ -35,14 +38,9 @@ struct Elevation: Sendable {
         return heights[index] + (heights[index + 1] - heights[index]) * share
     }
 
-    /// Meters climbed and descended. Changes under 2 m count as noise.
+    /// Meters climbed and descended. The parts of a run add up to its total.
     func climb(from start: Double, to end: Double) -> (gain: Double, loss: Double) {
-        var inside = [height(at: start)]
-        for (position, height) in zip(positions, heights) where position > start && position < end {
-            inside.append(height)
-        }
-        inside.append(height(at: end))
-        return Self.climb(inside, noise: 2)
+        (gain.value(at: end) - gain.value(at: start), loss.value(at: end) - loss.value(at: start))
     }
 
     /// The flat distance that takes the same effort.
@@ -55,44 +53,52 @@ struct Elevation: Sendable {
         return total
     }
 
-    static func climb(_ heights: [Double], noise: Double) -> (gain: Double, loss: Double) {
-        guard let first = heights.first else { return (0, 0) }
-        var gain = 0.0, loss = 0.0
-        // The turning point behind us and the furthest height since.
-        var low = first, high = first
+    /// Where the run turned from climbing to descending or back. Changes
+    /// smaller than `noise` don't count.
+    static func turns(in heights: [Double], noise: Double) -> [Int] {
+        var turns: [Int] = []
+        var low = 0, high = 0
         var rising: Bool?
-        for height in heights {
-            switch rising {
-            case nil:
-                low = min(low, height)
-                high = max(high, height)
-                if height - low >= noise {
-                    rising = true
-                    high = height
-                } else if high - height >= noise {
-                    rising = false
-                    low = height
-                }
-            case true?:
-                if height > high {
-                    high = height
-                } else if high - height >= noise {
-                    gain += high - low
-                    rising = false
-                    low = height
-                }
-            case false?:
-                if height < low {
-                    low = height
-                } else if height - low >= noise {
-                    loss += high - low
-                    rising = true
-                    high = height
+        for (index, height) in heights.enumerated() {
+            if rising != true, height < heights[low] { low = index }
+            if rising != false, height > heights[high] { high = index }
+            if rising != true, height - heights[low] >= noise {
+                turns.append(low)
+                rising = true
+                high = index
+            } else if rising != false, heights[high] - height >= noise {
+                turns.append(high)
+                rising = false
+                low = index
+            }
+        }
+        if let rising { turns.append(rising ? high : low) }
+        return turns
+    }
+
+    /// Meters climbed and descended by each position.
+    static func climbs(_ heights: [Double], at positions: [Double], noise: Double) -> (gain: Curve, loss: Curve) {
+        var up = [Double](repeating: 0, count: heights.count), down = up
+        let turns = turns(in: heights, noise: noise)
+        for (from, to) in zip(turns, turns.dropFirst()) {
+            var reached = heights[from]
+            for index in (from + 1)...to {
+                if heights[to] > heights[from] {
+                    up[index] = max(0, heights[index] - reached)
+                    reached = max(reached, heights[index])
+                } else {
+                    down[index] = max(0, reached - heights[index])
+                    reached = min(reached, heights[index])
                 }
             }
         }
-        if rising == true { gain += high - low }
-        if rising == false { loss += high - low }
+        var gain = Curve(), loss = Curve(), climbed = 0.0, dropped = 0.0
+        for index in heights.indices {
+            climbed += up[index]
+            dropped += down[index]
+            gain.append(positions[index], climbed)
+            loss.append(positions[index], dropped)
+        }
         return (gain, loss)
     }
 

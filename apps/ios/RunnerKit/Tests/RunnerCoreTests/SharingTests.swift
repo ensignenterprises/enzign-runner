@@ -49,40 +49,74 @@ import Testing
 }
 
 @Suite struct RouteShapeTests {
-    /// A loop about 1.9 km around that ends where it began.
-    private let loop = SyntheticRun(
-        legs: [.init(meters: 1885, grade: 0, speed: 3)], turn: 360 / (1885 / 3)
-    ).recording().route
+    /// Runs in a circle 2.4 km around, starting and ending at home.
+    private func loop(laps: Double = 1) -> RunRecording {
+        SyntheticRun(legs: [.init(meters: 2400 * laps, grade: 0, speed: 3)], turn: 360 / 800).recording()
+    }
+    private let keys = (0..<200).map { PrivacyKey(value: $0 &* 0x1234_5678_9ABC_DEF1) }
 
-    @Test func hidesTheStartAndFinish() throws {
-        let start = try #require(loop.first)
-        let hidden = loop.filter { $0.distance(to: start) <= 200 }
-        #expect(hidden.count > 100)
+    private func drawn(_ recording: RunRecording, _ key: PrivacyKey) -> [RoutePoint] {
+        RouteShape.visible(recording, key: key).flatMap { $0 }
+    }
 
-        let shape = try #require(RouteShape(loop))
-        #expect(shape.lines.count == 1)
-        let line = try #require(shape.lines.first)
-        let (first, last) = (try #require(line.first), try #require(line.last))
-        // The loop stays open where it passes the start.
-        #expect(abs(first.x - last.x) + abs(first.y - last.y) > 0.3)
+    @Test func alwaysHides200MetersAroundHome() throws {
+        let recording = loop()
+        let home = try #require(recording.route.first)
+        for key in keys {
+            let shift = key.center(near: home).distance(to: home)
+            #expect((49.9...150.1).contains(shift))
+            let nearest = try #require(drawn(recording, key).map { $0.distance(to: home) }.min())
+            #expect(nearest >= 200)
+        }
+    }
+
+    @Test func theGapIsNotCenteredOnHome() throws {
+        let recording = loop()
+        let home = try #require(recording.route.first)
+        let gaps = try keys.map { key in
+            let line = drawn(recording, key)
+            let ends = (try #require(line.first), try #require(line.last))
+            return abs(ends.0.distance(to: home) - ends.1.distance(to: home))
+        }
+        // Different phones see different gaps, and most are clearly lopsided.
+        #expect(gaps.filter { $0 > 20 }.count > keys.count / 2)
+    }
+
+    @Test func theSamePlaceAlwaysMovesTheSameWay() throws {
+        let home = try #require(loop().route.first)
+        var nearby = home
+        nearby.latitude += 0.00005
+        let a = keys[3].center(near: home), b = keys[3].center(near: nearby)
+        #expect(abs(a.distance(to: b) - home.distance(to: nearby)) < 0.1)
+    }
+
+    @Test func aBadFirstFixStillHidesHome() throws {
+        var recording = loop(laps: 1.5)
+        let home = recording.route[1]
+        recording.route[0].latitude += 0.018
+        // Home is passed again after one lap and must stay hidden there too.
+        for key in keys {
+            let nearest = try #require(drawn(recording, key).map { $0.distance(to: home) }.min())
+            #expect(nearest >= 200)
+        }
     }
 
     @Test func hidesHomeWhenPassingItAgain() throws {
-        let twice = SyntheticRun(
-            legs: [.init(meters: 3770, grade: 0, speed: 3)], turn: 360 / (1885 / 3)
-        ).recording().route
-        #expect(try #require(RouteShape(twice)).lines.count == 2)
+        #expect(try #require(RouteShape(loop(laps: 2), key: keys[1])).lines.count == 2)
     }
 
     @Test func fitsInTheUnitSquare() throws {
-        for point in try #require(RouteShape(loop)).lines.joined() {
+        for point in try #require(RouteShape(loop(), key: keys[1])).lines.joined() {
             #expect((-1e-9...1 + 1e-9).contains(point.x))
             #expect((-1e-9...1 + 1e-9).contains(point.y))
         }
     }
 
     @Test func drawsNothingForAShortRun() {
-        #expect(RouteShape(Array(loop.prefix(50))) == nil)
-        #expect(RouteShape([]) == nil)
+        var short = loop()
+        short.route = Array(short.route.prefix(50))
+        #expect(RouteShape(short, key: keys[1]) == nil)
+        short.route = []
+        #expect(RouteShape(short, key: keys[1]) == nil)
     }
 }

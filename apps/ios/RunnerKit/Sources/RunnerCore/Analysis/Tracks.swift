@@ -1,67 +1,76 @@
 /// A recording turned into curves over running time.
 struct Tracks: Sendable {
-    let cost: MovingCost
     let duration: Double
     let distance: Curve
-    let heartRate: Curve
+    /// False when only the total distance is known.
+    let canPlaceDistance: Bool
     let elevation: Elevation?
-    let energy: Curve
     let energySource: RunAnalysis.EnergySource?
     /// Rests during a hike, in running time. Empty for runs.
     let stops: [Span]
+    private let cost: MovingCost
+    private let heartRate: HeartRateTrack
+    private let energy: Curve
+    private let energyCoverage: Coverage
 
     init(_ recording: RunRecording, bodyMass: Double?) {
         let cost = MovingCost(activity: recording.activity)
-        self.cost = cost
         let clock = ActiveClock(elapsed: max(0, recording.elapsed), pauses: recording.pauses)
-        duration = clock.duration
-        let route = recording.route
-            .filter { $0.isUsable && $0.time >= 0 && $0.time <= recording.elapsed && !clock.isPaused(at: $0.time) }
-            .sorted { $0.time < $1.time }
-        let distance = Self.distance(recording, route: route, clock: clock)
+        let duration = clock.duration
+        let route = recording.cleanRoute(clock)
+        let track = DistanceTrack(recording, route: route, clock: clock)
+        let distance = track.curve
+        self.cost = cost
+        self.duration = duration
         self.distance = distance
-        stops = recording.activity == .hike ? Self.stops(in: distance, until: clock.duration) : []
+        canPlaceDistance = track.isMeasured
+        let stops = recording.activity == .hike && track.isMeasured ? Self.stops(in: distance, until: duration) : []
+        self.stops = stops
 
-        var heartRate = Curve()
-        for sample in recording.heartRate.sorted(by: { $0.time < $1.time })
-        where sample.bpm > 0 && sample.time >= 0 && sample.time <= recording.elapsed && !clock.isPaused(at: sample.time) {
-            heartRate.append(clock.active(sample.time), sample.bpm)
-        }
-        self.heartRate = heartRate
+        heartRate = HeartRateTrack(
+            recording.heartRate
+                .filter { $0.bpm > 0 && $0.time >= 0 && $0.time <= recording.elapsed && !clock.isPaused(at: $0.time) }
+                .sorted { $0.time < $1.time }
+                .map { HeartRateSample(time: clock.active($0.time), bpm: $0.bpm) },
+            duration: duration
+        )
 
-        var height = Curve()
-        for point in route where point.hasAltitude {
-            height.append(clock.active(point.time), point.altitude)
-        }
-        let elevation = height.x.count < 2 ? nil : Elevation(totalDistance: distance.last) {
-            height.value(at: distance.position(of: $0))
-        }
+        let elevation = track.isMeasured ? Self.elevation(of: route, distance: distance, clock: clock) : nil
         self.elevation = elevation
 
-        let recorded = Curve.runningTotal(of: clock.active(recording.energy), until: clock.duration)
-        if recorded.last > 0 {
-            energy = recorded
+        let burned = clock.active(recording.energy.filter { $0.amount > 0 })
+        // Resting may record nothing, which is right and not a gap.
+        let coverage = Coverage(burned.map(\.span) + stops, joining: 60, until: duration)
+        if !burned.isEmpty, coverage.covers(from: 0, to: duration, share: Self.enoughEnergy) {
+            energy = Curve.runningTotal(of: burned, until: duration)
+            energyCoverage = coverage
             energySource = .recorded
         } else if let bodyMass, bodyMass > 0, distance.last > 0 {
             energy = Self.estimatedEnergy(bodyMass: bodyMass, distance: distance, elevation: elevation, cost: cost)
+            energyCoverage = Coverage([Span(start: 0, end: duration)], until: duration)
             energySource = .estimated
         } else {
             energy = Curve()
+            energyCoverage = Coverage([], until: duration)
             energySource = nil
         }
     }
+
+    /// The share of a stretch that needs calorie readings before it gets a number.
+    private static let enoughEnergy = 0.9
 
     func stretch(from start: Double, to end: Double) -> Stretch {
         let from = start <= 0 ? 0 : distance.position(of: start)
         // Standing still after the last meter still counts as running time.
         let to = end >= distance.last ? duration : distance.position(of: end)
         let climb = elevation?.climb(from: start, to: end)
-        let pulse = pulse(from: from, to: to)
+        let pulse = heartRate.stats(from: from, to: to)
         return Stretch(
             start: start, end: end, time: to - from,
             movingTime: to - from - stops.reduce(0) { $0 + max(0, min(to, $1.end) - max(from, $1.start)) },
             averageHeartRate: pulse?.average, maxHeartRate: pulse?.highest,
-            energy: energySource == nil ? nil : energy.value(at: to) - energy.value(at: from),
+            energy: energyCoverage.covers(from: from, to: to, share: Self.enoughEnergy)
+                ? energy.value(at: to) - energy.value(at: from) : nil,
             gain: climb?.gain, loss: climb?.loss,
             grade: elevation.flatMap { end > start ? ($0.height(at: end) - $0.height(at: start)) / (end - start) : nil },
             flatDistance: elevation?.flatDistance(from: start, to: end, cost: cost)
@@ -75,20 +84,31 @@ struct Tracks: Sendable {
             speed: rate(of: distance, around: time, reach: 10),
             altitude: elevation?.height(at: position),
             grade: elevation.map { $0.grades[min(max(Int(position / Elevation.step), 0), $0.grades.count - 1)] },
-            heartRate: pulse(from: time, to: time)?.average,
-            energyRate: energySource == nil ? nil : rate(of: energy, around: time, reach: 30) * 60
+            heartRate: heartRate.stats(from: time, to: time)?.average,
+            energyRate: energyCoverage.covers(from: time, to: time, share: 1)
+                ? rate(of: energy, around: time, reach: 30) * 60 : nil
         )
-    }
-
-    /// Nil when the nearest reading is more than 30 seconds away.
-    private func pulse(from start: Double, to end: Double) -> (average: Double, highest: Double)? {
-        guard let closest = heartRate.values(from: start - 30, to: end + 30).max() else { return nil }
-        return (heartRate.mean(from: start, to: end), heartRate.values(from: start, to: end).max() ?? closest)
     }
 
     private func rate(of curve: Curve, around time: Double, reach: Double) -> Double {
         let from = max(0, time - reach), to = min(duration, time + reach)
         return to > from ? (curve.value(at: to) - curve.value(at: from)) / (to - from) : 0
+    }
+
+    /// Nil when a long part of the run has no altitude. Filling it in would
+    /// turn unknown hills into flat ground.
+    private static func elevation(of route: [RoutePoint], distance: Curve, clock: ActiveClock) -> Elevation? {
+        var height = Curve()
+        for point in route where point.hasAltitude {
+            height.append(clock.active(point.time), point.altitude)
+        }
+        let total = distance.last
+        let places = height.x.map(distance.value(at:))
+        guard places.count >= 2, let first = places.first, let last = places.last,
+              first <= 200, total - last <= 200 else { return nil }
+        let longestGap = zip(places, places.dropFirst()).map { $1 - $0 }.max() ?? 0
+        guard longestGap <= max(500, total * 0.03) else { return nil }
+        return Elevation(totalDistance: total) { height.value(at: distance.position(of: $0)) }
     }
 
     /// Rests of a minute or more. Hikers rarely pause their watch for one.
@@ -105,54 +125,6 @@ struct Tracks: Sendable {
             }
         }
         return stops.filter { $0.end - $0.start >= 60 }
-    }
-
-    /// The device's own distance is better than GPS because it also uses steps,
-    /// but some devices save it in pieces too long to place hills with.
-    private static func distance(_ recording: RunRecording, route: [RoutePoint], clock: ActiveClock) -> Curve {
-        let samples = recording.distance.filter { $0.amount > 0 }
-        let lengths = samples.map { $0.span.end - $0.span.start }.sorted()
-        let isDetailed = !lengths.isEmpty && lengths[lengths.count / 2] <= 15
-        let measured = Curve.runningTotal(of: clock.active(samples), until: clock.duration)
-        if isDetailed && measured.last > 0 { return fit(measured, to: recording.totalDistance) }
-
-        let traced = traced(route, clock: clock)
-        if traced.last > 0 { return fit(traced, to: recording.totalDistance ?? (measured.last > 0 ? measured.last : nil)) }
-        if measured.last > 0 { return fit(measured, to: recording.totalDistance) }
-
-        // Only a total: assume an even pace.
-        var even = Curve()
-        even.append(0, 0)
-        even.append(clock.duration, max(0, recording.totalDistance ?? 0))
-        return even
-    }
-
-    private static func traced(_ route: [RoutePoint], clock: ActiveClock) -> Curve {
-        var curve = Curve()
-        curve.append(0, 0)
-        guard var previous = route.first else { return curve }
-        var total = 0.0
-        curve.append(clock.active(previous.time), 0)
-        for point in route.dropFirst() where point.time > previous.time {
-            if clock.hasPause(from: previous.time, to: point.time) {
-                previous = point
-                curve.append(clock.active(point.time), total)
-                continue
-            }
-            let moved = previous.distance(to: point)
-            // Nobody runs faster than 12 m/s, so this is a GPS jump.
-            guard moved / (point.time - previous.time) <= 12 else { continue }
-            total += moved
-            curve.append(clock.active(point.time), total)
-            previous = point
-        }
-        curve.append(clock.duration, total)
-        return curve
-    }
-
-    private static func fit(_ curve: Curve, to total: Double?) -> Curve {
-        guard let total, total > 0, curve.last > 0 else { return curve }
-        return curve.scaled(by: total / curve.last)
     }
 
     private static func estimatedEnergy(

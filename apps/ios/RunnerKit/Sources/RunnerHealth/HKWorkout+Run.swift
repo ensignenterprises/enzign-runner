@@ -13,20 +13,25 @@ extension HKWorkout {
     /// Pauses by the runner and by Auto-Pause.
     var pauses: [Span] {
         var pauses: [Span] = []
-        var pausedAt: Double?
+        // The two kinds can overlap.
+        var pausedAt: Double?, autoPausedAt: Double?
+        func end(_ start: inout Double?, at time: Double) {
+            if let start { pauses.append(Span(start: start, end: time)) }
+            start = nil
+        }
         for event in (workoutEvents ?? []).sorted(by: { $0.dateInterval.start < $1.dateInterval.start }) {
             let time = event.dateInterval.start.timeIntervalSince(startDate)
             switch event.type {
-            case .pause, .motionPaused:
-                pausedAt = pausedAt ?? time
-            case .resume, .motionResumed:
-                if let start = pausedAt { pauses.append(Span(start: start, end: time)) }
-                pausedAt = nil
+            case .pause: pausedAt = pausedAt ?? time
+            case .resume: end(&pausedAt, at: time)
+            case .motionPaused: autoPausedAt = autoPausedAt ?? time
+            case .motionResumed: end(&autoPausedAt, at: time)
             default:
                 break
             }
         }
-        if let start = pausedAt { pauses.append(Span(start: start, end: endDate.timeIntervalSince(startDate))) }
+        end(&pausedAt, at: endDate.timeIntervalSince(startDate))
+        end(&autoPausedAt, at: endDate.timeIntervalSince(startDate))
         return pauses
     }
 
@@ -52,7 +57,7 @@ extension Weather.Condition {
         case .windy, .blustery: self = .wind
         case .snow, .sleet, .freezingDrizzle, .freezingRain, .mixedRainAndHail, .mixedRainAndSnow,
              .mixedRainAndSleet, .mixedSnowAndSleet: self = .snow
-        case .hail, .drizzle, .showers: self = .rain
+        case .hail, .drizzle, .showers, .scatteredShowers: self = .rain
         case .thunderstorms, .tropicalStorm, .hurricane, .tornado: self = .storm
         default: return nil
         }
