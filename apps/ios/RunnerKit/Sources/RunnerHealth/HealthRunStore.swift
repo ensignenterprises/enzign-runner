@@ -4,9 +4,10 @@ import Foundation
 import HealthKit
 import RunnerCore
 
-/// A run in the list, before its details are loaded.
+/// A run or hike in the list, before its details are loaded.
 public struct HealthRun: Identifiable, Equatable, Sendable {
     public let id: UUID
+    public let activity: Activity
     public let startedAt: Date
     /// Running seconds, pauses left out.
     public let time: Double
@@ -14,7 +15,7 @@ public struct HealthRun: Identifiable, Equatable, Sendable {
     public let weather: Weather?
 }
 
-/// Reads runs from Apple Health. It never writes to Health.
+/// Reads runs and hikes from Apple Health. It never writes to Health.
 public struct HealthRunStore: Sendable {
     public enum Failure: Error {
         case runNotFound
@@ -40,7 +41,10 @@ public struct HealthRunStore: Sendable {
 
     /// Newest first.
     public func runs(before date: Date? = nil, limit: Int = 50) async throws -> [HealthRun] {
-        var filters = [HKQuery.predicateForWorkouts(with: .running)]
+        var filters: [NSPredicate] = [NSCompoundPredicate(orPredicateWithSubpredicates: [
+            HKQuery.predicateForWorkouts(with: .running),
+            HKQuery.predicateForWorkouts(with: .hiking),
+        ])]
         if let date {
             filters.append(NSPredicate(format: "%K < %@", HKPredicateKeyPathStartDate, date as NSDate))
         }
@@ -51,7 +55,7 @@ public struct HealthRunStore: Sendable {
         )
         return try await query.result(for: store).map { workout in
             HealthRun(
-                id: workout.uuid, startedAt: workout.startDate, time: workout.duration,
+                id: workout.uuid, activity: workout.activity, startedAt: workout.startDate, time: workout.duration,
                 distance: workout.runningDistance, weather: workout.weather
             )
         }
@@ -70,6 +74,7 @@ public struct HealthRunStore: Sendable {
         async let energy = amounts(.activeEnergyBurned, in: .kilocalorie(), during: workout)
         async let pulse = amounts(.heartRate, in: .count().unitDivided(by: .minute()), during: workout)
         return try await RunRecording(
+            activity: workout.activity,
             startedAt: workout.startDate,
             elapsed: workout.endDate.timeIntervalSince(workout.startDate),
             totalDistance: workout.runningDistance,

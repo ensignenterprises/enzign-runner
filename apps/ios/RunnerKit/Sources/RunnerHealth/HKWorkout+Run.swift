@@ -4,6 +4,8 @@ import HealthKit
 import RunnerCore
 
 extension HKWorkout {
+    var activity: Activity { workoutActivityType == .hiking ? .hike : .run }
+
     var runningDistance: Double? {
         statistics(for: HKQuantityType(.distanceWalkingRunning))?.sumQuantity()?.doubleValue(for: .meter())
     }

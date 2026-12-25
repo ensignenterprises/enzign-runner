@@ -46,11 +46,11 @@ struct Elevation: Sendable {
     }
 
     /// The flat distance that takes the same effort.
-    func flatDistance(from start: Double, to end: Double) -> Double {
+    func flatDistance(from start: Double, to end: Double, cost: MovingCost) -> Double {
         var total = 0.0
         for (index, grade) in grades.enumerated() {
             let overlap = min(end, positions[index + 1]) - max(start, positions[index])
-            if overlap > 0 { total += overlap * RunningCost.comparedToFlat(grade: grade) }
+            if overlap > 0 { total += overlap * cost.comparedToFlat(grade: grade) }
         }
         return total
     }

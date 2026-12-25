@@ -1,13 +1,18 @@
 /// A recording turned into curves over running time.
 struct Tracks: Sendable {
+    let cost: MovingCost
     let duration: Double
     let distance: Curve
     let heartRate: Curve
     let elevation: Elevation?
     let energy: Curve
     let energySource: RunAnalysis.EnergySource?
+    /// Rests during a hike, in running time. Empty for runs.
+    let stops: [Span]
 
     init(_ recording: RunRecording, bodyMass: Double?) {
+        let cost = MovingCost(activity: recording.activity)
+        self.cost = cost
         let clock = ActiveClock(elapsed: max(0, recording.elapsed), pauses: recording.pauses)
         duration = clock.duration
         let route = recording.route
@@ -15,6 +20,7 @@ struct Tracks: Sendable {
             .sorted { $0.time < $1.time }
         let distance = Self.distance(recording, route: route, clock: clock)
         self.distance = distance
+        stops = recording.activity == .hike ? Self.stops(in: distance, until: clock.duration) : []
 
         var heartRate = Curve()
         for sample in recording.heartRate.sorted(by: { $0.time < $1.time })
@@ -37,7 +43,7 @@ struct Tracks: Sendable {
             energy = recorded
             energySource = .recorded
         } else if let bodyMass, bodyMass > 0, distance.last > 0 {
-            energy = Self.estimatedEnergy(bodyMass: bodyMass, distance: distance, elevation: elevation)
+            energy = Self.estimatedEnergy(bodyMass: bodyMass, distance: distance, elevation: elevation, cost: cost)
             energySource = .estimated
         } else {
             energy = Curve()
@@ -53,11 +59,12 @@ struct Tracks: Sendable {
         let pulse = pulse(from: from, to: to)
         return Stretch(
             start: start, end: end, time: to - from,
+            movingTime: to - from - stops.reduce(0) { $0 + max(0, min(to, $1.end) - max(from, $1.start)) },
             averageHeartRate: pulse?.average, maxHeartRate: pulse?.highest,
             energy: energySource == nil ? nil : energy.value(at: to) - energy.value(at: from),
             gain: climb?.gain, loss: climb?.loss,
             grade: elevation.flatMap { end > start ? ($0.height(at: end) - $0.height(at: start)) / (end - start) : nil },
-            flatDistance: elevation?.flatDistance(from: start, to: end)
+            flatDistance: elevation?.flatDistance(from: start, to: end, cost: cost)
         )
     }
 
@@ -75,15 +82,29 @@ struct Tracks: Sendable {
 
     /// Nil when the nearest reading is more than 30 seconds away.
     private func pulse(from start: Double, to end: Double) -> (average: Double, highest: Double)? {
-        let near = zip(heartRate.x, heartRate.y).filter { $0.0 >= start - 30 && $0.0 <= end + 30 }
-        guard let closest = near.map(\.1).max() else { return nil }
-        let inside = near.filter { $0.0 >= start && $0.0 <= end }.map(\.1).max()
-        return (heartRate.mean(from: start, to: end), inside ?? closest)
+        guard let closest = heartRate.values(from: start - 30, to: end + 30).max() else { return nil }
+        return (heartRate.mean(from: start, to: end), heartRate.values(from: start, to: end).max() ?? closest)
     }
 
     private func rate(of curve: Curve, around time: Double, reach: Double) -> Double {
         let from = max(0, time - reach), to = min(duration, time + reach)
         return to > from ? (curve.value(at: to) - curve.value(at: from)) / (to - from) : 0
+    }
+
+    /// Rests of a minute or more. Hikers rarely pause their watch for one.
+    private static func stops(in distance: Curve, until end: Double) -> [Span] {
+        let window = 10.0, slowest = 0.2
+        var stops: [Span] = []
+        for start in stride(from: 0, to: end, by: window) {
+            let stop = min(start + window, end)
+            guard distance.value(at: stop) - distance.value(at: start) < slowest * (stop - start) else { continue }
+            if let last = stops.last, last.end == start {
+                stops[stops.count - 1].end = stop
+            } else {
+                stops.append(Span(start: start, end: stop))
+            }
+        }
+        return stops.filter { $0.end - $0.start >= 60 }
     }
 
     /// The device's own distance is better than GPS because it also uses steps,
@@ -134,20 +155,22 @@ struct Tracks: Sendable {
         return curve.scaled(by: total / curve.last)
     }
 
-    private static func estimatedEnergy(bodyMass: Double, distance: Curve, elevation: Elevation?) -> Curve {
+    private static func estimatedEnergy(
+        bodyMass: Double, distance: Curve, elevation: Elevation?, cost: MovingCost
+    ) -> Curve {
         var curve = Curve()
         curve.append(0, 0)
         guard let elevation else {
             for (time, meters) in zip(distance.x, distance.y) {
-                curve.append(time, RunningCost.kilocalories(flatDistance: meters, bodyMass: bodyMass))
+                curve.append(time, cost.kilocalories(flatDistance: meters, bodyMass: bodyMass))
             }
             return curve
         }
         var flat = 0.0
         for (index, grade) in elevation.grades.enumerated() {
             let from = elevation.positions[index], to = elevation.positions[index + 1]
-            flat += (to - from) * RunningCost.comparedToFlat(grade: grade)
-            curve.append(distance.position(of: to), RunningCost.kilocalories(flatDistance: flat, bodyMass: bodyMass))
+            flat += (to - from) * cost.comparedToFlat(grade: grade)
+            curve.append(distance.position(of: to), cost.kilocalories(flatDistance: flat, bodyMass: bodyMass))
         }
         return curve
     }

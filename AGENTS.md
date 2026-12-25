@@ -1,7 +1,7 @@
 # Working on Enzign Runner
 
-A private, open-source running app. It splits each run into uphill, downhill
-and flat sections and makes a run easy to share. See [the roadmap](docs/roadmap.md)
+A private, open-source running and hiking app. It splits each outing into uphill, downhill
+and flat sections and makes it easy to share. See [the roadmap](docs/roadmap.md)
 for what's next.
 
 ## Rules

@@ -4,12 +4,13 @@ extension RunAnalysis {
     public init(_ recording: RunRecording, bodyMass: Double? = nil) {
         let tracks = Tracks(recording, bodyMass: bodyMass)
         self.tracks = tracks
+        activity = recording.activity
         let length = tracks.distance.last
         total = tracks.stretch(from: 0, to: length)
         energySource = tracks.energySource
 
         let sections = tracks.elevation.map { elevation in
-            SectionFinder.pieces(in: elevation).map {
+            SectionFinder(for: recording.activity).pieces(in: elevation).map {
                 Section(terrain: $0.terrain, stretch: tracks.stretch(from: $0.start, to: $0.end))
             }
         } ?? []
@@ -46,6 +47,7 @@ extension TerrainTotal {
         self.terrain = terrain
         distance = stretches.reduce(0) { $0 + $1.distance }
         time = stretches.reduce(0) { $0 + $1.time }
+        movingTime = stretches.reduce(0) { $0 + $1.movingTime }
         let energies = stretches.compactMap(\.energy)
         energy = energies.isEmpty ? nil : energies.reduce(0, +)
         // Longer sections count for more.

@@ -1,4 +1,4 @@
-/// Everything the app shows about one run.
+/// Everything the app shows about one run or hike.
 public struct RunAnalysis: Equatable, Sendable {
     public enum EnergySource: Equatable, Sendable {
         case recorded
@@ -6,6 +6,7 @@ public struct RunAnalysis: Equatable, Sendable {
         case estimated
     }
 
+    public var activity: Activity
     public var total: Stretch
     /// In running order. Empty when the run has no elevation, such as a treadmill run.
     public var sections: [Section]
@@ -17,7 +18,7 @@ public struct RunAnalysis: Equatable, Sendable {
     var tracks: Tracks
 
     public static func == (a: Self, b: Self) -> Bool {
-        a.total == b.total && a.sections == b.sections && a.terrain == b.terrain
+        a.activity == b.activity && a.total == b.total && a.sections == b.sections && a.terrain == b.terrain
             && a.points == b.points && a.energySource == b.energySource
     }
 }
@@ -31,8 +32,10 @@ public struct Stretch: Equatable, Sendable {
     /// Meters from the start of the run.
     public var start: Double
     public var end: Double
-    /// Running seconds, pauses left out.
+    /// Seconds, pauses left out.
     public var time: Double
+    /// For hikes this also leaves out rests. For runs it equals `time`.
+    public var movingTime: Double
     public var averageHeartRate: Double?
     public var maxHeartRate: Double?
     /// Kilocalories.
@@ -46,12 +49,12 @@ public struct Stretch: Equatable, Sendable {
     public var flatDistance: Double?
 
     public var distance: Double { end - start }
-    /// Meters per second.
-    public var speed: Double { time > 0 ? distance / time : 0 }
+    /// Meters per second while moving.
+    public var speed: Double { movingTime > 0 ? distance / movingTime : 0 }
     /// The speed on flat ground that takes the same effort. An estimate.
     public var flatSpeed: Double? {
-        guard let flatDistance, time > 0 else { return nil }
-        return flatDistance / time
+        guard let flatDistance, movingTime > 0 else { return nil }
+        return flatDistance / movingTime
     }
 }
 
@@ -72,10 +75,11 @@ public struct TerrainTotal: Equatable, Sendable {
     public var terrain: Terrain
     public var distance: Double
     public var time: Double
+    public var movingTime: Double
     public var averageHeartRate: Double?
     public var energy: Double?
 
-    public var speed: Double { time > 0 ? distance / time : 0 }
+    public var speed: Double { movingTime > 0 ? distance / movingTime : 0 }
 }
 
 /// One position on the charts.

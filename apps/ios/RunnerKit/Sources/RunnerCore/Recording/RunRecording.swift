@@ -1,8 +1,13 @@
 import Foundation
 
-/// A run as a device recorded it. Every time is in seconds from `startedAt`,
+public enum Activity: String, Codable, CaseIterable, Sendable {
+    case run, hike
+}
+
+/// A run or hike as a device recorded it. Every time is in seconds from `startedAt`,
 /// pauses included.
 public struct RunRecording: Codable, Equatable, Sendable {
+    public var activity: Activity
     public var startedAt: Date
     public var elapsed: Double
     /// The total the device reported, in meters.
@@ -16,6 +21,7 @@ public struct RunRecording: Codable, Equatable, Sendable {
     public var weather: Weather?
 
     public init(
+        activity: Activity = .run,
         startedAt: Date,
         elapsed: Double,
         totalDistance: Double? = nil,
@@ -26,6 +32,7 @@ public struct RunRecording: Codable, Equatable, Sendable {
         pauses: [Span] = [],
         weather: Weather? = nil
     ) {
+        self.activity = activity
         self.startedAt = startedAt
         self.elapsed = elapsed
         self.totalDistance = totalDistance

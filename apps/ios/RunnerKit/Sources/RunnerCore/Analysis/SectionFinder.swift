@@ -1,11 +1,17 @@
-/// Splits a run into uphill, downhill and flat sections.
-enum SectionFinder {
+/// Splits a run or hike into uphill, downhill and flat sections.
+struct SectionFinder {
     /// Slopes gentler than this are flat.
     static let hillGrade = 0.02
     /// Shorter pieces join a neighbor, so small bumps don't become sections.
-    static let shortest = 150.0
+    let shortest: Double
     /// A hill must rise or fall at least this many meters.
-    static let smallestHill = 4.0
+    let smallestHill: Double
+
+    /// Hikes are longer and steeper, so they get fewer, bigger sections.
+    init(for activity: Activity) {
+        shortest = activity == .hike ? 400 : 150
+        smallestHill = activity == .hike ? 15 : 4
+    }
 
     struct Piece: Equatable {
         var terrain: Terrain
@@ -17,27 +23,27 @@ enum SectionFinder {
         var grade: Double { length > 0 ? climb / length : 0 }
     }
 
-    static func pieces(in elevation: Elevation) -> [Piece] {
+    func pieces(in elevation: Elevation) -> [Piece] {
         var pieces = elevation.grades.enumerated().map { index, grade in
             Piece(
-                terrain: terrain(for: grade),
+                terrain: Self.terrain(for: grade),
                 start: elevation.positions[index], end: elevation.positions[index + 1],
                 climb: elevation.heights[index + 1] - elevation.heights[index]
             )
         }
-        pieces = joined(pieces)
+        pieces = Self.joined(pieces)
 
         while pieces.count > 1,
               let index = pieces.indices.min(by: { pieces[$0].length < pieces[$1].length }),
               pieces[index].length < shortest {
-            absorb(index, in: &pieces)
+            Self.absorb(index, in: &pieces)
         }
 
         for index in pieces.indices {
             let isHill = abs(pieces[index].climb) >= smallestHill
-            pieces[index].terrain = isHill ? terrain(for: pieces[index].grade) : .flat
+            pieces[index].terrain = isHill ? Self.terrain(for: pieces[index].grade) : .flat
         }
-        return joined(pieces)
+        return Self.joined(pieces)
     }
 
     private static func terrain(for grade: Double) -> Terrain {

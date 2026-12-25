@@ -22,8 +22,8 @@ public struct RunFormat: Sendable {
 
     /// Minutes per mile or kilometer. Nil when standing still.
     public func pace(_ metersPerSecond: Double) -> String? {
-        // Slower than an hour per mile isn't a pace.
-        guard metersPerSecond > 0.4 else { return nil }
+        // Slower than about two hours per mile isn't a pace, even on a steep hike.
+        guard metersPerSecond > 0.2 else { return nil }
         return "\(duration(units.length / metersPerSecond)) /\(units.symbol)"
     }
 

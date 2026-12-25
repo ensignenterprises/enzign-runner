@@ -8,7 +8,8 @@ public enum ShareText {
                 line(name(of: part.terrain), format.distance(part.distance), format.pace(part.speed))
             })
         }
-        let splits = run.splits(every: format.units.length)
+        // A long hike would be a wall of miles.
+        let splits = run.activity == .run ? run.splits(every: format.units.length) : []
         if splits.count > 1 {
             blocks.append(splits.map { split in
                 let name = format.units == .miles ? "Mile" : "Km"
@@ -22,7 +23,9 @@ public enum ShareText {
 
     private static func summary(of run: RunAnalysis, weather: Weather?, format: RunFormat) -> [String] {
         let total = run.total
-        var lines = ["I ran \(format.distance(total.distance)) in \(format.duration(total.time))"]
+        let verb = run.activity == .hike ? "hiked" : "ran"
+        var lines = ["I \(verb) \(format.distance(total.distance)) in \(format.duration(total.time))"]
+        if total.time - total.movingTime >= 60 { lines[0] += ", \(format.duration(total.movingTime)) moving" }
         let energy = total.energy.map {
             (run.energySource == .estimated ? "about " : "") + format.energy($0)
         }

@@ -13,9 +13,12 @@ struct SyntheticRun {
         var burn: Double = 12
     }
 
+    var activity = Activity.run
     var legs: [Leg]
     /// Seconds standing still with the watch paused, after a leg.
     var pauseAfterLeg: [Int: Double] = [:]
+    /// Seconds resting with the watch still running, after a leg.
+    var restAfterLeg: [Int: Double] = [:]
     /// Meters of random error in each recorded altitude and position.
     var altitudeNoise = 0.0
     var positionNoise = 0.0
@@ -24,7 +27,7 @@ struct SyntheticRun {
 
     func recording() -> RunRecording {
         var random = SeededRandom(seed: 7)
-        var run = RunRecording(startedAt: Date(timeIntervalSince1970: 1_800_000_000), elapsed: 0)
+        var run = RunRecording(activity: activity, startedAt: Date(timeIntervalSince1970: 1_800_000_000), elapsed: 0)
         var time = 0.0, height = 100.0, north = 0.0, east = 0.0, heading = 0.0, total = 0.0
 
         func record() {
@@ -53,6 +56,10 @@ struct SyntheticRun {
                 run.energy.append(Measured(start: time, end: time + seconds, amount: leg.burn * seconds / 60))
                 run.heartRate.append(HeartRateSample(time: time + seconds / 2, bpm: leg.bpm))
                 time += seconds
+                record()
+            }
+            if let rest = restAfterLeg[index] {
+                time += rest
                 record()
             }
             if let rest = pauseAfterLeg[index] {

@@ -38,6 +38,14 @@ struct Curve: Sendable {
         return area / (end - start)
     }
 
+    /// The values recorded between two x values.
+    func values(from start: Double, to end: Double) -> ArraySlice<Double> {
+        var index = Self.firstIndex(in: x, notBelow: start)
+        let first = index
+        while index < x.count, x[index] <= end { index += 1 }
+        return y[first..<index]
+    }
+
     func scaled(by factor: Double) -> Curve {
         var copy = self
         copy.y = y.map { $0 * factor }
