@@ -6,8 +6,10 @@ for what's next.
 
 ## Rules
 
-1. **Runs stay on the device.** No account, server, analytics, ads or remote
-   logging. A run leaves the phone only when its owner shares it.
+1. **We never upload runs.** No account, server, analytics, ads or remote
+   logging. A run leaves the phone only when its owner shares it. Apple Maps
+   sees the area on screen, so load a map only on a screen that shows one, and
+   never in a list.
 2. **Shared runs never show where someone lives.** Shared output has no
    coordinates, and the route near the start and finish is removed.
 3. **Say what is estimated.** Never show an estimate as a measurement.
