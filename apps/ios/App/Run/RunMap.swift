@@ -69,30 +69,6 @@ struct RunMap: View {
     }
 }
 
-/// A square button that can be read on top of any map.
-struct MapToggle: View {
-    let icon: String
-    let label: String
-    /// Nil for a button that does something once.
-    var isOn: Bool?
-    let action: () -> Void
-
-    var body: some View {
-        Button(action: action) {
-            Icon(icon)
-                // A larger icon would leave its button.
-                .dynamicTypeSize(...DynamicTypeSize.accessibility1)
-                .foregroundStyle(isOn == false ? Theme.muted : Theme.ink)
-                .frame(width: 44, height: 44)
-                .background(isOn == true ? Theme.surface : Theme.paper, in: .rect(cornerRadius: 8))
-                .overlay { RoundedRectangle(cornerRadius: 8).stroke(isOn == true ? Theme.lineStrong : Theme.line) }
-        }
-        .buttonStyle(.plain)
-        .accessibilityLabel(label)
-        .accessibilityAddTraits(isOn == true ? .isSelected : [])
-    }
-}
-
 /// What the darkest and the brightest part of the route stand for.
 struct MapLegend: View {
     let shading: RouteMap.Shading

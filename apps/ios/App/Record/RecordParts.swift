@@ -11,25 +11,6 @@ extension Fix {
     }
 }
 
-/// A button on top of a map.
-struct MapButton: View {
-    let icon: String
-    let label: String
-    let action: () -> Void
-
-    var body: some View {
-        Button(action: action) {
-            Icon(icon)
-                .foregroundStyle(Theme.ink)
-                .frame(width: 44, height: 44)
-                .background(Theme.paper, in: .rect(cornerRadius: 8))
-                .overlay { RoundedRectangle(cornerRadius: 8).stroke(Theme.lineStrong) }
-        }
-        .buttonStyle(.plain)
-        .accessibilityLabel(label)
-    }
-}
-
 /// Throws a run away for good, so it always asks first.
 struct DiscardButton: View {
     let discard: () -> Void

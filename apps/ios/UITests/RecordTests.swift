@@ -9,7 +9,7 @@ final class RecordTests: XCTestCase {
     @MainActor func testRecordsARun() {
         let app = launch(["-sample-runs"])
         startRun(in: app)
-        save("20-live")
+        saveMap("20-live")
 
         app.buttons["Lock touch"].tap()
         XCTAssertTrue(app.buttons["Unlock"].waitForExistence(timeout: 5))
@@ -28,7 +28,7 @@ final class RecordTests: XCTestCase {
 
         // The finished run opens, and is in the list.
         XCTAssertTrue(app.buttons["Share"].waitForExistence(timeout: 30))
-        save("22-recorded-run")
+        saveMap("22-recorded-run")
         app.navigationBars.buttons.element(boundBy: 0).tap()
         XCTAssertTrue(app.buttons.matching(identifier: "run").element(boundBy: 3).waitForExistence(timeout: 10))
         save("23-list")
@@ -77,9 +77,7 @@ final class RecordTests: XCTestCase {
         record.tap()
         let start = app.buttons["Start"]
         XCTAssertTrue(start.waitForExistence(timeout: 10))
-        // Let the map load.
-        sleep(3)
-        save("19-ready")
+        saveMap("19-ready")
         start.tap()
         XCTAssertTrue(app.buttons["Pause"].waitForExistence(timeout: 10))
         sleep(8)

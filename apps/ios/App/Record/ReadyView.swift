@@ -42,7 +42,7 @@ struct ReadyView: View {
 
     private var top: some View {
         HStack {
-            MapButton(icon: "x", label: "Close") { model.close() }
+            MapToggle(icon: "x", label: "Close") { model.close() }
             Spacer()
             if let fix = model.fix, fix.accuracy >= 0 {
                 Figure(

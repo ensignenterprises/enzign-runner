@@ -15,7 +15,7 @@ struct LiveView: View {
             map
                 .overlay(alignment: .bottomTrailing) {
                     if !isFollowing {
-                        MapButton(icon: "locate", label: "Follow") { isFollowing = true }.padding(20)
+                        MapToggle(icon: "locate", label: "Follow") { isFollowing = true }.padding(20)
                     }
                 }
             VStack(alignment: .leading, spacing: 16) {
@@ -31,7 +31,7 @@ struct LiveView: View {
                 if isLocked {
                     HoldButton(icon: "lock", label: "Unlock", size: 44) { isLocked = false }
                 } else {
-                    MapButton(icon: "lock-open", label: "Lock touch") { isLocked = true }
+                    MapToggle(icon: "lock-open", label: "Lock touch") { isLocked = true }
                 }
             }
             .padding(.horizontal, 20)
