@@ -45,6 +45,17 @@ public struct RunFormat: Sendable {
             : "\(minutes):\(padded(rest))"
     }
 
+    /// In words, such as "1 hour 2 minutes 5 seconds".
+    public func spokenDuration(_ seconds: Double) -> String {
+        let whole = Int(max(0, seconds).rounded())
+        let parts = [(whole / 3600, "hour"), (whole / 60 % 60, "minute"), (whole % 60, "second")]
+            .filter { $0.0 > 0 }
+            .map { "\($0.0) \($0.1)\($0.0 == 1 ? "" : "s")" }
+        return parts.isEmpty ? "0 seconds" : parts.joined(separator: " ")
+    }
+
+    public func spokenDistance(_ meters: Double) -> String { "\(distanceNumber(meters)) \(units.rawValue)" }
+
     /// Feet with miles, meters with kilometers.
     public func height(_ meters: Double) -> String {
         units == .miles ? "\(grouped(meters / 0.3048)) ft" : "\(grouped(meters)) m"

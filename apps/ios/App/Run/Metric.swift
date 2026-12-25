@@ -41,6 +41,16 @@ enum Metric: CaseIterable, Sendable {
         }
     }
 
+    /// Short enough for the ends of the map's legend.
+    func shadeText(_ value: Double, format: RunFormat) -> String {
+        switch self {
+        case .elevation: format.height(value)
+        case .pace: format.paceNumber(value) ?? "–"
+        case .heartRate: "\(Int(value.rounded()))"
+        case .energy: format.energy(value)
+        }
+    }
+
     func text(for stretch: Stretch, format: RunFormat) -> String? {
         switch self {
         case .elevation:

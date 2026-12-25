@@ -223,16 +223,40 @@ struct MapCanvas: UIViewRepresentable {
             case .fit:
                 let area = overlays.map(\.overlay.boundingMapRect).reduce(MKMapRect.null) { $0.union($1) }
                 guard !area.isNull else { return }
-                let edge = 24.0, insets = canvas.insets
+                fit(area, inside: canvas.insets, on: map, animated: animated)
+            }
+        }
+
+        private func fit(_ area: MKMapRect, inside insets: EdgeInsets, on map: MKMapView, animated: Bool) {
+            let before = map.camera.copy() as? MKMapCamera
+            // Fitting works on a flat map that faces north.
+            let flat = MKMapCamera(
+                lookingAtCenter: map.centerCoordinate, fromDistance: map.camera.centerCoordinateDistance,
+                pitch: 0, heading: 0
+            )
+            map.setCamera(flat, animated: false)
+            let edge = 24.0
+            map.setVisibleMapRect(
+                area, edgePadding: UIEdgeInsets(top: edge, left: edge, bottom: edge, right: edge), animated: false
+            )
+            // MapKit isn't documented to keep inside the layout margins. When it
+            // didn't, add them, because adding them twice would shrink the route.
+            let first = map.convert(MKMapPoint(x: area.minX, y: area.minY).coordinate, toPointTo: map)
+            let last = map.convert(MKMapPoint(x: area.maxX, y: area.maxY).coordinate, toPointTo: map)
+            if first.y < insets.top || last.y > map.bounds.height - insets.bottom
+                || first.x < insets.leading || last.x > map.bounds.width - insets.trailing {
                 map.setVisibleMapRect(
                     area,
                     edgePadding: UIEdgeInsets(
                         top: insets.top + edge, left: insets.leading + edge,
                         bottom: insets.bottom + edge, right: insets.trailing + edge
                     ),
-                    animated: animated
+                    animated: false
                 )
             }
+            guard animated, let before, let after = map.camera.copy() as? MKMapCamera else { return }
+            map.setCamera(before, animated: false)
+            map.setCamera(after, animated: true)
         }
 
         // MARK: Touches

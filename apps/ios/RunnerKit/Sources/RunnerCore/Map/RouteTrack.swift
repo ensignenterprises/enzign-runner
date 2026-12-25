@@ -25,29 +25,34 @@ public struct RouteTrack: Equatable, Sendable {
     public let rests: [Rest]
     public let highest: Place?
 
-    /// Nil when there is no route to draw.
-    public init?(_ recording: RunRecording, _ run: RunAnalysis) {
+    /// Nil when there is no route to draw. With a key, the area around the start
+    /// and finish is left out, by the same rule as in a shared picture.
+    public init?(_ recording: RunRecording, _ run: RunAnalysis, hidingEndsWith key: PrivacyKey? = nil) {
         let clock = ActiveClock(elapsed: max(0, recording.elapsed), pauses: recording.pauses)
         let route = recording.cleanRoute(clock)
         let steps = zip(route, route.dropFirst()).map { $0.distance(to: $1) }
         // Some recorders save a point only now and then, which isn't a gap.
         let longest = max(50, 5 * (steps.isEmpty ? 0 : steps.sorted()[steps.count / 2]))
 
-        var lines: [[Place]] = [], previous: RoutePoint?
-        for (index, point) in route.enumerated() {
-            let time = clock.active(point.time)
-            let place = Place(
-                latitude: point.latitude, longitude: point.longitude,
-                distance: run.tracks.distance.value(at: time), time: time
-            )
-            // Ran far but ended up close by, such as out and back through a tunnel.
-            let ran = run.tracks.canPlaceDistance ? place.distance - (lines.last?.last?.distance ?? 0) : 0
-            if let previous, max(steps[index - 1], ran) <= longest, !clock.hasPause(from: previous.time, to: point.time) {
-                lines[lines.count - 1].append(place)
-            } else {
-                lines.append([place])
+        var lines: [[Place]] = []
+        for part in key.map({ RouteShape.visible(recording, key: $0) }) ?? [route] {
+            var previous: RoutePoint?
+            for point in part {
+                let time = clock.active(point.time)
+                let place = Place(
+                    latitude: point.latitude, longitude: point.longitude,
+                    distance: run.tracks.distance.value(at: time), time: time
+                )
+                // Ran far but ended up close by, such as out and back through a tunnel.
+                let ran = run.tracks.canPlaceDistance ? place.distance - (lines.last?.last?.distance ?? 0) : 0
+                if let previous, max(previous.distance(to: point), ran) <= longest,
+                   !clock.hasPause(from: previous.time, to: point.time) {
+                    lines[lines.count - 1].append(place)
+                } else {
+                    lines.append([place])
+                }
+                previous = point
             }
-            previous = point
         }
         lines.removeAll { $0.count < 2 }
         guard !lines.isEmpty else { return nil }
