@@ -20,7 +20,7 @@ for what's next.
 
 | Path | Contents |
 | --- | --- |
-| `apps/ios/RunnerKit/Sources/RunnerCore` | Analysis and sharing logic. Foundation only, so it builds and tests on Linux. |
+| `apps/ios/RunnerKit/Sources/RunnerCore` | Analysis, map, history and sharing logic. Foundation only, so it builds and tests on Linux. `Map` holds real coordinates, so nothing in it may reach `Sharing`. |
 | `apps/ios/RunnerKit/Sources/RunnerHealth` | Reads runs from Apple Health. Keep it thin; logic belongs in `RunnerCore`. |
 | `apps/ios/App` | The iPhone app (SwiftUI), one folder per screen. `Design` holds colors and shared parts; `Samples` holds made-up runs for debug builds. |
 | `apps/ios/UITests` | Walks through the app and saves screenshots, which CI keeps as `screens`. |

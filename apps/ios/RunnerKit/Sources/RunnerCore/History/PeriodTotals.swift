@@ -1,0 +1,119 @@
+import Foundation
+
+public enum Period: CaseIterable, Sendable {
+    case week, month, year, all
+}
+
+/// What a week, a month, a year or everything adds up to.
+public struct PeriodTotals: Equatable, Sendable {
+    public struct Bar: Equatable, Identifiable, Sendable {
+        /// When the day, week, month or year begins.
+        public var id: Date
+        /// Nil when there were runs but none has a distance.
+        public var meters: Double?
+    }
+
+    /// Nil when there were runs but none has a distance.
+    public let meters: Double?
+    /// Running seconds.
+    public let time: Double
+    public let count: Int
+    public let bars: [Bar]
+    /// The distance by the same moment of the period before. Nil for `all`.
+    public let previousMeters: Double?
+
+    /// The current period. Leave duplicates out of `runs` first.
+    public init(_ period: Period, of runs: [HealthRun], now: Date = .now, calendar: Calendar = .current) {
+        let whole = Self.span(period, of: runs, now: now, calendar: calendar)
+        let inside = runs.filter { whole.start <= $0.startedAt && $0.startedAt < whole.end }
+        meters = Self.distance(of: inside)
+        time = inside.reduce(0) { $0 + $1.time }
+        count = inside.count
+        bars = Self.pieces(of: whole, for: period, calendar: calendar).map { piece in
+            Bar(id: piece.start, meters: Self.distance(of: inside.filter {
+                piece.start <= $0.startedAt && $0.startedAt < piece.end
+            }))
+        }
+        previousMeters = period.component.flatMap { component in
+            guard let start = calendar.date(byAdding: component, value: -1, to: whole.start) else { return nil }
+            let passed = calendar.dateComponents([.day, .hour, .minute, .second], from: whole.start, to: now)
+            // February has no 30th, so stop where this period began.
+            let end = min(calendar.date(byAdding: passed, to: start) ?? whole.start, whole.start)
+            return Self.distance(of: runs.filter { start <= $0.startedAt && $0.startedAt <= end })
+        }
+    }
+
+    static func distance(of runs: [HealthRun]) -> Double? {
+        let known = runs.compactMap(\.distance)
+        // Runs without a distance don't make the total zero.
+        return known.isEmpty && !runs.isEmpty ? nil : known.reduce(0, +)
+    }
+
+    private static func span(_ period: Period, of runs: [HealthRun], now: Date, calendar: Calendar) -> DateInterval {
+        guard let component = period.component else {
+            let years = [now, runs.map(\.startedAt).min() ?? now].compactMap { calendar.dateInterval(of: .year, for: $0) }
+            return DateInterval(start: years.map(\.start).min() ?? now, end: years.map(\.end).max() ?? now)
+        }
+        return calendar.dateInterval(of: component, for: now) ?? DateInterval(start: now, duration: 0)
+    }
+
+    private static func pieces(of whole: DateInterval, for period: Period, calendar: Calendar) -> [DateInterval] {
+        var pieces: [DateInterval] = [], start = whole.start
+        while start < whole.end, let piece = calendar.dateInterval(of: period.bar, for: start), piece.end > start {
+            // A month's first and last weeks reach outside it.
+            let end = min(piece.end, whole.end)
+            pieces.append(DateInterval(start: start, end: end))
+            start = end
+        }
+        return pieces
+    }
+}
+
+extension Period {
+    fileprivate var component: Calendar.Component? {
+        switch self {
+        case .week: .weekOfYear
+        case .month: .month
+        case .year: .year
+        case .all: nil
+        }
+    }
+
+    fileprivate var bar: Calendar.Component {
+        switch self {
+        case .week: .day
+        case .month: .weekOfYear
+        case .year: .month
+        case .all: .year
+        }
+    }
+}
+
+extension [HealthRun] {
+    /// Without runs that two devices or apps both saved. Of two that overlap
+    /// for most of the shorter one, it keeps the one with a distance, then the
+    /// longer one.
+    public func withoutDuplicates() -> [HealthRun] {
+        func isBetter(_ a: HealthRun, _ b: HealthRun) -> Bool {
+            (a.distance == nil) != (b.distance == nil) ? a.distance != nil : a.time > b.time
+        }
+        var kept: [HealthRun] = []
+        for run in sorted(by: { $0.startedAt < $1.startedAt }) {
+            let same = kept.lastIndex { other in
+                let shared = Swift.min(run.end, other.end).timeIntervalSince(Swift.max(run.startedAt, other.startedAt))
+                return shared > 0.5 * Swift.min(run.time, other.time)
+            }
+            if let same {
+                if isBetter(run, kept[same]) { kept[same] = run }
+            } else {
+                kept.append(run)
+            }
+        }
+        let ids = Set(kept.map(\.id))
+        return filter { ids.contains($0.id) }
+    }
+}
+
+extension HealthRun {
+    fileprivate var end: Date { startedAt.addingTimeInterval(time) }
+}

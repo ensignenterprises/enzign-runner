@@ -4,6 +4,10 @@ struct Tracks: Sendable {
     let distance: Curve
     /// False when only the total distance is known.
     let canPlaceDistance: Bool
+    /// See `DistanceTrack.stretch`.
+    let distanceStretch: Double
+    /// Pauses as a running time and a length.
+    let pauses: [(at: Double, length: Double)]
     let elevation: Elevation?
     let energySource: RunAnalysis.EnergySource?
     /// Rests during a hike, in running time. Empty for runs.
@@ -24,6 +28,8 @@ struct Tracks: Sendable {
         self.duration = duration
         self.distance = distance
         canPlaceDistance = track.isMeasured
+        distanceStretch = track.stretch
+        pauses = clock.pauses.map { (clock.active($0.start), $0.end - $0.start) }
         let stops = recording.activity == .hike && track.isMeasured
             ? Self.stops(in: distance, until: duration)
                 .flatMap { Coverage.cut(track.unknown, from: $0) }

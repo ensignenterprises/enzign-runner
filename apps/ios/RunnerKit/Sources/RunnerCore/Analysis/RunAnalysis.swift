@@ -7,6 +7,7 @@ public struct RunAnalysis: Equatable, Sendable {
     }
 
     public var activity: Activity
+    public var isIndoor: Bool
     public var total: Stretch
     /// In running order. Empty when the run has no elevation, such as a treadmill run.
     public var sections: [Section]
@@ -22,7 +23,7 @@ public struct RunAnalysis: Equatable, Sendable {
     public var knownDistance: Double? { total.distance > 0 ? total.distance : nil }
 
     public static func == (a: Self, b: Self) -> Bool {
-        a.activity == b.activity && a.total == b.total && a.sections == b.sections && a.terrain == b.terrain
+        a.activity == b.activity && a.isIndoor == b.isIndoor && a.total == b.total && a.sections == b.sections && a.terrain == b.terrain
             && a.points == b.points && a.energySource == b.energySource
     }
 }

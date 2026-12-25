@@ -8,6 +8,8 @@ public enum Activity: String, Codable, CaseIterable, Sendable {
 /// pauses included.
 public struct RunRecording: Codable, Equatable, Sendable {
     public var activity: Activity
+    /// On a treadmill, or anywhere else without GPS.
+    public var isIndoor: Bool
     public var startedAt: Date
     public var elapsed: Double
     /// The total the device reported, in meters.
@@ -22,6 +24,7 @@ public struct RunRecording: Codable, Equatable, Sendable {
 
     public init(
         activity: Activity = .run,
+        isIndoor: Bool = false,
         startedAt: Date,
         elapsed: Double,
         totalDistance: Double? = nil,
@@ -33,6 +36,7 @@ public struct RunRecording: Codable, Equatable, Sendable {
         weather: Weather? = nil
     ) {
         self.activity = activity
+        self.isIndoor = isIndoor
         self.startedAt = startedAt
         self.elapsed = elapsed
         self.totalDistance = totalDistance
