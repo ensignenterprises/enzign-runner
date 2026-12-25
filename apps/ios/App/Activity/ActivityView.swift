@@ -99,17 +99,18 @@ private struct NewestRun: View {
     }
 }
 
-private struct RunRow: View {
+struct RunRow: View {
     let run: HealthRun
     let outline: RouteShape?
     let format: RunFormat
+    var date = Theme.date
 
     var body: some View {
         HStack(spacing: 12) {
             RunOutline(run: run, outline: outline).foregroundStyle(Theme.muted).frame(width: 44, height: 44)
             VStack(alignment: .leading, spacing: 2) {
                 RunDistance(run: run, format: format)
-                Text(run.startedAt, format: Theme.date).foregroundStyle(Theme.muted)
+                Text(run.startedAt, format: date).foregroundStyle(Theme.muted)
             }
             Spacer(minLength: 0)
             VStack(alignment: .trailing, spacing: 2) {
@@ -123,7 +124,7 @@ private struct RunRow: View {
         .padding(.vertical, 10)
         .contentShape(.rect)
         .accessibilityElement(children: .combine)
-        .accessibilityLabel(run.spoken(format))
+        .accessibilityLabel(run.spoken(format, date: date))
         .accessibilityAddTraits(.isButton)
         .accessibilityIdentifier("run")
     }
@@ -158,7 +159,7 @@ private struct RunDistance: View {
 }
 
 extension HealthRun {
-    fileprivate func spoken(_ format: RunFormat) -> Text {
-        Text("\(activity == .hike ? "Hike" : "Run"), \(distance.map(format.distance) ?? ""), \(startedAt, format: Theme.date)")
+    fileprivate func spoken(_ format: RunFormat, date: Date.FormatStyle = Theme.date) -> Text {
+        Text("\(activity == .hike ? "Hike" : "Run"), \(distance.map(format.distance) ?? ""), \(startedAt, format: date)")
     }
 }

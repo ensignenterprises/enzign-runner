@@ -54,6 +54,28 @@ private func date(_ month: Int, _ day: Int) -> Date {
         #expect(climb(.month, now: date(6, 1)) == nil)
     }
 
+    @Test func theMapShowsWhatWasChosen() {
+        let runs = history([
+            (.run, date(12, 23), 5000, nil), (.hike, date(12, 21), 9000, nil), (.run, date(-1, 3), 5000, nil),
+        ]).runs
+        func shown(_ edit: (inout VisitFilter) -> Void) -> [HealthRun] {
+            var filter = VisitFilter()
+            edit(&filter)
+            return filter.runs(in: runs, calendar: calendar)
+        }
+        #expect(shown { _ in } == runs)
+        #expect(shown { $0.showsHikes = false } == [runs[0], runs[2]])
+        #expect(shown { $0.showsRuns = false } == [runs[1]])
+        #expect(shown { $0.year = 2025 } == [runs[2]])
+        #expect(shown { ($0.year, $0.showsRuns) = (2025, false) }.isEmpty)
+        #expect(VisitFilter.years(of: runs, calendar: calendar) == [2026, 2025])
+        #expect(VisitFilter.years(of: [], calendar: calendar).isEmpty)
+    }
+
+    @Test func progressDoubles() {
+        #expect([0, 1, 2, 3, 4, 7, 8, 1000].map { RunHistory.Progress(done: $0, total: 1000).doublings } == [0, 1, 2, 2, 3, 3, 4, 10])
+    }
+
     @Test func rejectedRecordsComeBack() throws {
         let history = history([(.run, date(12, 23), 5000, 40), (.run, date(12, 1), 9000, 40)])
         var choices = RunChoices()

@@ -96,7 +96,7 @@ struct RecordsView: View {
         }
         if let oldest = model.history.oldest {
             // Older runs than this can't be in the records.
-            Figure(icon: "history", label: "Oldest run", value: oldest.startedAt.formatted(RecordLine.day))
+            Figure(icon: "history", label: "Oldest run", value: oldest.startedAt.formatted(Theme.fullDate))
                 .font(.subheadline)
                 .foregroundStyle(Theme.muted)
                 .padding(.top, 16)
@@ -113,8 +113,6 @@ struct RecordsView: View {
 
 /// An icon, a number, and when it was.
 private struct RecordLine: View {
-    static let day = Date.FormatStyle().month(.abbreviated).day().year()
-
     var icon: String
     var isBright = false
     let name: String
@@ -142,7 +140,7 @@ private struct RecordLine: View {
                 Text(value).font(Theme.serif(.title2)).frame(maxWidth: .infinity, alignment: .leading)
                 VStack(alignment: isStacked ? .leading : .trailing, spacing: 0) {
                     if let pace { Text(pace) }
-                    Text(date, format: Self.day)
+                    Text(date, format: Theme.fullDate)
                 }
                 .font(.footnote)
                 .foregroundStyle(Theme.muted)
@@ -159,7 +157,7 @@ private struct RecordLine: View {
 
     /// Everything but the name, to read aloud.
     var details: String {
-        [spokenValue ?? value, pace, date.formatted(Self.day)].compactMap { $0 }.joined(separator: ", ")
+        [spokenValue ?? value, pace, date.formatted(Theme.fullDate)].compactMap { $0 }.joined(separator: ", ")
     }
 }
 

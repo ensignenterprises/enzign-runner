@@ -9,6 +9,10 @@ public struct RunHistory: Sendable {
         public var total = 0
 
         public var isFinished: Bool { done >= total }
+
+        /// Goes up each time twice as many runs are done. For work that is too
+        /// slow to do again after every run.
+        public var doublings: Int { Int.bitWidth - done.leadingZeroBitCount }
     }
 
     /// Every run and hike, newest first, also when two devices saved the same one.

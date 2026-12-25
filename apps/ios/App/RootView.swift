@@ -8,10 +8,14 @@ enum Page: Hashable {
     case records
 }
 
+private enum RootTab { case activity, map }
+
 struct RootView: View {
     let activity: ActivityModel
     let history: HistoryModel
     let record: RecordModel
+    @State private var tab = RootTab.activity
+    @State private var map = MapModel()
     @State private var path: [Page] = []
     /// When the app was last opened. A new day needs new totals.
     @State private var now = Date.now
@@ -19,9 +23,9 @@ struct RootView: View {
 
     var body: some View {
         NavigationStack(path: $path) {
-            ActivityView(model: activity, history: history, now: now)
+            tabs
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .safeAreaInset(edge: .bottom) { BottomBar(progress: history.progress) { record.open() } }
+                .safeAreaInset(edge: .bottom) { BottomBar(tab: $tab, progress: history.progress) { record.open() } }
                 .background(Theme.paper)
                 .navigationDestination(for: Page.self) { page in
                     switch page {
@@ -60,10 +64,22 @@ struct RootView: View {
             }
         }
     }
+
+    private var tabs: some View {
+        ZStack {
+            // Stays, so it keeps its place in the list.
+            ActivityView(model: activity, history: history, now: now)
+                .opacity(tab == .activity ? 1 : 0)
+                .accessibilityHidden(tab != .activity)
+            // Apple sees which area a map shows, so it loads only when it's open.
+            if tab == .map { VisitsView(model: map, history: history, activity: activity) }
+        }
+    }
 }
 
 /// Stays below the first screen. Opened pages cover it.
 private struct BottomBar: View {
+    @Binding var tab: RootTab
     /// Nil when no runs are being read.
     let progress: RunHistory.Progress?
     let openRecord: () -> Void
@@ -71,13 +87,34 @@ private struct BottomBar: View {
     var body: some View {
         VStack(spacing: 12) {
             if let progress { ReadingProgress(progress: progress) }
-            Button(action: openRecord) { GoldCircle(icon: "play", size: 60) }
-                .buttonStyle(.plain)
-                .accessibilityLabel("Record")
+            HStack(spacing: 0) {
+                button(.activity, icon: "history", label: "Activity")
+                Button(action: openRecord) { GoldCircle(icon: "play", size: 60) }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("Record")
+                button(.map, icon: "map", label: "Map")
+            }
+            // Larger icons would leave their buttons.
+            .dynamicTypeSize(...DynamicTypeSize.accessibility1)
         }
         .frame(maxWidth: .infinity)
         .padding(.vertical, 12)
         .background(Theme.paper)
+    }
+
+    private func button(_ choice: RootTab, icon: String, label: String) -> some View {
+        let isOn = tab == choice
+        return Button { tab = choice } label: {
+            Icon(icon, size: 24)
+                .foregroundStyle(isOn ? Theme.ink : Theme.muted)
+                .frame(width: 60, height: 60)
+                .background(isOn ? Theme.surface : .clear, in: .circle)
+                .contentShape(.circle)
+        }
+        .buttonStyle(.plain)
+        .frame(maxWidth: .infinity)
+        .accessibilityLabel(label)
+        .accessibilityAddTraits(isOn ? .isSelected : [])
     }
 }
 

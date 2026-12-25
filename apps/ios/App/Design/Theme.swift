@@ -16,7 +16,12 @@ enum Theme {
     /// so nothing is lost without color vision.
     static let shades: [Color] = [0x6E6557, 0x8F867A, 0xB0A89C, 0xD0C9BF, 0xF1EBE1].map(color)
 
+    /// Seldom to often, for the map of every run.
+    static let visits: [Color] = [0x6E6557, 0x958D80, 0xC3BCB1, 0xF1EBE1].map(color)
+
     static let date = Date.FormatStyle().weekday(.abbreviated).month(.abbreviated).day()
+    /// For lists that go back years.
+    static let fullDate = Date.FormatStyle().month(.abbreviated).day().year()
 
     static func serif(_ style: Font.TextStyle) -> Font { .system(style, design: .serif, weight: .medium) }
 

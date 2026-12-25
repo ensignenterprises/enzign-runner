@@ -20,6 +20,13 @@ public struct VisitMap: Sendable {
         public var places: [RouteTrack.Place]
     }
 
+    /// A place on a street, and the runs that passed there.
+    public struct Spot: Hashable, Sendable {
+        public let latitude: Double
+        public let longitude: Double
+        public let runs: [UUID]
+    }
+
     private struct Cell: Hashable {
         var x: Int32, y: Int32
 
@@ -44,7 +51,8 @@ public struct VisitMap: Sendable {
         }
     }
 
-    private let ids: [UUID]
+    /// The runs on the map, in the order given.
+    public let ids: [UUID]
     private let tracks: [RouteTrack]
     /// The runs that crossed each square, as positions in `ids`.
     private var visits: [Cell: [Int]] = [:]
@@ -66,6 +74,26 @@ public struct VisitMap: Sendable {
     /// The runs that passed a place, in the order given.
     public func runs(nearLatitude latitude: Double, longitude: Double) -> [UUID] {
         passed(Cell(latitude: latitude, longitude: longitude)).sorted().map { ids[$0] }
+    }
+
+    /// The closest street to a point on the map, for a finger that covers
+    /// `reach` meters. `lines` are the ones drawn. Nil when none is that close.
+    public func spot(
+        nearLatitude latitude: Double, longitude: Double, within reach: Double, on lines: [Line]
+    ) -> Spot? {
+        guard let streets = RouteTrack(lines: lines.map(\.places)),
+              let (place, away) = streets.nearest(latitude: latitude, longitude: longitude), away <= reach else { return nil }
+        let runs = runs(nearLatitude: place.latitude, longitude: place.longitude)
+        return runs.isEmpty ? nil : Spot(latitude: place.latitude, longitude: place.longitude, runs: runs)
+    }
+
+    /// The part of the lines to show first: around the first run given. One
+    /// run abroad would otherwise shrink every street to a dot.
+    public func opening(of lines: [Line]) -> [RouteTrack.Place] {
+        guard let center = tracks.first?.lines.first?.first else { return [] }
+        return lines.flatMap(\.places).filter {
+            center.meters(toLatitude: $0.latitude, longitude: $0.longitude) < 20_000
+        }
     }
 
     /// Lines to draw. A street is drawn once, by the first run that took it.

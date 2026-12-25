@@ -41,7 +41,7 @@ struct RunMap: View {
             isInteractive: false,
             // The status bar, and the buttons at the bottom.
             insets: EdgeInsets(top: 60, leading: 12, bottom: 64, trailing: 12),
-            onTap: { _, _ in
+            onTap: { _, _, _ in
                 if shown.replay != nil { openReplay() }
             }
         )
