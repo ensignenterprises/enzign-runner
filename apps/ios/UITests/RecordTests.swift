@@ -13,8 +13,9 @@ final class RecordTests: XCTestCase {
 
         app.buttons["Lock touch"].tap()
         XCTAssertTrue(app.buttons["Unlock"].waitForExistence(timeout: 5))
-        app.buttons["Pause"].tap()
-        XCTAssertTrue(app.buttons["Pause"].exists, "A locked screen reacted to a touch")
+        // Touches the spot, because the button itself no longer takes taps.
+        app.buttons["Pause"].coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+        XCTAssertFalse(app.buttons["Resume"].waitForExistence(timeout: 2), "A locked screen reacted to a touch")
         app.buttons["Unlock"].press(forDuration: 1.5)
 
         app.buttons["Pause"].tap()
