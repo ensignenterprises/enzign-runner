@@ -10,6 +10,10 @@ import RunnerHealth
 final class HistoryModel {
     private(set) var history = RunHistory()
     private(set) var choices = RunChoices()
+    /// The best efforts without the rejected ones. Kept, because the home
+    /// screen asks for them each time it draws.
+    private(set) var records = Records([])
+    private(set) var rejected: [Records.Record] = []
     /// Nil when no runs are being read.
     private(set) var progress: RunHistory.Progress?
 
@@ -70,9 +74,18 @@ final class HistoryModel {
         do {
             try choicesFile.save(changed)
             choices = changed
+            rank()
         } catch {
             log.error("Saving choices failed: \(error.localizedDescription, privacy: .public)")
         }
+    }
+
+    func isRace(_ record: Records.Record) -> Bool { history.run(record.run).map(choices.isRace) ?? false }
+
+    /// The longest distance a run holds the record for. Nil until every run was
+    /// read, because an older one may still turn out to be faster.
+    func recordDistance(of run: HealthRun) -> Double? {
+        history.progress.isFinished ? records.held(by: run.id).last : nil
     }
 
     /// Everywhere some runs went, worked out off the main thread. It stays
@@ -110,7 +123,14 @@ final class HistoryModel {
     private func show(_ new: RunHistory) {
         shownAt = .now
         // The list of runs is long, so views only hear about real changes.
-        if new.revision != history.revision { history = new }
+        guard new.revision != history.revision || new.progress != history.progress else { return }
+        history = new
+        rank()
+    }
+
+    private func rank() {
+        records = history.records(choices)
+        rejected = history.rejected(choices)
     }
 
     private func show(_ new: RunHistory.Progress) async {
@@ -126,6 +146,7 @@ final class HistoryModel {
         do {
             choices = try choicesFile.load()
             hasChoices = true
+            rank()
         } catch {
             log.error("Loading choices failed: \(error.localizedDescription, privacy: .public)")
         }

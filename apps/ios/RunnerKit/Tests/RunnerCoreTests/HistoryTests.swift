@@ -45,6 +45,12 @@ private func run(_ startedAt: Date, _ meters: Double?, time: Double = 1800) -> H
         #expect(totals(.all, runs).previousMeters == nil)
     }
 
+    @Test func aChangeNeedsSomethingToCompareWith() {
+        let before = run(date(2026, 12, 18, 11), 4000), now = run(date(2026, 12, 24), 3000)
+        #expect(totals(.week, [now, before]).change == -1000 && totals(.week, [before]).change == -4000)
+        #expect(totals(.week, [now]).change == nil && totals(.all, [now, before]).change == nil)
+    }
+
     @Test func aShortMonthBeforeStopsAtItsEnd() {
         let march = PeriodTotals(
             .month, of: [run(date(2026, 2, 28), 4000), run(date(2026, 3, 1), 7000)],

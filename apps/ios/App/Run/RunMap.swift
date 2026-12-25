@@ -26,7 +26,8 @@ struct RunMap: View {
             }
         }
         .overlay(alignment: .bottom) { buttons }
-        .onChange(of: selected) { light() }
+        // A page can open with a part lit.
+        .onChange(of: selected, initial: true) { light() }
         .onChange(of: hidesEnds) { light() }
     }
 

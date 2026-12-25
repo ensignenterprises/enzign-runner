@@ -1,0 +1,100 @@
+import RunnerCore
+import SwiftUI
+
+/// What opens on top of the first screen.
+enum Page: Hashable {
+    /// The effort is the part of the run to light up.
+    case run(HealthRun, effort: BestEffort? = nil)
+    case records
+}
+
+struct RootView: View {
+    let activity: ActivityModel
+    let history: HistoryModel
+    let record: RecordModel
+    @State private var path: [Page] = []
+    /// When the app was last opened. A new day needs new totals.
+    @State private var now = Date.now
+    @Environment(\.scenePhase) private var scenePhase
+
+    var body: some View {
+        NavigationStack(path: $path) {
+            ActivityView(model: activity, history: history, now: now)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .safeAreaInset(edge: .bottom) { BottomBar(progress: history.progress) { record.open() } }
+                .background(Theme.paper)
+                .navigationDestination(for: Page.self) { page in
+                    switch page {
+                    case .run(let run, let effort):
+                        RunView(run: run, source: activity.source, effort: effort, isRace: history.choices.isRace(run))
+                    case .records:
+                        RecordsView(model: history)
+                    }
+                }
+        }
+        .tint(Theme.ink)
+        .task(id: scenePhase) {
+            if scenePhase == .background { history.pause() }
+            // During a run the list is out of sight, and reading it costs battery.
+            guard scenePhase == .active, !record.isOpen else { return }
+            now = .now
+            history.refresh()
+            await activity.refresh()
+            let before = activity.runs
+            await record.wake()
+            await activity.refresh()
+            // A run that just moved to Health has a new id.
+            if activity.runs != before, !record.isOpen { history.refresh() }
+        }
+        .onChange(of: record.isOpen) { _, isOpen in
+            if isOpen { history.pause() } else { history.refresh() }
+        }
+        .fullScreenCover(isPresented: .constant(record.isOpen)) {
+            RecordView(model: record)
+        }
+        .onChange(of: record.finished) { _, id in
+            guard let id else { return }
+            Task {
+                await activity.refresh()
+                if let run = activity.run(recordedAs: id) { path = [.run(run)] }
+            }
+        }
+    }
+}
+
+/// Stays below the first screen. Opened pages cover it.
+private struct BottomBar: View {
+    /// Nil when no runs are being read.
+    let progress: RunHistory.Progress?
+    let openRecord: () -> Void
+
+    var body: some View {
+        VStack(spacing: 12) {
+            if let progress { ReadingProgress(progress: progress) }
+            Button(action: openRecord) { GoldCircle(icon: "play", size: 60) }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Record")
+        }
+        .frame(maxWidth: .infinity)
+        .padding(.vertical, 12)
+        .background(Theme.paper)
+    }
+}
+
+/// How many runs are in the totals, records and map so far.
+private struct ReadingProgress: View {
+    let progress: RunHistory.Progress
+
+    var body: some View {
+        HStack(spacing: 12) {
+            Meter(share: Double(progress.done) / Double(max(progress.total, 1)))
+            Text(verbatim: "\(progress.done) / \(progress.total)")
+                .font(.caption)
+                .monospacedDigit()
+                .foregroundStyle(Theme.muted)
+        }
+        .padding(.horizontal, 20)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("Reading runs: \(progress.done) of \(progress.total)")
+    }
+}

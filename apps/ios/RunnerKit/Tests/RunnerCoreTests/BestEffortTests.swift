@@ -20,6 +20,15 @@ import Testing
         #expect(abs(try #require(efforts(run, over: [2000]).first).time - 250 - 1000.0 / 3) < 1)
     }
 
+    @Test func anEffortIsAPartOfItsRun() throws {
+        let run = RunAnalysis(SyntheticRun(legs: [
+            .init(meters: 1000, grade: 0, speed: 3), .init(meters: 1000, grade: 0, speed: 4),
+        ]).recording())
+        let effort = try #require(run.bestEfforts(over: [1000]).first), part = run.stretch(of: effort)
+        #expect(part.start == effort.start && part.end <= run.total.end)
+        #expect(abs(part.speed - effort.speed) < 0.02)
+    }
+
     @Test func standingBeforeTheStartDoesNotCount() throws {
         for paused in [false, true] {
             var run = SyntheticRun(legs: [
@@ -166,6 +175,7 @@ import Testing
         #expect(records.best(5000).map(\.run) == [runs[1].run, runs[0].run, runs[2].run])
         #expect(records.rank(of: runs[3].run, over: 5000) == 4)
         #expect(records.rank(of: runs[3].run, over: 1000) == nil)
+        #expect(records.held(by: runs[1].run) == [5000] && records.held(by: runs[0].run).isEmpty)
     }
 
     @Test func aRejectedRecordIsGone() {

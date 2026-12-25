@@ -24,6 +24,13 @@ public struct PeriodTotals: Equatable, Sendable {
     /// The distance by the same moment of the period before. Nil for `all`.
     public let previousMeters: Double?
 
+    /// How much further than by the same moment of the period before, in
+    /// meters. Nil when there is nothing to compare with.
+    public var change: Double? {
+        guard let meters, let previousMeters, previousMeters > 0 else { return nil }
+        return meters - previousMeters
+    }
+
     /// The current period. Leave duplicates out of `runs` first.
     public init(_ period: Period, of runs: [HealthRun], now: Date = .now, calendar: Calendar = .current) {
         let whole = Self.span(period, of: runs, now: now, calendar: calendar)

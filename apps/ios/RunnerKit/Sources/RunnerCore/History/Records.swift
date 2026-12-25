@@ -15,7 +15,7 @@ public struct Records: Equatable, Sendable {
         }
     }
 
-    public struct Record: Equatable, Sendable {
+    public struct Record: Hashable, Sendable {
         public var run: UUID
         public var startedAt: Date
         public var effort: BestEffort
@@ -58,4 +58,7 @@ public struct Records: Equatable, Sendable {
     public func rank(of run: UUID, over distance: Double) -> Int? {
         records[distance]?.firstIndex { $0.run == run }.map { $0 + 1 }
     }
+
+    /// The distances a run holds the record for, shortest first.
+    public func held(by run: UUID) -> [Double] { distances.filter { rank(of: run, over: $0) == 1 } }
 }

@@ -49,6 +49,25 @@ import Testing
         #expect(kilometers.temperature(-3.4) == "-3°C")
     }
 
+    @Test func formatsSums() {
+        let miles = RunFormat(units: .miles), kilometers = RunFormat(units: .kilometers)
+        #expect(kilometers.total(18_440) == "18.4 km" && kilometers.total(0) == "0.0 km")
+        #expect(kilometers.total(99_960) == "100 km" && kilometers.total(2_204_300) == "2,204 km")
+        #expect(miles.goal(20 * 1609.344) == "20 mi" && miles.goal(30_000) == "19 mi")
+        #expect(kilometers.totalDuration(0) == "0 min" && kilometers.totalDuration(3599) == "1 h 0 min")
+        #expect(kilometers.totalDuration(25_500) == "7 h 5 min" && kilometers.totalDuration(4_356_000) == "1,210 h")
+    }
+
+    @Test func namesRecordDistances() {
+        let miles = RunFormat(units: .miles), kilometers = RunFormat(units: .kilometers)
+        let short = ["400 m", "1 km", "1 mi", "5 km", "10 km"]
+        #expect(BestEffort.distances.map(miles.recordDistance) == short + ["13.1 mi", "26.2 mi"])
+        #expect(BestEffort.distances.map(kilometers.recordDistance) == short + ["21.1 km", "42.2 km"])
+        let effort = BestEffort(distance: 5000, time: 1504, start: 0)
+        #expect(miles.recordTime(effort, isRace: false) == "~25:04" && miles.recordTime(effort, isRace: true) == "25:04")
+        #expect(miles.spokenRecordTime(effort, isRace: false) == "about 25 minutes 4 seconds")
+    }
+
     @Test func readsHumidityAsFractionOrPercentage() {
         #expect(Weather(temperature: nil, humidity: 59)?.humidity == 0.59)
         #expect(Weather(temperature: nil, humidity: 0.59)?.humidity == 0.59)
