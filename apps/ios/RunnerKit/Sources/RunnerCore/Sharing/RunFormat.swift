@@ -47,7 +47,7 @@ public struct RunFormat: Sendable {
 
     /// Feet with miles, meters with kilometers.
     public func height(_ meters: Double) -> String {
-        units == .miles ? "\(whole(meters / 0.3048)) ft" : "\(whole(meters)) m"
+        units == .miles ? "\(grouped(meters / 0.3048)) ft" : "\(grouped(meters)) m"
     }
 
     /// Fahrenheit with miles, Celsius with kilometers.
@@ -57,9 +57,17 @@ public struct RunFormat: Sendable {
 
     public func percent(_ fraction: Double) -> String { "\(whole(fraction * 100))%" }
     public func heartRate(_ bpm: Double) -> String { "\(whole(bpm)) bpm" }
-    public func energy(_ kilocalories: Double) -> String { "\(whole(kilocalories)) cal" }
+    public func energy(_ kilocalories: Double) -> String { "\(grouped(kilocalories)) cal" }
 
     private func whole(_ value: Double) -> Int { Int(value.rounded()) }
+    /// With a comma for thousands.
+    private func grouped(_ value: Double) -> String {
+        let number = whole(value), digits = String(abs(number))
+        let split = max(0, digits.count - 3)
+        let text = split > 0 ? "\(digits.prefix(split)),\(digits.suffix(3))" : digits
+        return number < 0 ? "-\(text)" : text
+    }
+
     private func padded(_ value: Int) -> String { value < 10 ? "0\(value)" : "\(value)" }
     private func decimal(_ value: Double, places: Int) -> String {
         String(format: "%.\(places)f", locale: Locale(identifier: "en_US_POSIX"), value)

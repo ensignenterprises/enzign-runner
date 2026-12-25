@@ -22,7 +22,12 @@ for what's next.
 | --- | --- |
 | `apps/ios/RunnerKit/Sources/RunnerCore` | Analysis and sharing logic. Foundation only, so it builds and tests on Linux. |
 | `apps/ios/RunnerKit/Sources/RunnerHealth` | Reads runs from Apple Health. Keep it thin; logic belongs in `RunnerCore`. |
+| `apps/ios/App` | The iPhone app (SwiftUI), one folder per screen. `Design` holds colors and shared parts; `Samples` holds made-up runs for debug builds. |
+| `apps/ios/UITests` | Walks through the app and saves screenshots, which CI keeps as `screens`. |
 | `tools/` | Scripts used by people and CI. |
+
+Icons are Lucide, stored as `Icons/<name>` in the asset catalog. Gold marks only
+the one main action on a screen. Use an icon and a number before a sentence.
 
 Units inside the code are SI: meters, seconds, meters per second, Celsius.
 Convert only when formatting. Times are seconds from the start of the run.
@@ -30,5 +35,9 @@ Convert only when formatting. Times are seconds from the start of the run.
 ## Checks
 
 `tools/swift.sh test --package-path apps/ios/RunnerKit` runs the tests, with
-Docker if Swift isn't installed. `RunnerHealth` compiles only on macOS, which
-CI covers.
+Docker if Swift isn't installed. The app and `RunnerHealth` build only on
+macOS, which CI covers. Look at its screenshots after changing a screen.
+
+## Release
+
+Run the `ios-release` workflow on `main` to send a build to TestFlight.

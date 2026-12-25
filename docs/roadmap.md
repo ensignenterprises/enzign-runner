@@ -7,7 +7,7 @@
 - [x] Hikes: walking calories, rests left out of the pace, bigger hill sections, all-day recordings
 - [x] Read runs, hikes, heart rate, calories, route and weather from Apple Health
 - [x] Share text, and a route shape that hides the start and finish
-- [ ] App screens and share card
+- [x] App screens and share card
 - [ ] TestFlight
 
 ## 2. Trails
@@ -30,10 +30,7 @@
 - [ ] Trails and offline maps
 - [ ] Heart rate from a Bluetooth strap
 
-## Undecided
+## Not planned
 
-These need a server that holds people's data, which rule 1 in `AGENTS.md` rules out today.
-
-- Trail reviews and photos
-- Live location sharing
-- Maps of where other people hike
+Trail reviews and photos, live location sharing, and maps of where other people
+hike. They need a server that holds people's data.

@@ -1,5 +1,5 @@
-# Logic is tested on Linux. macOS only compiles the package for iPhone, which
-# is the one place the Apple Health code builds.
+# Logic is tested on Linux. macOS builds the app, which is the only place the
+# Apple Health code compiles, and walks through it with made-up runs.
 name: ci
 
 on:
@@ -35,12 +35,37 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - name: Compile for iPhone
-        working-directory: apps/ios/RunnerKit
+      - name: Generate the Xcode project
+        run: tools/ios-project.sh
+      - name: Build for iPhone (Release, unsigned)
         run: |
-          xcodebuild build -scheme RunnerKit-Package \
-            -destination 'generic/platform=iOS' -derivedDataPath build \
-            CODE_SIGNING_ALLOWED=NO -quiet
+          xcodebuild build -project apps/ios/EnzignRunner.xcodeproj -scheme EnzignRunner \
+            -configuration Release -destination 'generic/platform=iOS' \
+            -derivedDataPath out/ios/derived CODE_SIGNING_ALLOWED=NO -quiet
+      - name: Walk through the app on a simulator
+        env:
+          # xcodebuild passes TEST_RUNNER_ variables to the tests without the prefix.
+          TEST_RUNNER_SCREENSHOTS: ${{ github.workspace }}/out/ios/screens
+        run: |
+          mkdir -p out/ios/screens
+          xcodebuild test -project apps/ios/EnzignRunner.xcodeproj -scheme EnzignRunner \
+            -destination 'platform=iOS Simulator,name=iPhone 17,OS=latest' \
+            -derivedDataPath out/ios/derived-sim -resultBundlePath out/ios/tests.xcresult -quiet
+      - name: Explain a failed walkthrough
+        if: failure()
+        run: |
+          xcrun xcresulttool get test-results summary --path out/ios/tests.xcresult || true
+          xcrun simctl spawn booted log show --last 20m --style compact \
+            --predicate 'subsystem == "com.ensignenterprises.runner"' || true
+      - name: Keep the screenshots
+        if: always()
+        continue-on-error: true
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: screens
+          path: out/ios/screens
+          retention-days: 7
+          if-no-files-found: ignore
 
   gate:
     if: always()

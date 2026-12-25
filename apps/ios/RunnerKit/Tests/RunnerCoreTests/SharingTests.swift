@@ -44,6 +44,8 @@ import Testing
         #expect(miles.pace(0) == nil)
         #expect(miles.duration(3725) == "1:02:05")
         #expect(miles.height(100) == "328 ft")
+        #expect(miles.height(658) == "2,159 ft")
+        #expect(kilometers.height(-1005) == "-1,005 m")
         #expect(kilometers.temperature(-3.4) == "-3°C")
     }
 
