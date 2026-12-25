@@ -39,9 +39,9 @@ struct Tracks: Sendable {
         self.elevation = elevation
 
         let burned = clock.active(recording.energy.filter { $0.amount > 0 })
+        let coverage = Coverage(burned.map(\.span), joining: 60, until: duration)
         // Resting may record nothing, which is right and not a gap.
-        let coverage = Coverage(burned.map(\.span) + stops, joining: 60, until: duration)
-        if !burned.isEmpty, coverage.covers(from: 0, to: duration, share: Self.enoughEnergy) {
+        if !burned.isEmpty, coverage.covers(from: 0, to: duration, share: Self.enoughEnergy, ignoring: stops) {
             energy = Curve.runningTotal(of: burned, until: duration)
             energyCoverage = coverage
             energySource = .recorded
@@ -67,9 +67,10 @@ struct Tracks: Sendable {
         let pulse = heartRate.stats(from: from, to: to)
         return Stretch(
             start: start, end: end, time: to - from,
-            movingTime: to - from - stops.reduce(0) { $0 + max(0, min(to, $1.end) - max(from, $1.start)) },
+            movingTime: to - from - Coverage.overlap(stops, from: from, to: to),
             averageHeartRate: pulse?.average, maxHeartRate: pulse?.highest,
-            energy: energyCoverage.covers(from: from, to: to, share: Self.enoughEnergy)
+            energy: energySource != nil
+                && energyCoverage.covers(from: from, to: to, share: Self.enoughEnergy, ignoring: stops)
                 ? energy.value(at: to) - energy.value(at: from) : nil,
             gain: climb?.gain, loss: climb?.loss,
             grade: elevation.flatMap { end > start ? ($0.height(at: end) - $0.height(at: start)) / (end - start) : nil },
@@ -79,6 +80,7 @@ struct Tracks: Sendable {
 
     func chartPoint(at position: Double) -> ChartPoint {
         let time = distance.position(of: position)
+        let elevation = elevation.flatMap { $0.isMeasured(at: position) ? $0 : nil }
         return ChartPoint(
             distance: position, time: time,
             speed: rate(of: distance, around: time, reach: 10),
@@ -105,26 +107,24 @@ struct Tracks: Sendable {
         let total = distance.last
         let places = height.x.map(distance.value(at:))
         guard places.count >= 2, let first = places.first, let last = places.last,
-              first <= 200, total - last <= 200 else { return nil }
-        let longestGap = zip(places, places.dropFirst()).map { $1 - $0 }.max() ?? 0
-        guard longestGap <= max(500, total * 0.03) else { return nil }
-        return Elevation(totalDistance: total) { height.value(at: distance.position(of: $0)) }
+              max(first, total - last) <= min(200, total * 0.1) else { return nil }
+        let gaps = zip(places, places.dropFirst()).filter { $1 - $0 > 50 }.map { Span(start: $0, end: $1) }
+        guard gaps.allSatisfy({ $0.end - $0.start <= min(500, total * 0.1) }) else { return nil }
+        return Elevation(totalDistance: total, gaps: gaps) { height.value(at: distance.position(of: $0)) }
     }
 
     /// Rests of a minute or more. Hikers rarely pause their watch for one.
     private static func stops(in distance: Curve, until end: Double) -> [Span] {
-        let window = 10.0, slowest = 0.2
-        var stops: [Span] = []
-        for start in stride(from: 0, to: end, by: window) {
-            let stop = min(start + window, end)
-            guard distance.value(at: stop) - distance.value(at: start) < slowest * (stop - start) else { continue }
-            if let last = stops.last, last.end == start {
-                stops[stops.count - 1].end = stop
-            } else {
-                stops.append(Span(start: start, end: stop))
+        var still: [Span] = []
+        for start in stride(from: 0, to: end, by: 1) {
+            let stop = min(start + 1, end)
+            if distance.value(at: stop) - distance.value(at: start) < 0.2 * (stop - start) {
+                still.append(Span(start: start, end: stop))
             }
         }
-        return stops.filter { $0.end - $0.start >= 60 }
+        // Shuffling a few steps doesn't end a rest. The seconds at each end are
+        // partly moving, so a one-minute rest can measure 58.
+        return Coverage(still, joining: 3, until: end).spans.filter { $0.end - $0.start >= 58 }
     }
 
     private static func estimatedEnergy(

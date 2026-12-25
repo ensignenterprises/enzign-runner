@@ -71,6 +71,16 @@ public struct RoutePoint: Codable, Equatable, Sendable {
     var isUsable: Bool { accuracy >= 0 && accuracy <= 50 }
     var hasAltitude: Bool { altitudeAccuracy > 0 && altitudeAccuracy <= 30 }
 
+    /// Meters to the nearest point of a straight line, for lines of a few kilometers.
+    func distance(toLineFrom a: RoutePoint, to b: RoutePoint) -> Double {
+        let north = 111_195.0, east = north * cos(latitude * .pi / 180)
+        let ax = (a.longitude - longitude) * east, ay = (a.latitude - latitude) * north
+        let bx = (b.longitude - longitude) * east, by = (b.latitude - latitude) * north
+        let dx = bx - ax, dy = by - ay, length = dx * dx + dy * dy
+        let share = length > 0 ? min(1, max(0, -(ax * dx + ay * dy) / length)) : 0
+        return hypot(ax + share * dx, ay + share * dy)
+    }
+
     /// Meters along the ground to another point.
     func distance(to other: RoutePoint) -> Double {
         let radius = 6_371_008.8

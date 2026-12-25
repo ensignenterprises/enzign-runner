@@ -18,7 +18,17 @@ public struct RouteShape: Equatable, Sendable {
 
     /// Returns nil when too little of the route is left to draw.
     public init?(_ recording: RunRecording, key: PrivacyKey) {
-        let visible = Self.visible(recording, key: key)
+        self.init(drawing: Self.visible(recording, key: key))
+    }
+
+    /// The whole route, start and finish included. Only for the owner's own
+    /// screen; never put it in anything shared.
+    public static func whole(_ recording: RunRecording) -> RouteShape? {
+        let clock = ActiveClock(elapsed: max(0, recording.elapsed), pauses: recording.pauses)
+        return RouteShape(drawing: [recording.cleanRoute(clock)])
+    }
+
+    private init?(drawing visible: [[RoutePoint]]) {
         let all = visible.flatMap { $0 }
         guard let west = all.map(\.longitude).min(), let east = all.map(\.longitude).max(),
               let south = all.map(\.latitude).min(), let north = all.map(\.latitude).max()
@@ -47,20 +57,27 @@ public struct RouteShape: Equatable, Sendable {
     static func visible(_ recording: RunRecording, key: PrivacyKey) -> [[RoutePoint]] {
         let clock = ActiveClock(elapsed: max(0, recording.elapsed), pauses: recording.pauses)
         let route = recording.cleanRoute(clock)
-        // The cleaned route can start late, so also hide the first and last raw points.
-        let raw = recording.route.filter(\.isUsable).sorted { $0.time < $1.time }
-        let centers = [route.first, route.last, raw.first, raw.last].compactMap { $0 }.map(key.center)
+        // A bad first fix can't be told from a good one, so hide around every
+        // usable point in the first and last minute, not only the start and finish.
+        let ends = recording.route.filter { point in
+            let time = clock.active(point.time)
+            return point.isUsable && (time <= 60 || time >= clock.duration - 60)
+        }
+        let centers = (ends + [route.first, route.last].compactMap { $0 }).map(key.center)
         // Big enough to cover the hidden distance after the center moves.
         let radius = hidden + PrivacyKey.shift.upperBound
 
         // Also hides the middle of a run that passes home again.
         var visible: [[RoutePoint]] = [[]]
         for point in route {
-            if centers.contains(where: { $0.distance(to: point) <= radius }) {
-                if !visible[visible.count - 1].isEmpty { visible.append([]) }
-            } else {
-                visible[visible.count - 1].append(point)
-            }
+            let isHidden = centers.contains { $0.distance(to: point) <= radius }
+            // A line across a GPS gap can cross a circle that no point is in.
+            let crosses = visible[visible.count - 1].last.map { last in
+                last.distance(to: point) > 20
+                    && centers.contains { $0.distance(toLineFrom: last, to: point) <= radius }
+            } ?? false
+            if isHidden || crosses, !visible[visible.count - 1].isEmpty { visible.append([]) }
+            if !isHidden { visible[visible.count - 1].append(point) }
         }
         return visible.filter { $0.count >= 2 }
     }

@@ -95,4 +95,65 @@ import Testing
         let run = RunAnalysis(SyntheticRun(legs: [.init(meters: 2000, grade: 0, speed: 2.7)]).recording())
         #expect(run.splits(every: 1000).map(\.isFull) == [true, true])
     }
+
+    @Test func theRouteFillsMissingDistance() throws {
+        for (activity, totalIsComplete) in [(Activity.run, true), (.hike, true), (.hike, false)] {
+            var recording = SyntheticRun(
+                activity: activity, legs: [.init(meters: 10000, grade: 0, speed: 1.25)]
+            ).recording()
+            recording.distance.removeAll { (3200..<4000).contains($0.span.start) }
+            if !totalIsComplete {
+                recording.distance.removeAll { $0.span.start >= 4000 }
+                recording.totalDistance = recording.distance.reduce(0) { $0 + $1.amount }
+            }
+            let run = RunAnalysis(recording)
+            #expect(abs(run.total.distance - 10000) < 60)
+            #expect(abs(run.total.movingTime - 8000) < 5)
+            for split in run.splits(every: 1000) where split.isFull { #expect(abs(split.stretch.time - 800) < 15) }
+        }
+    }
+
+    @Test func missingDistanceWithoutARouteGivesNoSplits() {
+        var recording = steady.recording()
+        recording.route = []
+        recording.distance.removeAll { (600..<700).contains($0.span.start) }
+        #expect(RunAnalysis(recording).splits(every: 1000).isEmpty)
+    }
+
+    @Test func aHiddenHillIsNotFlatGround() {
+        var recording = SyntheticRun(legs: [
+            .init(meters: 500, grade: 0.05, speed: 3), .init(meters: 500, grade: -0.05, speed: 3),
+        ]).recording()
+        recording.route.removeAll { (70..<232).contains($0.time) }
+        #expect(RunAnalysis(recording).total.gain == nil)
+    }
+
+    @Test func chartsLeaveAltitudeGapsEmpty() {
+        var recording = steady.recording()
+        recording.route.removeAll { (600..<700).contains($0.time) }
+        let run = RunAnalysis(recording)
+        #expect(run.points[216].altitude == nil && run.points[216].grade == nil)
+        #expect(run.points[100].altitude != nil)
+    }
+
+    @Test func aLongRestDoesNotHideMissingCalories() {
+        var recording = SyntheticRun(
+            activity: .hike,
+            legs: [.init(meters: 5000, grade: 0, speed: 1), .init(meters: 5000, grade: 0, speed: 1)],
+            restAfterLeg: [0: 20000]
+        ).recording()
+        #expect(RunAnalysis(recording).energySource == .recorded)
+        recording.energy.removeAll { $0.span.start < 2500 }
+        #expect(RunAnalysis(recording).total.energy == nil)
+    }
+
+    @Test(arguments: [(3.0, 1.0), (3, 2), (1, 1), (1, 2)])
+    func gpsNoiseAddsLittleDistance(speed: Double, noise: Double) {
+        var recording = SyntheticRun(
+            legs: [.init(meters: 6000, grade: 0, speed: speed)], positionNoise: noise
+        ).recording()
+        recording.distance = []
+        recording.totalDistance = nil
+        #expect(abs(RunAnalysis(recording).total.distance - 6000) < 360)
+    }
 }

@@ -17,14 +17,24 @@ public struct RunFormat: Sendable {
     }
 
     public func distance(_ meters: Double) -> String {
-        "\(decimal(meters / units.length, places: 2)) \(units.symbol)"
+        "\(distanceNumber(meters)) \(units.symbol)"
+    }
+
+    /// Without the unit, for tables and big figures.
+    public func distanceNumber(_ meters: Double) -> String {
+        decimal(meters / units.length, places: 2)
     }
 
     /// Minutes per mile or kilometer. Nil when standing still.
     public func pace(_ metersPerSecond: Double) -> String? {
+        paceNumber(metersPerSecond).map { "\($0) /\(units.symbol)" }
+    }
+
+    /// Without the unit, for tables.
+    public func paceNumber(_ metersPerSecond: Double) -> String? {
         // Slower than about two hours per mile isn't a pace, even on a steep hike.
         guard metersPerSecond > 0.2 else { return nil }
-        return "\(duration(units.length / metersPerSecond)) /\(units.symbol)"
+        return duration(units.length / metersPerSecond)
     }
 
     public func duration(_ seconds: Double) -> String {

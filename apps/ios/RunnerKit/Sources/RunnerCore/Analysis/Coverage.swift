@@ -23,10 +23,29 @@ struct Coverage: Sendable {
         }
     }
 
-    /// Whether at least `share` of the time between two times is covered.
-    func covers(from start: Double, to end: Double, share: Double) -> Bool {
+    /// Whether at least `share` of the time between two times is covered, not
+    /// counting the time in `ignored`.
+    func covers(from start: Double, to end: Double, share: Double, ignoring ignored: [Span] = []) -> Bool {
         let found = pieces(from: start, to: end)
         guard end > start else { return !found.isEmpty }
-        return found.reduce(0) { $0 + $1.end - $1.start } >= share * (end - start)
+        let needed = end - start - Self.overlap(ignored, from: start, to: end)
+        let covered = found.reduce(0) {
+            $0 + $1.end - $1.start - Self.overlap(ignored, from: $1.start, to: $1.end)
+        }
+        return covered >= share * needed
+    }
+
+    /// The uncovered parts longer than `length` seconds, up to `end`.
+    func gaps(longerThan length: Double, until end: Double) -> [Span] {
+        var gaps: [Span] = [], reached = 0.0
+        for span in spans + [Span(start: end, end: end)] {
+            if span.start - reached > length { gaps.append(Span(start: reached, end: span.start)) }
+            reached = max(reached, span.end)
+        }
+        return gaps
+    }
+
+    static func overlap(_ spans: [Span], from start: Double, to end: Double) -> Double {
+        spans.reduce(0) { $0 + max(0, min(end, $1.end) - max(start, $1.start)) }
     }
 }

@@ -5,7 +5,7 @@ import HealthKit
 import RunnerCore
 
 /// A run or hike in the list, before its details are loaded.
-public struct HealthRun: Identifiable, Equatable, Sendable {
+public struct HealthRun: Identifiable, Hashable, Sendable {
     public let id: UUID
     public let activity: Activity
     public let startedAt: Date
@@ -13,6 +13,17 @@ public struct HealthRun: Identifiable, Equatable, Sendable {
     public let time: Double
     public let distance: Double?
     public let weather: Weather?
+
+    public init(
+        id: UUID, activity: Activity, startedAt: Date, time: Double, distance: Double?, weather: Weather?
+    ) {
+        self.id = id
+        self.activity = activity
+        self.startedAt = startedAt
+        self.time = time
+        self.distance = distance
+        self.weather = weather
+    }
 }
 
 /// Reads runs and hikes from Apple Health. It never writes to Health.
@@ -30,14 +41,21 @@ public struct HealthRunStore: Sendable {
     /// Asks for read access. Apple doesn't say whether it was granted: without
     /// it, runs and details are simply missing.
     public func requestAccess() async throws {
-        try await store.requestAuthorization(toShare: [], read: [
-            HKObjectType.workoutType(),
-            HKSeriesType.workoutRoute(),
-            HKQuantityType(.heartRate),
-            HKQuantityType(.activeEnergyBurned),
-            HKQuantityType(.distanceWalkingRunning),
-        ])
+        try await store.requestAuthorization(toShare: [], read: Self.readTypes)
     }
+
+    /// Whether Apple's permission sheet still has something to ask.
+    public func needsAccess() async throws -> Bool {
+        try await store.statusForAuthorizationRequest(toShare: [], read: Self.readTypes) == .shouldRequest
+    }
+
+    private static let readTypes: Set<HKObjectType> = [
+        HKObjectType.workoutType(),
+        HKSeriesType.workoutRoute(),
+        HKQuantityType(.heartRate),
+        HKQuantityType(.activeEnergyBurned),
+        HKQuantityType(.distanceWalkingRunning),
+    ]
 
     /// Newest first.
     public func runs(before date: Date? = nil, limit: Int = 50) async throws -> [HealthRun] {
@@ -62,13 +80,7 @@ public struct HealthRunStore: Sendable {
     }
 
     public func recording(of id: UUID) async throws -> RunRecording {
-        let query = HKSampleQueryDescriptor(
-            predicates: [.workout(HKQuery.predicateForObject(with: id))],
-            sortDescriptors: [SortDescriptor(\.startDate)],
-            limit: 1
-        )
-        guard let workout = try await query.result(for: store).first else { throw Failure.runNotFound }
-
+        let workout = try await workout(id)
         async let route = route(of: workout)
         async let distance = amounts(.distanceWalkingRunning, in: .meter(), during: workout)
         async let energy = amounts(.activeEnergyBurned, in: .kilocalorie(), during: workout)
@@ -83,6 +95,26 @@ public struct HealthRunStore: Sendable {
             pauses: workout.pauses,
             weather: workout.weather
         )
+    }
+
+    /// Only the route, which is much faster to load than everything.
+    public func routeOnly(of id: UUID) async throws -> RunRecording {
+        let workout = try await workout(id)
+        return try await RunRecording(
+            activity: workout.activity, startedAt: workout.startDate,
+            elapsed: workout.endDate.timeIntervalSince(workout.startDate),
+            route: route(of: workout), pauses: workout.pauses
+        )
+    }
+
+    private func workout(_ id: UUID) async throws -> HKWorkout {
+        let query = HKSampleQueryDescriptor(
+            predicates: [.workout(HKQuery.predicateForObject(with: id))],
+            sortDescriptors: [SortDescriptor(\.startDate)],
+            limit: 1
+        )
+        guard let workout = try await query.result(for: store).first else { throw Failure.runNotFound }
+        return workout
     }
 
     private func route(of workout: HKWorkout) async throws -> [RoutePoint] {

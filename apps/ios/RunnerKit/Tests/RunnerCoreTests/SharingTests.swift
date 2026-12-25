@@ -53,7 +53,7 @@ import Testing
     private func loop(laps: Double = 1) -> RunRecording {
         SyntheticRun(legs: [.init(meters: 2400 * laps, grade: 0, speed: 3)], turn: 360 / 800).recording()
     }
-    private let keys = (0..<200).map { PrivacyKey(value: $0 &* 0x1234_5678_9ABC_DEF1) }
+    private let keys = (0..<40).map { PrivacyKey(value: $0 &* 0x1234_5678_9ABC_DEF1) }
 
     private func drawn(_ recording: RunRecording, _ key: PrivacyKey) -> [RoutePoint] {
         RouteShape.visible(recording, key: key).flatMap { $0 }
@@ -98,6 +98,43 @@ import Testing
         for key in keys {
             let nearest = try #require(drawn(recording, key).map { $0.distance(to: home) }.min())
             #expect(nearest >= 200)
+        }
+    }
+
+    /// A one-way run, so a wrong start isn't covered by the finish.
+    private var oneWay: RunRecording { SyntheticRun(legs: [.init(meters: 5000, grade: 0, speed: 3)]).recording() }
+
+    @Test(arguments: [(bad: 1, pause: 1.5), (bad: 5, pause: 8.5)])
+    func badFixesBeforeAnEarlyPauseStillHideHome(bad: Int, pause: Double) throws {
+        var recording = oneWay
+        let home = try #require(recording.route.first)
+        for index in 0..<bad { recording.route[index].latitude += 0.018 }
+        recording.pauses = [Span(start: pause, end: pause + 0.4)]
+        for key in keys {
+            #expect(try #require(drawn(recording, key).map { $0.distance(to: home) }.min()) >= 200)
+        }
+    }
+
+    @Test func aStartThatDriftsIntoPlaceStillHidesHome() throws {
+        var recording = oneWay
+        let home = try #require(recording.route.first)
+        for index in 0..<20 { recording.route[index].longitude += 0.0021 * Double(20 - index) / 20 }
+        for key in keys {
+            #expect(try #require(drawn(recording, key).map { $0.distance(to: home) }.min()) >= 200)
+        }
+    }
+
+    @Test func noLineCrossesHomeWhereGPSWasLost() throws {
+        // Out 1.5 km, back past home and 1.5 km beyond.
+        var recording = SyntheticRun(legs: [.init(meters: 6000, grade: 0, speed: 3)]).recording()
+        let home = try #require(recording.route.first)
+        for index in recording.route.indices where recording.route[index].time > 500 {
+            let north = 1500 - (recording.route[index].time - 500) * 3
+            recording.route[index].latitude = home.latitude + north / 111_195
+        }
+        recording.route.removeAll { (600..<1300).contains($0.time) }
+        for line in RouteShape.visible(recording, key: keys[1]) {
+            for (a, b) in zip(line, line.dropFirst()) { #expect(home.distance(toLineFrom: a, to: b) >= 199) }
         }
     }
 

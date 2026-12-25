@@ -7,17 +7,20 @@ struct Elevation: Sendable {
     let positions: [Double]
     /// Slope of each step between two positions.
     let grades: [Double]
+    /// Stretches with no altitude readings, filled in with a straight line.
+    private let gaps: [Span]
     private let gain: Curve
     private let loss: Curve
 
     /// `heightAt` gives the recorded height at a distance from the start.
-    init?(totalDistance: Double, heightAt: (Double) -> Double) {
+    init?(totalDistance: Double, gaps: [Span] = [], heightAt: (Double) -> Double) {
         guard totalDistance >= Self.step * 2 else { return nil }
         let count = Int((totalDistance / Self.step).rounded(.down))
         var positions = (0...count).map { Double($0) * Self.step }
         // Stretch the last step to the finish instead of adding a tiny one.
         positions[count] = totalDistance
         self.positions = positions
+        self.gaps = gaps
 
         // Two passes over about 50 m each remove sensor noise and keep hills.
         let raw = positions.map(heightAt)
@@ -29,6 +32,10 @@ struct Elevation: Sendable {
             let from = max(0, index - 2), to = min(count, index + 3)
             return (smooth[to] - smooth[from]) / (positions[to] - positions[from])
         }
+    }
+
+    func isMeasured(at distance: Double) -> Bool {
+        !gaps.contains { $0.start < distance && distance < $0.end }
     }
 
     func height(at distance: Double) -> Double {

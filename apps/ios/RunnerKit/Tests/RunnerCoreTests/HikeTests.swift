@@ -22,6 +22,15 @@ import Testing
         #expect(abs(hike.sections[1].stretch.speed - 1.2) < 0.02)
     }
 
+    @Test(arguments: 0..<20) func aOneMinuteRestCounts(offset: Int) {
+        let hike = RunAnalysis(SyntheticRun(
+            activity: .hike,
+            legs: [.init(meters: 1000 + Double(offset) * 1.3, grade: 0, speed: 1), .init(meters: 1000, grade: 0, speed: 1)],
+            restAfterLeg: [0: 60 + Double(offset / 10) * 5]
+        ).recording())
+        #expect(abs(hike.total.time - hike.total.movingTime - 60 - Double(offset / 10) * 5) <= 3)
+    }
+
     @Test func runsCountStandingStill() {
         var run = mountain
         run.activity = .run

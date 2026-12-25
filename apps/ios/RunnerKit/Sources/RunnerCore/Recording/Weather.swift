@@ -1,5 +1,5 @@
 /// The weather saved with a run. Nothing here is looked up online.
-public struct Weather: Codable, Equatable, Sendable {
+public struct Weather: Codable, Hashable, Sendable {
     public enum Condition: String, Codable, Sendable {
         case clear, cloudy, fog, rain, snow, storm, wind
     }

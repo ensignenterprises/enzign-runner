@@ -1,9 +1,11 @@
 /// The message that goes with a shared run. It works in any messaging app and
 /// never says where the run was.
 public enum ShareText {
-    public static func make(for run: RunAnalysis, weather: Weather?, format: RunFormat) -> String {
+    public static func make(
+        for run: RunAnalysis, weather: Weather?, hills: Bool = true, format: RunFormat
+    ) -> String {
         var blocks = [summary(of: run, weather: weather, format: format)]
-        if run.terrain.count > 1 {
+        if hills, run.terrain.count > 1 {
             blocks.append(run.terrain.map { part in
                 line(name(of: part.terrain), format.distance(part.distance), format.pace(part.speed))
             })
