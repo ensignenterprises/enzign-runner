@@ -37,10 +37,12 @@ struct BigDistance: View {
     /// Nil shows a dash.
     let meters: Double?
     let format: RunFormat
+    /// What several runs add up to, such as "This week". Only read aloud.
+    var sum: String?
 
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: 6) {
-            Text(meters.map(format.distanceNumber) ?? "–")
+            Text(meters.map(sum == nil ? format.distanceNumber : format.totalNumber) ?? "–")
                 .font(.system(size: 54, weight: .medium, design: .serif))
                 .monospacedDigit()
             Text(format.units.symbol).font(Theme.serif(.title3)).foregroundStyle(Theme.muted)
@@ -49,7 +51,29 @@ struct BigDistance: View {
         .lineLimit(1)
         .minimumScaleFactor(0.6)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(meters.map(format.distance) ?? "No distance")
+        .accessibilityLabel(spoken)
+    }
+
+    private var spoken: String {
+        guard let sum else { return meters.map(format.distance) ?? "No distance" }
+        return "\(sum): \(meters.map(format.total) ?? "no distance")"
+    }
+}
+
+/// A thin line that fills up.
+struct Meter: View {
+    /// From 0 to 1. More than that is full.
+    let share: Double
+
+    var body: some View {
+        GeometryReader { area in
+            ZStack(alignment: .leading) {
+                Capsule().fill(Theme.line)
+                Capsule().fill(Theme.ink).frame(width: area.size.width * CGFloat(min(max(share, 0), 1)))
+            }
+        }
+        .frame(height: 4)
+        .accessibilityHidden(true)
     }
 }
 

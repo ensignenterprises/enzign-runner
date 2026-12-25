@@ -39,6 +39,16 @@ public struct HealthRunStore: Sendable {
 
     /// Newest first.
     public func runs(before date: Date? = nil, limit: Int = 50) async throws -> [HealthRun] {
+        try await runs(before: date, atMost: limit)
+    }
+
+    /// Every run in one read. Pages could miss one that starts in the same
+    /// second as the last of the page before.
+    public func allRuns() async throws -> [HealthRun] {
+        try await runs(before: nil, atMost: nil)
+    }
+
+    private func runs(before date: Date?, atMost limit: Int?) async throws -> [HealthRun] {
         var filters: [NSPredicate] = [NSCompoundPredicate(orPredicateWithSubpredicates: [
             HKQuery.predicateForWorkouts(with: .running),
             HKQuery.predicateForWorkouts(with: .hiking),
@@ -76,6 +86,35 @@ public struct HealthRunStore: Sendable {
             pauses: workout.pauses,
             weather: workout.weather
         )
+    }
+
+    /// Without heart rate and calories, which take the longest to load and
+    /// which the run index has no use for.
+    public func movement(of id: UUID) async throws -> RunRecording {
+        let workout = try await workout(id)
+        async let route = route(of: workout)
+        async let distance = amounts(.distanceWalkingRunning, in: .meter(), during: workout)
+        return try await RunRecording(
+            activity: workout.activity,
+            isIndoor: workout.isIndoor,
+            startedAt: workout.startDate,
+            elapsed: workout.endDate.timeIntervalSince(workout.startDate),
+            totalDistance: workout.runningDistance,
+            route: route, distance: distance, pauses: workout.pauses
+        )
+    }
+
+    /// Whether Health can't be read at all right now, such as on a locked
+    /// phone, so the error says nothing about one run.
+    public static func isUnavailable(_ error: any Error) -> Bool {
+        guard let error = error as? HKError else { return false }
+        switch error.code {
+        case .errorDatabaseInaccessible, .errorHealthDataUnavailable, .errorHealthDataRestricted,
+             .errorAuthorizationNotDetermined:
+            return true
+        default:
+            return false
+        }
     }
 
     /// Only the route, which is much faster to load than everything.

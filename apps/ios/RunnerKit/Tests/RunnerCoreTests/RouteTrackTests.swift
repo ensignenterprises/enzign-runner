@@ -323,9 +323,52 @@ extension RunReplayTests {
         #expect(map.lines().map(\.level) == [.few])
     }
 
+    @Test func aTapFindsTheClosestStreet() throws {
+        // Two runs on one street, and another street 200 m to the east.
+        let runs = try [0.0, 1, 200].map { (id: UUID(), track: try street($0)) }
+        let map = VisitMap(runs), lines = map.lines()
+        let middle = try #require(runs[0].track.place(at: 300))
+        func tap(east: Double, reach: Double) -> VisitMap.Spot? {
+            map.spot(nearLatitude: middle.latitude, longitude: middle.longitude + east / 96_300, within: reach, on: lines)
+        }
+        let spot = try #require(tap(east: 60, reach: 80))
+        #expect(spot.runs == [runs[0].id, runs[1].id])
+        // On the street, not where the finger was.
+        #expect(middle.meters(toLatitude: spot.latitude, longitude: spot.longitude) < 15)
+        #expect(tap(east: 150, reach: 80)?.runs == [runs[2].id])
+        #expect(tap(east: 60, reach: 40) == nil)
+        #expect(map.spot(nearLatitude: -180, longitude: -180, within: 80, on: lines) == nil)
+    }
+
+    /// One run abroad doesn't turn the streets at home into dots.
+    @Test func opensAroundTheFirstRun() throws {
+        let home = try street(), abroad = try street(4_000_000)
+        for (first, second) in [(home, abroad), (abroad, home)] {
+            let map = VisitMap([(UUID(), first), (UUID(), second)]), lines = map.lines()
+            let places = map.opening(of: lines)
+            #expect(!places.isEmpty && places.count < lines.flatMap(\.places).count)
+            #expect(try places.allSatisfy { place in
+                try #require(first.nearest(latitude: place.latitude, longitude: place.longitude)).away < 5
+            })
+        }
+    }
+
+    /// Nobody waits for the map of an old filter.
+    @Test func stopsWhenItsTaskIsCancelled() async throws {
+        let runs = try (0..<3).map { (id: UUID(), track: try street(200 * Double($0))) }, map = VisitMap(runs)
+        let middle = try #require(runs[0].track.place(at: 300))
+        await Task {
+            withUnsafeCurrentTask { $0?.cancel() }
+            #expect(map.lines().isEmpty)
+            #expect(VisitMap(runs).runs(nearLatitude: middle.latitude, longitude: middle.longitude).isEmpty)
+        }.value
+    }
+
     @Test func nothingYetIsEmpty() {
-        #expect(VisitMap([]).lines().isEmpty)
-        #expect(VisitMap([]).runs(nearLatitude: 30, longitude: -40).isEmpty)
+        let map = VisitMap([])
+        #expect(map.lines().isEmpty && map.ids.isEmpty && map.opening(of: []).isEmpty)
+        #expect(map.runs(nearLatitude: 30, longitude: -40).isEmpty)
+        #expect(map.spot(nearLatitude: 30, longitude: -40, within: 100, on: []) == nil)
     }
 
     private func length(_ lines: [VisitMap.Line]) -> Double {

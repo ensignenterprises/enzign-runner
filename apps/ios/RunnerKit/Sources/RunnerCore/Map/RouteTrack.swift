@@ -77,6 +77,13 @@ public struct RouteTrack: Equatable, Sendable {
             .flatMap { Self.place(at: $0.distance, in: lines) }
     }
 
+    /// Only lines, for the map of every run. Nil when there are none.
+    init?(lines: [[Place]]) {
+        self.lines = lines.filter { $0.count >= 2 }
+        guard !self.lines.isEmpty else { return nil }
+        (start, rests, highest) = (nil, [], nil)
+    }
+
     /// Nil inside a gap, instead of a guess.
     public func place(at distance: Double) -> Place? { Self.place(at: distance, in: lines) }
 
@@ -204,7 +211,7 @@ extension RouteTrack.Place {
     }
 
     /// Degrees east, the short way around at the 180th meridian.
-    private static func across(from: Double, to: Double) -> Double {
+    static func across(from: Double, to: Double) -> Double {
         let across = to - from
         return across > 180 ? across - 360 : across < -180 ? across + 360 : across
     }

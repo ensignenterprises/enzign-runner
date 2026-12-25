@@ -5,6 +5,11 @@ import SwiftUI
 struct RunView: View {
     let run: HealthRun
     let source: any RunSource
+    /// The part that holds a record, lit when the page opens.
+    let effort: BestEffort?
+    let isRace: Bool
+    /// How the page opens. Its eye button still shows them.
+    let hidesEnds: Bool
     @State private var model = RunModel()
     @State private var isSharing = false
     private let format = RunFormat.current
@@ -19,7 +24,7 @@ struct RunView: View {
                     Task { await model.load(run.id, from: source) }
                 }
             case .ready(let loaded):
-                RunDetails(loaded: loaded, format: format)
+                RunDetails(loaded: loaded, format: format, effort: effort, isRace: isRace, hidesEnds: hidesEnds)
                     .navigationDestination(isPresented: $isSharing) { ShareView(loaded: loaded, format: format) }
                     .toolbar { shareButton }
             }
@@ -58,14 +63,26 @@ extension RunView {
 private struct RunDetails: View {
     let loaded: RunModel.Loaded
     let format: RunFormat
+    let isRace: Bool
+    /// The effort this page was opened for, and where in the run it was.
+    private let record: (effort: BestEffort, stretch: Stretch)?
     @State private var selected: Stretch?
     /// Stays after the finger lifts, so the map can be looked at.
     @State private var cursor: Double?
     @State private var touch: Double?
     @State private var metric = Metric.pace
-    @State private var hidesEnds = false
+    @State private var hidesEnds: Bool
     @State private var isReplaying = false
     @State private var isPastMap = false
+
+    init(loaded: RunModel.Loaded, format: RunFormat, effort: BestEffort?, isRace: Bool, hidesEnds: Bool) {
+        self.loaded = loaded
+        self.format = format
+        self.isRace = isRace
+        record = effort.map { ($0, loaded.analysis.stretch(of: $0)) }
+        _selected = State(initialValue: record?.stretch)
+        _hidesEnds = State(initialValue: hidesEnds)
+    }
 
     private var run: RunAnalysis { loaded.analysis }
 
@@ -98,6 +115,7 @@ private struct RunDetails: View {
     private func page(@ViewBuilder header: () -> some View) -> some View {
         VStack(alignment: .leading, spacing: 20) {
             header()
+            if let record { recordToggle(record.effort, at: record.stretch) }
             RunFigures(run: run, weather: loaded.recording.weather, format: format)
             VStack(spacing: 14) {
                 ForEach(loaded.charts, id: \.metric) { series in
@@ -116,6 +134,27 @@ private struct RunDetails: View {
             if let touch { cursor = min(max(touch, 0), run.total.distance) }
         }
         .onChange(of: selected) { cursor = nil }
+    }
+
+    /// Says which record is lit, and turns it off to see the whole run.
+    private func recordToggle(_ effort: BestEffort, at stretch: Stretch) -> some View {
+        let isOn = selected == stretch, name = format.recordDistance(effort.distance)
+        return Button { selected = isOn ? nil : stretch } label: {
+            HStack(spacing: 8) {
+                Icon(isRace ? "medal" : "timer", size: 16)
+                Text("\(name)  \(format.recordTime(effort, isRace: isRace))").monospacedDigit()
+            }
+            .font(.subheadline)
+            .foregroundStyle(isOn ? Theme.ink : Theme.muted)
+            .padding(.horizontal, 12)
+            .frame(minHeight: 44)
+            .background(isOn ? Theme.surface : .clear, in: .rect(cornerRadius: 8))
+            .overlay { RoundedRectangle(cornerRadius: 8).stroke(isOn ? Theme.lineStrong : Theme.line) }
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("Record over \(name)")
+        .accessibilityValue(format.spokenRecordTime(effort, isRace: isRace))
+        .accessibilityAddTraits(isOn ? .isSelected : [])
     }
 
     private var plainHeader: some View {

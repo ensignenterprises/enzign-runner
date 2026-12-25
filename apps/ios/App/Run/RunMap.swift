@@ -26,7 +26,8 @@ struct RunMap: View {
             }
         }
         .overlay(alignment: .bottom) { buttons }
-        .onChange(of: selected) { light() }
+        // A page can open with a part lit.
+        .onChange(of: selected, initial: true) { light() }
         .onChange(of: hidesEnds) { light() }
     }
 
@@ -40,7 +41,7 @@ struct RunMap: View {
             isInteractive: false,
             // The status bar, and the buttons at the bottom.
             insets: EdgeInsets(top: 60, leading: 12, bottom: 64, trailing: 12),
-            onTap: { _, _ in
+            onTap: { _, _, _ in
                 if shown.replay != nil { openReplay() }
             }
         )

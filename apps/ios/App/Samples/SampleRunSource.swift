@@ -27,32 +27,77 @@ struct SampleRunSource: RunSource {
     ]
 
     private struct Sample {
-        let id: UUID
-        let recording: RunRecording
+        let id = UUID()
+        let outing: RunRecording
+        let startedAt: Date
+        /// How much longer it took than the outing it copies.
+        let slowdown: Double
+
+        /// Made only when asked for, because months of them don't fit in memory.
+        var recording: RunRecording {
+            var run = outing
+            run.startedAt = startedAt
+            run.elapsed *= slowdown
+            for index in run.route.indices { run.route[index].time *= slowdown }
+            for index in run.heartRate.indices { run.heartRate[index].time *= slowdown }
+            run.distance = run.distance.map(slowed)
+            run.energy = run.energy.map(slowed)
+            return run
+        }
+
+        private func slowed(_ part: Measured) -> Measured {
+            Measured(start: part.span.start * slowdown, end: part.span.end * slowdown, amount: part.amount)
+        }
     }
 
+    /// Newest first.
     private let samples: [Sample]
 
-    init() {
-        let day = 86_400.0, now = Date.now.timeIntervalSince1970
-        let made = [
-            Self.record(.run, Self.hilly, along: .long, startedAt: now - 3600),
-            Self.record(.hike, Self.mountain, along: .winding, startedAt: now - 1.2 * day),
-            Self.record(.run, Array(Self.hilly.prefix(4)), along: .short, startedAt: now - 2.1 * day),
-        ]
-        samples = made.map { Sample(id: UUID(), recording: $0) }
+    /// Three outings, or months of them with the same few loops again and again.
+    init(hasMany: Bool = false) {
+        let now = Date.now
+        func sample(_ outing: RunRecording, daysAgo: Double, slowdown: Double = 1) -> Sample {
+            Sample(outing: outing, startedAt: now - 3600 - daysAgo * 86_400, slowdown: slowdown)
+        }
+        let lap = Array(Self.hilly.prefix(4))
+        let long = Self.record(.run, Self.hilly, along: .long), short = Self.record(.run, lap, along: .short)
+        let hike = Self.record(.hike, Self.mountain, along: .winding)
+        guard hasMany else {
+            samples = [sample(long, daysAgo: 0), sample(hike, daysAgo: 1.2), sample(short, daysAgo: 2.1)]
+            return
+        }
+        let threeLaps = Self.record(.run, lap + lap + lap, along: .short, laps: 3)
+        let even = Leg(meters: 4760, grade: 0, speed: 3.3, bpm: 155, burn: 12)
+        let reservoir = Self.record(.run, [even], along: .reservoir, laps: 2)
+        let usual = [long, short, reservoir, short, threeLaps, short, short]
+        let recent = (0..<56).map { index in
+            // They get faster over the months, with good and bad days.
+            let trend = 1 + 0.003 * Double(index) + 0.04 * sin(Double(index) * 2.1)
+            // One hike, and the reservoir is new, so the map shows some places once or twice.
+            let outing = index == 9 ? hike : index > 16 && index % 7 == 2 ? short : usual[index % 7]
+            return sample(outing, daysAgo: 2.3 * Double(index), slowdown: trend)
+        }
+        let old = [385.0, 392, 410].map { sample(short, daysAgo: $0, slowdown: 1.3) }
+        // Never far from its start, so a map that hides starts shows nothing of it.
+        let easy = Leg(meters: 450, grade: 0, speed: 3, bpm: 140, burn: 11)
+        let brief = sample(Self.record(.run, [easy], along: .short, laps: 0.1), daysAgo: 411)
+        samples = recent + old + [brief]
     }
 
     func needsAccess() async throws -> Bool { false }
     func requestAccess() async throws {}
 
     func runs(before date: Date?, limit: Int) async throws -> [HealthRun] {
-        samples.filter { sample in date.map { sample.recording.startedAt < $0 } ?? true }.prefix(limit).map {
+        samples.filter { sample in date.map { sample.startedAt < $0 } ?? true }.prefix(limit).map {
             HealthRun(
-                id: $0.id, activity: $0.recording.activity, startedAt: $0.recording.startedAt,
-                time: $0.recording.elapsed, distance: $0.recording.totalDistance, weather: $0.recording.weather
+                id: $0.id, activity: $0.outing.activity, startedAt: $0.startedAt,
+                time: $0.outing.elapsed * $0.slowdown, distance: $0.outing.totalDistance, weather: $0.outing.weather
             )
         }
+    }
+
+    func everyRun() async throws -> (runs: [HealthRun], isComplete: Bool) {
+        (try await runs(before: nil, limit: .max), true)
     }
 
     func recording(of id: UUID) async throws -> RunRecording {
@@ -60,16 +105,17 @@ struct SampleRunSource: RunSource {
         return sample.recording
     }
 
+    func movement(of id: UUID) async throws -> RunRecording { try await recording(of: id) }
     func routeOnly(of id: UUID) async throws -> RunRecording { try await recording(of: id) }
 
-    private static func record(_ activity: Activity, _ legs: [Leg], along loop: SampleLoop, startedAt: Double) -> RunRecording {
-        var run = RunRecording(activity: activity, startedAt: Date(timeIntervalSince1970: startedAt), elapsed: 0)
+    private static func record(_ activity: Activity, _ legs: [Leg], along loop: SampleLoop, laps: Double = 1) -> RunRecording {
+        var run = RunRecording(activity: activity, startedAt: .now, elapsed: 0)
         let length = legs.reduce(0) { $0 + $1.meters }
         var time = 0.0, height = 40.0, total = 0.0, speed = legs[0].speed, bpm = 118.0
 
         /// One second at a place, with everything but the distance.
         func record(burn: Double) {
-            let place = loop.place(at: total / length)
+            let place = loop.place(at: (total / length * laps).truncatingRemainder(dividingBy: 1))
             run.route.append(RoutePoint(
                 time: time, latitude: place.latitude, longitude: place.longitude,
                 altitude: height, accuracy: 5, altitudeAccuracy: 3
@@ -123,6 +169,11 @@ private struct SampleLoop {
         (1600, 60), (1480, 170), (1500, 310), (1250, 330), (950, 320), (600, 360), (250, 365), (-50, 340),
         (-350, 300), (-700, 340), (-1050, 290), (-1350, 320), (-1600, 240), (-1500, 100), (-1200, 220), (-900, 230),
         (-600, 250),
+    ])
+
+    static let reservoir = SampleLoop([
+        (0, 40), (60, 190), (220, 290), (440, 330), (660, 290), (820, 190), (880, 40), (820, -110), (660, -210),
+        (440, -250), (220, -210), (60, -110),
     ])
 
     private typealias Point = (along: Double, across: Double)

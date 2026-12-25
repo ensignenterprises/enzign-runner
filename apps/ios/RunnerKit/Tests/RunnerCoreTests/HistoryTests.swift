@@ -45,6 +45,12 @@ private func run(_ startedAt: Date, _ meters: Double?, time: Double = 1800) -> H
         #expect(totals(.all, runs).previousMeters == nil)
     }
 
+    @Test func aChangeNeedsSomethingToCompareWith() {
+        let before = run(date(2026, 12, 18, 11), 4000), now = run(date(2026, 12, 24), 3000)
+        #expect(totals(.week, [now, before]).change == -1000 && totals(.week, [before]).change == -4000)
+        #expect(totals(.week, [now]).change == nil && totals(.all, [now, before]).change == nil)
+    }
+
     @Test func aShortMonthBeforeStopsAtItsEnd() {
         let march = PeriodTotals(
             .month, of: [run(date(2026, 2, 28), 4000), run(date(2026, 3, 1), 7000)],
@@ -129,6 +135,11 @@ private func run(_ startedAt: Date, _ meters: Double?, time: Double = 1800) -> H
         #expect(goal.meters == 30_000)
         #expect(streak([31_000, 12_000, 11_000, 10_000], goal: goal) == 4)
         #expect(streak([20_000, 12_000, 11_000], goal: goal) == 2)
+    }
+
+    @Test func theOrderOfTheRunsDoesNotMatter() {
+        let runs = [date(2026, 12, 21), date(2026, 12, 13), date(2026, 12, 23), date(2026, 12, 19, 23)].map { run($0, 10_000) }
+        #expect(WeeklyGoal(meters: 20_000, from: now).streak(of: runs, now: now, calendar: calendar) == 2)
     }
 
     @Test func savesAndLoads() throws {

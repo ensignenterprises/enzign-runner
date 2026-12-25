@@ -20,6 +20,13 @@ public struct VisitMap: Sendable {
         public var places: [RouteTrack.Place]
     }
 
+    /// A place on a street, and the runs that passed there.
+    public struct Spot: Hashable, Sendable {
+        public let latitude: Double
+        public let longitude: Double
+        public let runs: [UUID]
+    }
+
     private struct Cell: Hashable {
         var x: Int32, y: Int32
 
@@ -44,16 +51,18 @@ public struct VisitMap: Sendable {
         }
     }
 
-    private let ids: [UUID]
+    /// The runs on the map, in the order given.
+    public let ids: [UUID]
     private let tracks: [RouteTrack]
     /// The runs that crossed each square, as positions in `ids`.
     private var visits: [Cell: [Int]] = [:]
 
-    /// Leave duplicates out first, or one run counts as two visits.
+    /// Leave duplicates out first, or one run counts as two visits. When its
+    /// task is cancelled it stops early, and then the map isn't complete.
     public init(_ runs: [(id: UUID, track: RouteTrack)]) {
         ids = runs.map(\.id)
         tracks = runs.map(\.track)
-        for (index, track) in tracks.enumerated() {
+        for (index, track) in tracks.enumerated() where !Task.isCancelled {
             for line in track.lines {
                 for place in Self.even(line) {
                     let cell = Cell(latitude: place.latitude, longitude: place.longitude)
@@ -68,7 +77,28 @@ public struct VisitMap: Sendable {
         passed(Cell(latitude: latitude, longitude: longitude)).sorted().map { ids[$0] }
     }
 
+    /// The closest street to a point on the map, for a finger that covers
+    /// `reach` meters. `lines` are the ones drawn. Nil when none is that close.
+    public func spot(
+        nearLatitude latitude: Double, longitude: Double, within reach: Double, on lines: [Line]
+    ) -> Spot? {
+        guard let streets = RouteTrack(lines: lines.map(\.places)),
+              let (place, away) = streets.nearest(latitude: latitude, longitude: longitude), away <= reach else { return nil }
+        let runs = runs(nearLatitude: place.latitude, longitude: place.longitude)
+        return runs.isEmpty ? nil : Spot(latitude: place.latitude, longitude: place.longitude, runs: runs)
+    }
+
+    /// The part of the lines to show first: around the first run given. One
+    /// run abroad would otherwise shrink every street to a dot.
+    public func opening(of lines: [Line]) -> [RouteTrack.Place] {
+        guard let center = tracks.first?.lines.first?.first else { return [] }
+        return lines.flatMap(\.places).filter {
+            center.meters(toLatitude: $0.latitude, longitude: $0.longitude) < 20_000
+        }
+    }
+
     /// Lines to draw. A street is drawn once, by the first run that took it.
+    /// Some are missing when the task is cancelled.
     public func lines() -> [Line] {
         var lines: [Line] = [], levels: [Cell: Level] = [:]
         // One place on the lines so far for each square they cross, and every
@@ -81,7 +111,7 @@ public struct VisitMap: Sendable {
             return Cell(latitude: place.latitude, longitude: place.longitude).block
                 .compactMap { drawn[$0] }.min { away($0) < away($1) }.map { [$0] } ?? []
         }
-        for track in tracks {
+        for track in tracks where !Task.isCancelled {
             var own: [Cell: RouteTrack.Place] = [:]
             for line in track.lines {
                 var open: Line?, passing: RouteTrack.Place?

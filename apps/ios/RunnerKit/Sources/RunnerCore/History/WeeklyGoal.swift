@@ -33,15 +33,11 @@ public struct WeeklyGoal: Codable, Equatable, Sendable {
     public func streak(of runs: [HealthRun], now: Date = .now, calendar: Calendar = .current) -> Int {
         guard var week = calendar.dateInterval(of: .weekOfYear, for: now),
               let first = runs.map(\.startedAt).min() else { return 0 }
-        var totals: [Date: Double] = [:]
-        for run in runs {
-            guard let start = calendar.dateInterval(of: .weekOfYear, for: run.startedAt)?.start else { continue }
-            totals[start, default: 0] += run.distance ?? 0
-        }
+        let totals = runs.weeks(calendar: calendar)
         var met: [Bool] = []
         while week.end > first {
             let goal = meters(in: week)
-            met.append(goal > 0 && (totals[week.start] ?? 0) >= goal)
+            met.append(goal > 0 && (totals[week] ?? 0) >= goal)
             guard let before = calendar.date(byAdding: .weekOfYear, value: -1, to: week.start),
                   let next = calendar.dateInterval(of: .weekOfYear, for: before) else { break }
             week = next

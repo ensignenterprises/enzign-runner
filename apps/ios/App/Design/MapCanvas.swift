@@ -51,7 +51,7 @@ struct MapCanvas: UIViewRepresentable {
     }
 
     enum Camera: Equatable {
-        /// Everything that is drawn. Stays put when lines change afterwards.
+        /// Every line, or only `focus`. Stays put when lines change afterwards.
         case fit
         case at(latitude: Double, longitude: Double, meters: Double, heading: Double = 0, pitch: Double = 0)
         /// Wherever the person moved it.
@@ -63,6 +63,8 @@ struct MapCanvas: UIViewRepresentable {
     var camera = Camera.fit
     /// `.fit` fits again when this changes.
     var fitKey = 0
+    /// The places `.fit` shows. Empty for all lines.
+    var focus: [RouteTrack.Place] = []
     var isSatellite = false
     /// A map that can't be moved lets the page around it scroll.
     var isInteractive = true
@@ -71,7 +73,8 @@ struct MapCanvas: UIViewRepresentable {
     var insets = EdgeInsets()
     /// The person moved the map.
     var onMove: () -> Void = {}
-    var onTap: ((_ latitude: Double, _ longitude: Double) -> Void)?
+    /// `reach` is how many meters from there a finger covers.
+    var onTap: ((_ latitude: Double, _ longitude: Double, _ reach: Double) -> Void)?
 
     func makeCoordinator() -> Coordinator { Coordinator() }
 
@@ -266,7 +269,10 @@ struct MapCanvas: UIViewRepresentable {
                 )
                 map.setCamera(camera, animated: animated)
             case .fit:
-                let area = overlays.reduce(MKMapRect.null) { $0.union($1.overlay.boundingMapRect) }
+                let focus = canvas.focus.map(\.coordinate)
+                let area = focus.isEmpty
+                    ? overlays.reduce(MKMapRect.null) { $0.union($1.overlay.boundingMapRect) }
+                    : MKPolyline(coordinates: focus, count: focus.count).boundingMapRect
                 guard !area.isNull else { return }
                 fit(area, inside: canvas.insets, on: map, animated: animated)
             }
@@ -313,7 +319,8 @@ struct MapCanvas: UIViewRepresentable {
             // Apple's logo and Legal link sit just above the bottom margin.
             guard point.y < map.bounds.height - map.layoutMargins.bottom - 32 else { return }
             let place = map.convert(point, toCoordinateFrom: map)
-            onTap(place.latitude, place.longitude)
+            let edge = map.convert(CGPoint(x: point.x + 22, y: point.y), toCoordinateFrom: map)
+            onTap(place.latitude, place.longitude, MKMapPoint(place).distance(to: MKMapPoint(edge)))
         }
 
         @objc func moved(_ gesture: UIGestureRecognizer) {

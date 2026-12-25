@@ -18,7 +18,8 @@ struct HiddenPlaces {
     }
 
     private(set) var circles: [Circle] = []
-    /// GPS never held for a minute, so nobody can say where the start was.
+    /// GPS never held for a minute, so nobody can say where the start was. The
+    /// circles are then only the best guess.
     private(set) var isUnknown = false
 
     init(_ recording: RunRecording, route: [RoutePoint], clock: ActiveClock, key: PrivacyKey) {
@@ -60,13 +61,12 @@ struct HiddenPlaces {
         _ points: [Seen], samples: [Measured], length: Double, key: PrivacyKey
     ) {
         let covered = Coverage(points.map { Span(start: $0.time, end: $0.time) }, joining: 15, until: length)
-        guard let steady = covered.spans.first(where: { $0.end - $0.start >= 60 }) else {
-            isUnknown = true
-            return
-        }
+        let steady = covered.spans.first { $0.end - $0.start >= 60 }
+        if steady == nil { isUnknown = true }
+        guard let last = steady.map({ $0.start + 60 }) ?? points.map(\.time).min() else { return }
         // 25 m more because the drawn line skips points and can cut a corner.
         let margin = Self.distance + PrivacyKey.shift.upperBound + 25
-        for seen in points where seen.time <= steady.start + 60 {
+        for seen in points where seen.time <= last {
             // People walk while paused, but a forgotten pause shouldn't hide everything.
             let walked = min(3 * seen.paused, 1000)
             insert(Circle(

@@ -65,8 +65,6 @@ final class ActivityModel {
         outlines[run.id] = outline
     }
 
-    var week: PeriodTotals { PeriodTotals(.week, of: runs.withoutDuplicates()) }
-
     private func loadMore(before date: Date) async {
         guard hasMore, !isLoadingMore else { return }
         isLoadingMore = true

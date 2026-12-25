@@ -20,9 +20,21 @@ struct AppRunSource: RunSource {
         return HealthRun.page(page, adding: shelf.finished(), before: date, limit: limit)
     }
 
+    func everyRun() async throws -> (runs: [HealthRun], isComplete: Bool) {
+        // The shelf comes first. A run that moves to Health in between then
+        // shows up in both, and not in neither.
+        let own = try shelf.everyFinished(), found = try await health.everyRun()
+        return (HealthRun.page(found.runs, adding: own, before: nil, limit: .max), found.isComplete)
+    }
+
     func recording(of id: UUID) async throws -> RunRecording {
         if let item = shelf.item(id) { return item.recorder.recording() }
         return try await health.recording(of: id)
+    }
+
+    func movement(of id: UUID) async throws -> RunRecording {
+        if let item = shelf.item(id) { return item.recorder.recording() }
+        return try await health.movement(of: id)
     }
 
     func routeOnly(of id: UUID) async throws -> RunRecording {
@@ -43,11 +55,18 @@ extension HealthRunWriter: RunKeeper {}
 extension RecordingShelf {
     /// Left out of iCloud backups, where health data doesn't belong.
     static func onThisPhone() -> RecordingShelf {
-        var folder = URL.applicationSupportDirectory.appending(path: "Runs", directoryHint: .isDirectory)
+        RecordingShelf(folder: .privateFolder("Runs"))
+    }
+}
+
+extension URL {
+    /// A folder of the app that is left out of iCloud backups.
+    static func privateFolder(_ name: String) -> URL {
+        var folder = URL.applicationSupportDirectory.appending(path: name, directoryHint: .isDirectory)
         try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         var values = URLResourceValues()
         values.isExcludedFromBackup = true
         try? folder.setResourceValues(values)
-        return RecordingShelf(folder: folder)
+        return folder
     }
 }

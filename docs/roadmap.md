@@ -9,6 +9,8 @@
 - [x] Share text, and a route shape that hides the start and finish
 - [x] App screens and share card
 - [x] The route on a map, colored by pace, heart rate or elevation, and a replay of the run
+- [x] Totals by week, month and year, a weekly goal, and personal records
+- [x] A map of everywhere you have run, brighter where you went more often
 - [x] TestFlight
 - [x] Record a run or hike on the iPhone, also with the screen locked, and save it to Apple Health
 

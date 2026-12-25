@@ -1,5 +1,5 @@
 /// The fastest a run covered one distance.
-public struct BestEffort: Codable, Equatable, Sendable {
+public struct BestEffort: Codable, Hashable, Sendable {
     /// The distances records are kept for: 400 m, 1 km, 1 mile, 5 km, 10 km,
     /// half marathon and marathon.
     public static let distances = [400, 1000, 1609.344, 5000, 10_000, 21_097.5, 42_195]
@@ -38,6 +38,11 @@ extension RunAnalysis {
             }
             return best
         }
+    }
+
+    /// The part of the run where an effort was.
+    public func stretch(of effort: BestEffort) -> Stretch {
+        tracks.stretch(from: effort.start, to: min(effort.end, total.end))
     }
 }
 

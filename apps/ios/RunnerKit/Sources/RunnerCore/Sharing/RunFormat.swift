@@ -25,6 +25,37 @@ public struct RunFormat: Sendable {
         decimal(meters / units.length, places: 2)
     }
 
+    /// For what several runs add up to: tenths, and from 100 only whole miles
+    /// or kilometers.
+    public func totalNumber(_ meters: Double) -> String {
+        let amount = meters / units.length
+        return amount < 99.95 ? decimal(amount, places: 1) : grouped(amount)
+    }
+
+    public func total(_ meters: Double) -> String { "\(totalNumber(meters)) \(units.symbol)" }
+
+    /// A weekly goal, which is always whole.
+    public func goal(_ meters: Double) -> String { "\(grouped(meters / units.length)) \(units.symbol)" }
+
+    /// The name of a record distance, such as "400 m", "5 km" or "26.2 mi".
+    /// Races up to 10 km have the same name everywhere.
+    public func recordDistance(_ meters: Double) -> String {
+        guard meters >= 1000 else { return "\(whole(meters)) m" }
+        let named: Units = meters == Units.miles.length || (units == .miles && meters > 10_000) ? .miles : .kilometers
+        let amount = decimal(meters / named.length, places: 1)
+        return "\(amount.hasSuffix(".0") ? String(amount.dropLast(2)) : amount) \(named.symbol)"
+    }
+
+    /// Only a race has a measured course. The time of a training run depends
+    /// on how well GPS measured the distance, so a ~ marks it as an estimate.
+    public func recordTime(_ effort: BestEffort, isRace: Bool) -> String {
+        (isRace ? "" : "~") + duration(effort.time)
+    }
+
+    public func spokenRecordTime(_ effort: BestEffort, isRace: Bool) -> String {
+        (isRace ? "" : "about ") + spokenDuration(effort.time)
+    }
+
     /// Minutes per mile or kilometer. Nil when standing still.
     public func pace(_ metersPerSecond: Double) -> String? {
         paceNumber(metersPerSecond).map { "\($0) /\(units.symbol)" }
@@ -43,6 +74,13 @@ public struct RunFormat: Sendable {
         return hours > 0
             ? "\(hours):\(padded(minutes)):\(padded(rest))"
             : "\(minutes):\(padded(rest))"
+    }
+
+    /// For what several runs add up to, such as "45 min", "7 h 5 min" or "121 h".
+    public func totalDuration(_ seconds: Double) -> String {
+        let minutes = whole(max(0, seconds) / 60)
+        if minutes < 60 { return "\(minutes) min" }
+        return minutes < 6000 ? "\(minutes / 60) h \(minutes % 60) min" : "\(grouped(Double(minutes / 60))) h"
     }
 
     /// In words, such as "1 hour 2 minutes 5 seconds".
@@ -71,11 +109,13 @@ public struct RunFormat: Sendable {
     public func energy(_ kilocalories: Double) -> String { "\(grouped(kilocalories)) cal" }
 
     private func whole(_ value: Double) -> Int { Int(value.rounded()) }
-    /// With a comma for thousands.
+    /// With a comma every three digits.
     private func grouped(_ value: Double) -> String {
         let number = whole(value), digits = String(abs(number))
-        let split = max(0, digits.count - 3)
-        let text = split > 0 ? "\(digits.prefix(split)),\(digits.suffix(3))" : digits
+        let text = digits.enumerated().reduce(into: "") { text, digit in
+            if digit.offset > 0, (digits.count - digit.offset) % 3 == 0 { text += "," }
+            text.append(digit.element)
+        }
         return number < 0 ? "-\(text)" : text
     }
 

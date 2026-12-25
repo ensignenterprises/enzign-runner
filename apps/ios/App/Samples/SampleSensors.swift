@@ -48,9 +48,20 @@ struct SampleKeeper: RunKeeper {
 
 extension RecordingShelf {
     static func forSamples(keepsOld: Bool) -> RecordingShelf {
-        let folder = URL.temporaryDirectory.appending(path: "SampleRuns", directoryHint: .isDirectory)
-        if !keepsOld { try? FileManager.default.removeItem(at: folder) }
-        return RecordingShelf(folder: folder)
+        RecordingShelf(folder: keepsOld ? .forSamples("SampleRuns") : .emptyForSamples("SampleRuns"))
+    }
+}
+
+extension URL {
+    fileprivate static func forSamples(_ name: String) -> URL {
+        temporaryDirectory.appending(path: name, directoryHint: .isDirectory)
+    }
+
+    /// Sample runs get new ids at each launch, so nothing old fits them.
+    static func emptyForSamples(_ name: String) -> URL {
+        let folder = forSamples(name)
+        try? FileManager.default.removeItem(at: folder)
+        return folder
     }
 }
 #endif
