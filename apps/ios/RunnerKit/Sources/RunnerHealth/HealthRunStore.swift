@@ -1,0 +1,123 @@
+#if canImport(HealthKit)
+import CoreLocation
+import Foundation
+import HealthKit
+import RunnerCore
+
+/// A run in the list, before its details are loaded.
+public struct HealthRun: Identifiable, Equatable, Sendable {
+    public let id: UUID
+    public let startedAt: Date
+    /// Running seconds, pauses left out.
+    public let time: Double
+    public let distance: Double?
+    public let weather: Weather?
+}
+
+/// Reads runs from Apple Health. It never writes to Health.
+public struct HealthRunStore: Sendable {
+    public enum Failure: Error {
+        case runNotFound
+    }
+
+    private let store = HKHealthStore()
+
+    public init() {}
+
+    public static var isAvailable: Bool { HKHealthStore.isHealthDataAvailable() }
+
+    /// Asks for read access. Apple doesn't say whether it was granted: without
+    /// it, runs and details are simply missing.
+    public func requestAccess() async throws {
+        try await store.requestAuthorization(toShare: [], read: [
+            HKObjectType.workoutType(),
+            HKSeriesType.workoutRoute(),
+            HKQuantityType(.heartRate),
+            HKQuantityType(.activeEnergyBurned),
+            HKQuantityType(.distanceWalkingRunning),
+        ])
+    }
+
+    /// Newest first.
+    public func runs(before date: Date? = nil, limit: Int = 50) async throws -> [HealthRun] {
+        var filters = [HKQuery.predicateForWorkouts(with: .running)]
+        if let date {
+            filters.append(NSPredicate(format: "%K < %@", HKPredicateKeyPathStartDate, date as NSDate))
+        }
+        let query = HKSampleQueryDescriptor(
+            predicates: [.workout(NSCompoundPredicate(andPredicateWithSubpredicates: filters))],
+            sortDescriptors: [SortDescriptor(\.startDate, order: .reverse)],
+            limit: limit
+        )
+        return try await query.result(for: store).map { workout in
+            HealthRun(
+                id: workout.uuid, startedAt: workout.startDate, time: workout.duration,
+                distance: workout.runningDistance, weather: workout.weather
+            )
+        }
+    }
+
+    public func recording(of id: UUID) async throws -> RunRecording {
+        let query = HKSampleQueryDescriptor(
+            predicates: [.workout(HKQuery.predicateForObject(with: id))],
+            sortDescriptors: [SortDescriptor(\.startDate)],
+            limit: 1
+        )
+        guard let workout = try await query.result(for: store).first else { throw Failure.runNotFound }
+
+        async let route = route(of: workout)
+        async let distance = amounts(.distanceWalkingRunning, in: .meter(), during: workout)
+        async let energy = amounts(.activeEnergyBurned, in: .kilocalorie(), during: workout)
+        async let pulse = amounts(.heartRate, in: .count().unitDivided(by: .minute()), during: workout)
+        return try await RunRecording(
+            startedAt: workout.startDate,
+            elapsed: workout.endDate.timeIntervalSince(workout.startDate),
+            totalDistance: workout.runningDistance,
+            route: route, distance: distance, energy: energy,
+            heartRate: pulse.map { HeartRateSample(time: ($0.span.start + $0.span.end) / 2, bpm: $0.amount) },
+            pauses: workout.pauses,
+            weather: workout.weather
+        )
+    }
+
+    private func route(of workout: HKWorkout) async throws -> [RoutePoint] {
+        let query = HKSampleQueryDescriptor(
+            predicates: [.workoutRoute(HKQuery.predicateForObjects(from: workout))],
+            sortDescriptors: [SortDescriptor(\.startDate)]
+        )
+        var points: [RoutePoint] = []
+        for route in try await query.result(for: store) {
+            for try await location in HKWorkoutRouteQueryDescriptor(route).results(for: store) {
+                points.append(RoutePoint(
+                    time: location.timestamp.timeIntervalSince(workout.startDate),
+                    latitude: location.coordinate.latitude,
+                    longitude: location.coordinate.longitude,
+                    altitude: location.altitude,
+                    accuracy: location.horizontalAccuracy,
+                    altitudeAccuracy: location.verticalAccuracy
+                ))
+            }
+        }
+        return points
+    }
+
+    /// Health can pack a whole run into one sample, so this reads the
+    /// individual readings inside each sample.
+    private func amounts(
+        _ type: HKQuantityTypeIdentifier, in unit: HKUnit, during workout: HKWorkout
+    ) async throws -> [Measured] {
+        let query = HKQuantitySeriesSampleQueryDescriptor(predicate: .quantitySample(
+            type: HKQuantityType(type), predicate: HKQuery.predicateForObjects(from: workout)
+        ))
+        var amounts: [Measured] = []
+        for try await reading in query.results(for: store) {
+            amounts.append(Measured(
+                start: reading.dateInterval.start.timeIntervalSince(workout.startDate),
+                end: reading.dateInterval.end.timeIntervalSince(workout.startDate),
+                amount: reading.quantity.doubleValue(for: unit)
+            ))
+        }
+        return amounts
+    }
+}
+#endif

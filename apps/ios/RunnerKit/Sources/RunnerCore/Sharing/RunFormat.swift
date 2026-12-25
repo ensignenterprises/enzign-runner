@@ -1,0 +1,57 @@
+import Foundation
+
+/// Turns measurements into short text in the runner's units.
+public struct RunFormat: Sendable {
+    public enum Units: String, CaseIterable, Codable, Sendable {
+        case miles, kilometers
+
+        /// Meters in one mile or kilometer.
+        public var length: Double { self == .miles ? 1609.344 : 1000 }
+        public var symbol: String { self == .miles ? "mi" : "km" }
+    }
+
+    public var units: Units
+
+    public init(units: Units) {
+        self.units = units
+    }
+
+    public func distance(_ meters: Double) -> String {
+        "\(decimal(meters / units.length, places: 2)) \(units.symbol)"
+    }
+
+    /// Minutes per mile or kilometer. Nil when standing still.
+    public func pace(_ metersPerSecond: Double) -> String? {
+        // Slower than an hour per mile isn't a pace.
+        guard metersPerSecond > 0.4 else { return nil }
+        return "\(duration(units.length / metersPerSecond)) /\(units.symbol)"
+    }
+
+    public func duration(_ seconds: Double) -> String {
+        let whole = Int(max(0, seconds).rounded())
+        let (hours, minutes, rest) = (whole / 3600, whole / 60 % 60, whole % 60)
+        return hours > 0
+            ? "\(hours):\(padded(minutes)):\(padded(rest))"
+            : "\(minutes):\(padded(rest))"
+    }
+
+    /// Feet with miles, meters with kilometers.
+    public func height(_ meters: Double) -> String {
+        units == .miles ? "\(whole(meters / 0.3048)) ft" : "\(whole(meters)) m"
+    }
+
+    /// Fahrenheit with miles, Celsius with kilometers.
+    public func temperature(_ celsius: Double) -> String {
+        units == .miles ? "\(whole(celsius * 9 / 5 + 32))°F" : "\(whole(celsius))°C"
+    }
+
+    public func percent(_ fraction: Double) -> String { "\(whole(fraction * 100))%" }
+    public func heartRate(_ bpm: Double) -> String { "\(whole(bpm)) bpm" }
+    public func energy(_ kilocalories: Double) -> String { "\(whole(kilocalories)) cal" }
+
+    private func whole(_ value: Double) -> Int { Int(value.rounded()) }
+    private func padded(_ value: Int) -> String { value < 10 ? "0\(value)" : "\(value)" }
+    private func decimal(_ value: Double, places: Int) -> String {
+        String(format: "%.\(places)f", locale: Locale(identifier: "en_US_POSIX"), value)
+    }
+}
