@@ -1,0 +1,30 @@
+# Build and test output
+out/
+build/
+.build/
+.swiftpm/
+*.xcodeproj/
+xcuserdata/
+.gradle/
+.kotlin/
+local.properties
+
+# Design drafts stay local
+design-mockups/
+
+# OS and editor files
+.DS_Store
+.idea/
+.vscode/
+*.swp
+
+# Secrets, and real runs: they show where people live
+.env
+.env.*
+*.p8
+*.p12
+*.mobileprovision
+*.keystore
+*.jks
+*.gpx
+*.fit
