@@ -51,17 +51,26 @@ struct DistanceTrack: Sendable {
         )
         var all = samples
         for gap in gaps {
+            if staysPut(route, during: gap, clock: clock) { continue }
             guard located.covers(from: gap.start, to: gap.end, share: 0.9) else { return nil }
-            let inside = route.filter { (gap.start...gap.end).contains(clock.active($0.time)) }
-            // Staying within GPS wobble is a rest, so there is nothing to fill in.
-            guard let first = inside.first,
-                  inside.contains(where: { first.distance(to: $0) > max(20, $0.accuracy) }) else { continue }
             for start in stride(from: gap.start, to: gap.end, by: 10) {
                 let end = min(start + 10, gap.end)
                 all.append(Measured(start: start, end: end, amount: traced.value(at: end) - traced.value(at: start)))
             }
         }
         return Curve.runningTotal(of: all, until: clock.duration)
+    }
+
+    /// Whether the route is in one place, give or take GPS wobble, from the
+    /// start of a gap to its end. That is a rest, with nothing to fill in.
+    private static func staysPut(_ route: [RoutePoint], during gap: Span, clock: ActiveClock) -> Bool {
+        func nearest(_ time: Double) -> RoutePoint? {
+            route.min { abs(clock.active($0.time) - time) < abs(clock.active($1.time) - time) }
+                .flatMap { abs(clock.active($0.time) - time) <= 10 ? $0 : nil }
+        }
+        guard let before = nearest(gap.start), let after = nearest(gap.end) else { return false }
+        let inside = route.filter { gap.start < clock.active($0.time) && clock.active($0.time) < gap.end }
+        return (inside + [after]).allSatisfy { before.distance(to: $0) <= max(20, $0.accuracy) }
     }
 
     /// GPS wobbles even when standing still, so distance counts in steps of

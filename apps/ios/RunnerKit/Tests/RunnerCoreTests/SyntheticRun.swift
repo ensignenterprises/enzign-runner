@@ -59,7 +59,12 @@ struct SyntheticRun {
                 record()
             }
             if let rest = restAfterLeg[index] {
-                time += rest
+                let end = time + rest
+                while time + 1 < end {
+                    time += 1
+                    record()
+                }
+                time = end
                 record()
             }
             if let rest = pauseAfterLeg[index] {
