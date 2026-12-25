@@ -80,6 +80,50 @@ private func isClose(_ value: Double?, _ expected: Double, within tolerance: Dou
         #expect(recorder.recording().route.count == 501)
     }
 
+    /// Steps are longer than 10 s apart for all of these.
+    @Test(arguments: [(1.0, 15.0), (1, 25), (0.7, 20)]) func aSlowWalkKeepsItsPace(speed: Double, accuracy: Double) throws {
+        var walk = SyntheticRun(activity: .hike, legs: [
+            .init(meters: 600, grade: 0, speed: speed), .init(meters: 100, grade: 0, speed: speed),
+        ]).recording()
+        for index in walk.route.indices { walk.route[index].accuracy = accuracy }
+        var recorder = RunRecorder(.hike, startedAt: walk.startedAt), missing = 0, wrong = 0
+        for point in walk.route {
+            recorder.apply(.location(point))
+            guard point.time > 60 else { continue }
+            guard let now = recorder.speed(at: walk.startedAt + point.time) else { missing += 1; continue }
+            if abs(now - speed) > 0.1 { wrong += 1 }
+        }
+        #expect(missing == 0 && wrong == 0)
+        // Stops for a rest.
+        var rest = try #require(walk.route.last)
+        for _ in 0..<40 {
+            rest.time += 1
+            recorder.apply(.location(rest))
+        }
+        #expect(recorder.speed(at: walk.startedAt + rest.time) == nil)
+    }
+
+    @Test func anOldPositionAfterAPauseAddsNothing() {
+        var recorder = RunRecorder(.run, startedAt: Date(timeIntervalSince1970: 0))
+        func point(_ time: Double, _ north: Double) -> Event {
+            .location(RoutePoint(
+                time: time, latitude: 30 + north / 111_195, longitude: -40, altitude: 0, accuracy: 5, altitudeAccuracy: -1
+            ))
+        }
+        for second in 0...100 { recorder.apply(point(Double(second), Double(second) * 3)) }
+        for event in recorder.events(resumingAt: Date(timeIntervalSince1970: 700)) { recorder.apply(event) }
+        // The phone first hands out a position from the middle of the pause.
+        recorder.apply(point(400, 1200))
+        for second in 701...800 { recorder.apply(point(Double(second), 2100 + Double(second - 700) * 3)) }
+        recorder.apply(.finished(time: 800))
+        #expect(isClose(recorder.distance, 597, within: 1))
+    }
+
+    @Test func aCrashedRunShowsWhatWasMeasured() throws {
+        let recorder = try #require(RunRecorder(events(loop.recording()).prefix(601)))
+        #expect(recorder.state == .recording && isClose(recorder.measuredTime, 599, within: 1))
+    }
+
     @Test func standingStillAddsAlmostNothing() throws {
         var run = SyntheticRun(legs: [.init(meters: 900, grade: 0, speed: 3), .init(meters: 900, grade: 0, speed: 3)])
         run.restAfterLeg = [0: 600]
@@ -174,7 +218,7 @@ private func isClose(_ value: Double?, _ expected: Double, within tolerance: Dou
 
         let stopped = try #require(shelf.item(id)?.recorder)
         #expect(stopped.state == .recording && stopped.lastTime == 397)
-        #expect(shelf.items().map(\.id) == [id])
+        #expect(shelf.interrupted()?.id == id && shelf.finished().isEmpty)
         let again = try shelf.journal(id)
         for event in stopped.events(resumingAt: recording.startedAt + 700) { again.add(event) }
         for event in all where { if case .location(let point) = event { point.time > 700 } else { false } }() { again.add(event) }
@@ -199,20 +243,80 @@ private func isClose(_ value: Double?, _ expected: Double, within tolerance: Dou
 
     @Test func skipsFilesThatAreNotRuns() throws {
         defer { try? FileManager.default.removeItem(at: shelf.folder) }
-        #expect(shelf.items().isEmpty)
+        #expect(shelf.finished().isEmpty && shelf.interrupted() == nil)
         try FileManager.default.createDirectory(at: shelf.folder, withIntermediateDirectories: true)
         try Data("hello\n".utf8).write(to: file(UUID()))
         try Data().write(to: shelf.folder.appendingPathComponent("notes.txt"))
-        #expect(shelf.items().isEmpty)
+        #expect(shelf.finished().isEmpty && shelf.interrupted() == nil)
+    }
+
+    private func add(_ events: [Event]) throws -> UUID {
+        let id = UUID(), journal = try shelf.journal(id)
+        for event in events { journal.add(event) }
+        return id
     }
 
     @Test func removesARun() throws {
         defer { try? FileManager.default.removeItem(at: shelf.folder) }
-        let id = UUID()
-        try shelf.journal(id).add(.started(.hike, at: .now))
-        #expect(shelf.items().count == 1)
+        let id = try add(events(loop.recording()))
+        #expect(shelf.finished().map(\.id) == [id])
         try shelf.remove(id)
-        #expect(shelf.items().isEmpty)
+        #expect(shelf.finished().isEmpty && shelf.interrupted() == nil)
+        #expect(try FileManager.default.contentsOfDirectory(atPath: shelf.folder.path).isEmpty)
+    }
+
+    @Test func theSummarySaysTheSameAsTheRun() throws {
+        defer { try? FileManager.default.removeItem(at: shelf.folder) }
+        let id = try add(events(loop.recording())), first = shelf.finished()
+        let recorder = try #require(shelf.item(id)?.recorder)
+        #expect(first == shelf.finished() && first.count == 1)
+        #expect(first[0].distance == recorder.distance && first[0].time == recorder.measuredTime)
+        #expect(first[0].recordedID == id)
+    }
+
+    @Test func aFullDiskLosesNothing() throws {
+        defer { try? FileManager.default.removeItem(at: shelf.folder) }
+        let all = events(loop.recording()), id = UUID(), journal = try shelf.journal(id)
+        for event in all.prefix(300) { journal.add(event) }
+        journal.isDiskFull = true
+        for event in all[300...] { journal.add(event) }
+        #expect(!journal.isSaved)
+        #expect(throws: (any Error).self) { try journal.sync() }
+        #expect(shelf.finished().isEmpty)
+        // Someone deletes a video and tries again.
+        journal.isDiskFull = false
+        try journal.sync()
+        #expect(journal.isSaved)
+        #expect(try #require(shelf.item(id)?.recorder).recording() == RunRecorder(all)?.recording())
+    }
+
+    @Test func aBrokenReadingDoesNotStopTheRest() throws {
+        defer { try? FileManager.default.removeItem(at: shelf.folder) }
+        var recording = loop.recording()
+        recording.route[50].altitude = .nan
+        let id = try add([.started(.run, at: .now), .height(.infinity, session: 0, time: 1)] + events(recording).dropFirst())
+        let recorder = try #require(shelf.item(id)?.recorder)
+        #expect(recorder.state == .finished && isClose(recorder.distance, 3500, within: 15))
+    }
+
+    /// Health can fail at any time. The run stays until it works, and goes once.
+    @Test func handsEachRunOverOnce() async throws {
+        defer { try? FileManager.default.removeItem(at: shelf.folder) }
+        let good = try add(events(loop.recording())), bad = try add(events(loop.recording()))
+        let cut = try add(Array(events(loop.recording()).dropLast()))
+        var saved: [UUID] = []
+        let problems = await shelf.handOver { recording, id in
+            #expect(recording.route.count > 1000)
+            if id == bad { throw RecordingJournal.Failure.notWritten }
+            saved.append(id)
+        }
+        #expect(problems.count == 1 && saved == [good])
+        #expect(shelf.finished().map(\.id) == [bad])
+        #expect(await shelf.handOver { _, id in saved.append(id) }.isEmpty)
+        #expect(saved == [good, bad] && shelf.finished().isEmpty)
+        #expect(await shelf.handOver { _, id in saved.append(id) }.isEmpty)
+        #expect(saved.count == 2)
+        #expect(shelf.interrupted()?.id == cut)
     }
 }
 

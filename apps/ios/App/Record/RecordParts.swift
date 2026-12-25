@@ -30,6 +30,41 @@ struct MapButton: View {
     }
 }
 
+/// Throws a run away for good, so it always asks first.
+struct DiscardButton: View {
+    let discard: () -> Void
+    @State private var isAsking = false
+
+    var body: some View {
+        Button { isAsking = true } label: { SideCircle(icon: "trash-2") }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Discard")
+            .confirmationDialog("Discard this run?", isPresented: $isAsking, titleVisibility: .visible) {
+                Button("Discard run", role: .destructive, action: discard)
+            }
+    }
+}
+
+/// The look of a button beside the gold one.
+struct SideCircle: View {
+    let icon: String
+    var size: CGFloat = 60
+
+    var body: some View {
+        Icon(icon)
+            .foregroundStyle(Theme.ink)
+            .frame(width: size, height: size)
+            .background(Theme.paper, in: .circle)
+            .overlay { Circle().stroke(Theme.lineStrong) }
+    }
+}
+
+struct ProblemView: View {
+    let problem: RecordModel.Problem
+
+    var body: some View { Figure(icon: "triangle-alert", label: "Problem", value: problem.text) }
+}
+
 /// Works only when held, so rain, sweat or a sleeve can't press it.
 struct HoldButton: View {
     let icon: String
@@ -40,11 +75,7 @@ struct HoldButton: View {
     @State private var showsHint = false
 
     var body: some View {
-        Icon(icon)
-            .foregroundStyle(Theme.ink)
-            .frame(width: size, height: size)
-            .background(Theme.paper, in: .circle)
-            .overlay { Circle().stroke(Theme.lineStrong) }
+        SideCircle(icon: icon, size: size)
             .overlay {
                 Circle()
                     .trim(from: 0, to: isHeld ? 1 : 0)

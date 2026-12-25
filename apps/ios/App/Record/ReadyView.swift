@@ -65,7 +65,7 @@ struct ReadyView: View {
                 IconToggle(icon: "route", label: "Run", isOn: model.activity == .run) { model.activity = .run }
                 IconToggle(icon: "footprints", label: "Hike", isOn: model.activity == .hike) { model.activity = .hike }
                 Spacer()
-                if !model.isSaved { Figure(icon: "triangle-alert", label: "Problem", value: "Storage full") }
+                if let problem = model.problem { ProblemView(problem: problem) }
             }
             .disabled(isCounting)
             Group {

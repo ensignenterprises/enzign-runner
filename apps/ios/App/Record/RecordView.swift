@@ -13,8 +13,8 @@ struct RecordView: View {
                 ReadyView(model: model, format: format)
             case .live:
                 LiveView(model: model, format: format)
-            case .interrupted:
-                InterruptedView(model: model, format: format)
+            case .interrupted, .full:
+                UnsavedView(model: model, format: format)
             case .saving, .closed:
                 ProgressView()
             }
@@ -26,8 +26,9 @@ struct RecordView: View {
     }
 }
 
-/// A run the app was closed in the middle of.
-private struct InterruptedView: View {
+/// A run that needs a decision: the app was closed in the middle of it, or the
+/// phone has no room for its end.
+private struct UnsavedView: View {
     let model: RecordModel
     let format: RunFormat
 
@@ -39,20 +40,22 @@ private struct InterruptedView: View {
                 BigDistance(meters: model.recorder?.distance, format: format)
                 Figure(icon: "clock", label: "Time", value: format.duration(model.time))
             }
-            if !model.isSaved { Figure(icon: "triangle-alert", label: "Problem", value: "Storage full") }
+            if let problem = model.problem { ProblemView(problem: problem) }
             Spacer()
             HStack(spacing: 32) {
-                HoldButton(icon: "trash-2", label: "Discard") { model.discard() }
-                Button { model.resumeInterrupted() } label: { GoldCircle(icon: "play", size: 72) }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel("Resume")
-                Button { model.finishInterrupted() } label: {
-                    Icon("check")
-                        .frame(width: 60, height: 60)
-                        .overlay { Circle().stroke(Theme.lineStrong) }
+                DiscardButton { model.discard() }
+                if model.phase == .full {
+                    Button { model.save() } label: { GoldCircle(icon: "rotate-cw", size: 72) }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel("Try again")
+                } else {
+                    Button { model.resumeInterrupted() } label: { GoldCircle(icon: "play", size: 72) }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel("Resume")
+                    Button { model.finishInterrupted() } label: { SideCircle(icon: "check") }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel("Save")
                 }
-                .buttonStyle(.plain)
-                .accessibilityLabel("Save")
             }
             .padding(.bottom, 32)
         }

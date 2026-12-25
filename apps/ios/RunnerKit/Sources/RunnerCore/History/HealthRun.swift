@@ -1,7 +1,7 @@
 import Foundation
 
 /// A run or hike in the list, before its details are loaded.
-public struct HealthRun: Identifiable, Hashable, Sendable {
+public struct HealthRun: Identifiable, Hashable, Codable, Sendable {
     public let id: UUID
     public let activity: Activity
     public let startedAt: Date
@@ -30,7 +30,7 @@ public struct HealthRun: Identifiable, Hashable, Sendable {
         let recorder = item.recorder
         self.init(
             id: item.id, activity: recorder.activity, startedAt: recorder.startedAt,
-            time: recorder.time(at: recorder.startedAt), distance: recorder.distance > 0 ? recorder.distance : nil,
+            time: recorder.measuredTime, distance: recorder.distance > 0 ? recorder.distance : nil,
             weather: nil, recordedID: item.id
         )
     }

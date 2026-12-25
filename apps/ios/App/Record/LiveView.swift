@@ -78,7 +78,7 @@ struct LiveView: View {
                 )
             }
             .font(.title3)
-            if !model.isSaved { Figure(icon: "triangle-alert", label: "Problem", value: "Storage full") }
+            if let problem = model.problem { ProblemView(problem: problem) }
         }
         .monospacedDigit()
     }
@@ -86,7 +86,7 @@ struct LiveView: View {
     private var controls: some View {
         HStack(spacing: 32) {
             if isPaused {
-                HoldButton(icon: "trash-2", label: "Discard") { model.discard() }
+                DiscardButton { model.discard() }
                 Button { model.resume() } label: { GoldCircle(icon: "play", size: 72) }
                     .buttonStyle(.plain)
                     .accessibilityLabel("Resume")

@@ -13,6 +13,20 @@ final class RecordModel {
         /// The app was closed in the middle of this run.
         case interrupted
         case saving
+        /// Finished, but the phone has no room for the end of it.
+        case full
+    }
+
+    enum Problem {
+        case storage, location, gps
+
+        var text: String {
+            switch self {
+            case .storage: "Storage full"
+            case .location: "Location is off"
+            case .gps: "No GPS"
+            }
+        }
     }
 
     private(set) var phase = Phase.closed
@@ -49,7 +63,18 @@ final class RecordModel {
 
     var isOpen: Bool { phase != .closed }
     /// Running seconds.
-    var time: Double { recorder?.time(at: sensors.now) ?? 0 }
+    var time: Double {
+        guard let recorder else { return 0 }
+        // Nobody was running while the app was closed.
+        return phase == .interrupted ? recorder.measuredTime : recorder.time(at: sensors.now)
+    }
+    /// What stops the run from being recorded properly right now.
+    var problem: Problem? {
+        if !isSaved { return .storage }
+        guard phase == .live else { return nil }
+        if access != .allowed { return .location }
+        return fix.map { sensors.now.timeIntervalSince($0.date) > 15 } ?? true ? .gps : nil
+    }
     /// Meters per second right now.
     var speed: Double? { recorder?.speed(at: sensors.now) }
     /// GPS that is off by more than this can't measure a run.
@@ -58,9 +83,9 @@ final class RecordModel {
     /// Finds a run that was cut off, and copies finished ones to Health.
     func wake() async {
         guard phase == .closed else { return }
-        let items = await Self.items(on: shelf)
+        let interrupted = await Self.interrupted(on: shelf)
         guard phase == .closed else { return }
-        if let item = items.last(where: { $0.recorder.state != .finished }) {
+        if let item = interrupted {
             id = item.id
             recorder = item.recorder
             phase = .interrupted
@@ -89,6 +114,9 @@ final class RecordModel {
     func start() {
         guard phase == .ready, canStart else { return }
         phase = .countdown(3)
+        // iOS only allows this while the app is open, and the phone may be in
+        // a pocket before the countdown ends.
+        sensors.keepRunning()
         countdown = Task {
             for left in [2, 1, 0] {
                 try? await Task.sleep(for: .seconds(1))
@@ -112,7 +140,6 @@ final class RecordModel {
         session = 0
         recorder = RunRecorder(activity, startedAt: startedAt)
         write(.started(activity, at: startedAt))
-        sensors.keepRunning()
         phase = .live
     }
 
@@ -139,7 +166,10 @@ final class RecordModel {
     // MARK: After a crash
 
     func resumeInterrupted() {
-        guard let recorder, let journal = try? shelf.journal(id) else { return isSaved = false }
+        guard let recorder, let journal = try? shelf.journal(id) else {
+            isSaved = false
+            return
+        }
         self.journal = journal
         activity = recorder.activity
         session = recorder.nextSession
@@ -151,7 +181,10 @@ final class RecordModel {
     }
 
     func finishInterrupted() {
-        guard let recorder, let journal = try? shelf.journal(id) else { return isSaved = false }
+        guard let recorder, let journal = try? shelf.journal(id) else {
+            isSaved = false
+            return
+        }
         self.journal = journal
         add(.finished(time: recorder.lastTime))
         save()
@@ -159,14 +192,17 @@ final class RecordModel {
 
     // MARK: Saving
 
-    private func save() {
+    /// Closes the run only once all of it is on disk.
+    func save() {
         sensors.stop()
-        phase = .saving
         do {
             try journal?.sync()
         } catch {
             log.error("Saving a recording failed: \(error.localizedDescription, privacy: .public)")
+            (phase, isSaved) = (.full, false)
+            return
         }
+        phase = .saving
         journal = nil
         let id = self.id
         Task {
@@ -182,24 +218,26 @@ final class RecordModel {
         }
     }
 
-    /// A run leaves the shelf only once Health has all of it. Anything that
-    /// fails stays there, still shows in the list, and is tried again later.
+    /// What fails stays in the app, still shows in the list, and is tried
+    /// again the next time the app opens.
     private func copyToHealth() async {
         guard !isCopying else { return }
         isCopying = true
         defer { isCopying = false }
-        for item in await Self.items(on: shelf) where item.recorder.state == .finished {
-            do {
-                try await keeper.save(item.recorder.recording(), id: item.id)
-                try shelf.remove(item.id)
-            } catch {
-                log.error("Copying to Health failed: \(error.localizedDescription, privacy: .public)")
-            }
+        for problem in await Self.handOver(shelf, to: keeper) {
+            log.error("Copying to Health failed: \(problem.localizedDescription, privacy: .public)")
         }
     }
 
-    /// Off the main thread: an all-day hike is a long file.
-    private nonisolated static func items(on shelf: RecordingShelf) async -> [RecordingShelf.Item] { shelf.items() }
+    // Off the main thread: an all-day hike is a long file.
+
+    private nonisolated static func interrupted(on shelf: RecordingShelf) async -> RecordingShelf.Item? {
+        shelf.interrupted()
+    }
+
+    private nonisolated static func handOver(_ shelf: RecordingShelf, to keeper: any RunKeeper) async -> [any Error] {
+        await shelf.handOver { try await keeper.save($0, id: $1) }
+    }
 
     // MARK: Sensors
 
@@ -207,7 +245,7 @@ final class RecordModel {
 
     private func accessChanged() {
         access = sensors.access
-        if phase == .ready, access == .approximate { sensors.requestAccess() }
+        if phase == .ready || phase == .live, access == .approximate { sensors.requestAccess() }
     }
 
     private func receive(_ fix: Fix) {

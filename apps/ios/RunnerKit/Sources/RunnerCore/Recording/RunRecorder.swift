@@ -70,13 +70,15 @@ public struct RunRecorder: Sendable {
             break
         case .location(let point):
             // GPS can repeat an old position when it starts.
-            guard point.isUsable, point.time >= 0, point.time > route.last?.time ?? -1 else { return }
+            guard point.isUsable, point.altitude.isFinite, point.time >= 0, point.time > route.last?.time ?? -1
+            else { return }
             lastTime = max(lastTime, point.time)
             // Kept during a pause too. Sharing uses them to hide home.
             route.append(point)
-            if state == .recording { follow(point) }
+            // After going on, the first position can still be one from the pause.
+            if state == .recording, point.time >= pauses.last?.end ?? 0 { follow(point) }
         case .height(let meters, let session, let time):
-            guard time >= 0 else { return }
+            guard time >= 0, meters.isFinite else { return }
             lastTime = max(lastTime, time)
             sessions[session, default: Curve()].append(time, meters)
             if state == .recording { climb(to: meters) }
@@ -109,19 +111,28 @@ public struct RunRecorder: Sendable {
         return max(0, (pausedAt ?? elapsed) - paused)
     }
 
+    /// Running seconds up to the newest event. After a crash, the clock says
+    /// nothing about the run.
+    public var measuredTime: Double { time(at: startedAt.addingTimeInterval(lastTime)) }
+
     /// Meters per second over about the last 20 seconds. Nil when standing
     /// still, paused, or without a recent position.
     public func speed(at date: Date) -> Double? {
-        guard state == .recording, let last = pieces.last,
-              date.timeIntervalSince(startedAt) - last.span.end <= 10 else { return nil }
+        let now = date.timeIntervalSince(startedAt), resumed = pauses.last?.end ?? 0
+        guard state == .recording, let last = pieces.last, last.span.start >= resumed,
+              let newest, let counted, now - newest.time <= 10 else { return nil }
         var meters = 0.0, from = last.span.end
         for piece in pieces.reversed() {
-            guard last.span.end - piece.span.start <= 30, piece.span.start >= pauses.last?.end ?? 0 else { break }
+            guard piece.span.start >= resumed, last.span.end - from < 20 else { break }
             meters += piece.amount
             from = piece.span.start
-            if last.span.end - from >= 20 { break }
         }
-        return last.span.end - from >= 5 ? meters / (last.span.end - from) : nil
+        guard last.span.end - from >= 5 else { return nil }
+        let speed = meters / (last.span.end - from)
+        // A slow walker with weak GPS needs a while for the next step, but
+        // gets further away in the meantime. Someone standing still doesn't.
+        let waited = newest.time - counted.time
+        return waited > 10 && counted.distance(to: newest) < 0.3 * speed * waited ? nil : speed
     }
 
     /// The run so far, ready to analyze.

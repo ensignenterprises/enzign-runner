@@ -12,6 +12,9 @@ final class PhoneSensors: NSObject, RunSensors {
     private let altimeter = CMAltimeter()
     private var background: CLBackgroundActivitySession?
     private var isStarted = false
+    /// The clock when recording began, and how long ago that was. Changing the
+    /// phone's clock during a run must not change the run.
+    private var clock = (start: Date.now, ticks: ContinuousClock.now)
 
     override init() {
         super.init()
@@ -22,7 +25,10 @@ final class PhoneSensors: NSObject, RunSensors {
         locations.delegate = self
     }
 
-    var now: Date { .now }
+    var now: Date {
+        let passed = (ContinuousClock.now - clock.ticks).components
+        return clock.start + Double(passed.seconds) + Double(passed.attoseconds) / 1e18
+    }
 
     var access: LocationAccess {
         switch locations.authorizationStatus {
@@ -44,6 +50,7 @@ final class PhoneSensors: NSObject, RunSensors {
     func start() {
         guard !isStarted else { return }
         isStarted = true
+        clock = (.now, .now)
         locations.startUpdatingLocation()
         guard CMAltimeter.isRelativeAltitudeAvailable() else { return }
         altimeter.startRelativeAltitudeUpdates(to: .main) { [weak self] change, _ in
@@ -86,7 +93,14 @@ extension PhoneSensors: CLLocationManagerDelegate {
                 altitude: place.altitude, accuracy: place.horizontalAccuracy, altitudeAccuracy: place.verticalAccuracy
             )
         }
-        MainActor.assumeIsolated { for fix in fixes { onFix?(fix) } }
+        MainActor.assumeIsolated {
+            // GPS uses the phone's clock, which can be changed during a run.
+            let off = now.timeIntervalSince(.now)
+            for var fix in fixes {
+                fix.date += off
+                onFix?(fix)
+            }
+        }
     }
 
     /// GPS reports losing its position for a while, and finds it again by itself.

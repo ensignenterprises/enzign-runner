@@ -54,12 +54,25 @@ public struct HealthRunWriter: Sendable {
         let configuration = HKWorkoutConfiguration()
         configuration.activityType = recording.activity == .hike ? .hiking : .running
         configuration.locationType = .outdoor
+        // Samples reach Health before their workout does. A try that was cut
+        // off in between left some, and they would count twice.
+        let mine = HKQuery.predicateForObjects(
+            withMetadataKey: HKMetadataKeyExternalUUID, allowedValues: [id.uuidString]
+        )
+        let left = HKSampleQueryDescriptor(
+            predicates: [.quantitySample(type: Self.distance, predicate: mine)],
+            sortDescriptors: [SortDescriptor(\.startDate)], limit: 1
+        )
+        if try await !left.result(for: store).isEmpty {
+            try await store.deleteObjects(of: Self.distance, predicate: mine)
+        }
         let builder = HKWorkoutBuilder(healthStore: store, configuration: configuration, device: .local())
         try await builder.beginCollection(at: recording.startedAt)
         let meters = recording.distance.map { piece in
             HKQuantitySample(
                 type: Self.distance, quantity: HKQuantity(unit: .meter(), doubleValue: piece.amount),
-                start: date(piece.span.start), end: date(piece.span.end)
+                start: date(piece.span.start), end: date(piece.span.end),
+                metadata: [HKMetadataKeyExternalUUID: id.uuidString]
             )
         }
         if !meters.isEmpty { try await builder.addSamples(meters) }

@@ -55,9 +55,19 @@ final class RecordTests: XCTestCase {
         app.buttons["Pause"].tap()
         let discard = app.buttons["Discard"]
         XCTAssertTrue(discard.waitForExistence(timeout: 5))
-        discard.press(forDuration: 1.5)
+        discard.tap()
+        let confirm = app.buttons["Discard run"].firstMatch
+        XCTAssertTrue(confirm.waitForExistence(timeout: 5))
+        save("26-discard")
+        confirm.tap()
         XCTAssertTrue(app.buttons["Record"].waitForExistence(timeout: 10))
-        XCTAssertFalse(app.buttons.matching(identifier: "run").element(boundBy: 3).exists)
+
+        // It doesn't come back as an interrupted run either.
+        app.terminate()
+        app.launchArguments.append("-keep-recordings")
+        app.launch()
+        XCTAssertTrue(app.buttons["Record"].waitForExistence(timeout: 30))
+        XCTAssertFalse(app.buttons["Resume"].waitForExistence(timeout: 5))
     }
 
     /// Leaves a run going, about two minutes in.

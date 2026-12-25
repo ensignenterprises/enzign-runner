@@ -9,7 +9,7 @@ struct AppRunSource: RunSource {
     let shelf: RecordingShelf
 
     func needsAccess() async throws -> Bool {
-        try await health.needsAccess() && own().isEmpty
+        try await health.needsAccess() && shelf.finished().isEmpty
     }
 
     func requestAccess() async throws { try await health.requestAccess() }
@@ -17,7 +17,7 @@ struct AppRunSource: RunSource {
     func runs(before date: Date?, limit: Int) async throws -> [HealthRun] {
         // Health answers with an error until it was asked for access.
         let page = try await health.needsAccess() ? [] : health.runs(before: date, limit: limit)
-        return HealthRun.page(page, adding: own().map(HealthRun.init), before: date, limit: limit)
+        return HealthRun.page(page, adding: shelf.finished(), before: date, limit: limit)
     }
 
     func recording(of id: UUID) async throws -> RunRecording {
@@ -29,8 +29,6 @@ struct AppRunSource: RunSource {
         if let item = shelf.item(id) { return item.recorder.recording() }
         return try await health.routeOnly(of: id)
     }
-
-    private func own() -> [RecordingShelf.Item] { shelf.items().filter { $0.recorder.state == .finished } }
 }
 
 /// Copies finished runs to Health, or nowhere in UI tests.
