@@ -62,21 +62,7 @@ final class ActivityModel {
         outlines[run.id] = outline
     }
 
-    struct Day: Identifiable {
-        let id: Date
-        /// Nil when there were runs but none has a distance.
-        let meters: Double?
-    }
-
-    /// Each day of the current week, first weekday first.
-    func week(containing now: Date = .now, calendar: Calendar = .current) -> [Day] {
-        guard let week = calendar.dateInterval(of: .weekOfYear, for: now) else { return [] }
-        return (0..<7).compactMap { calendar.date(byAdding: .day, value: $0, to: week.start) }.map { day in
-            let runs = runs.filter { calendar.isDate($0.startedAt, inSameDayAs: day) }
-            let known = runs.compactMap(\.distance)
-            return Day(id: day, meters: known.isEmpty && !runs.isEmpty ? nil : known.reduce(0, +))
-        }
-    }
+    var week: PeriodTotals { PeriodTotals(.week, of: runs.withoutDuplicates()) }
 
     private func loadMore(before date: Date) async {
         guard hasMore, !isLoadingMore else { return }

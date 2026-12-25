@@ -5,6 +5,7 @@ extension RunAnalysis {
         let tracks = Tracks(recording, bodyMass: bodyMass)
         self.tracks = tracks
         activity = recording.activity
+        isIndoor = recording.isIndoor
         let length = tracks.distance.last
         total = tracks.stretch(from: 0, to: length)
         energySource = tracks.energySource

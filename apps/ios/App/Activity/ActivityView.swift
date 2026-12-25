@@ -41,7 +41,7 @@ struct ActivityView: View {
     private var list: some View {
         ScrollView {
             LazyVStack(alignment: .leading, spacing: 0) {
-                WeekView(days: model.week(), format: format)
+                WeekView(week: model.week, format: format)
                     .padding(.bottom, 20)
                 ForEach(model.runs) { run in
                     NavigationLink(value: run) {
@@ -59,19 +59,15 @@ struct ActivityView: View {
 }
 
 private struct WeekView: View {
-    let days: [ActivityModel.Day]
+    let week: PeriodTotals
     let format: RunFormat
 
     var body: some View {
-        let known = days.compactMap(\.meters)
-        // Runs without a distance don't make the week zero.
-        let sum = known.reduce(0, +)
-        let total = sum == 0 && known.count < days.count ? nil : sum
-        let longest = max(known.max() ?? 0, 1)
+        let longest = max(week.bars.compactMap(\.meters).max() ?? 0, 1)
         VStack(alignment: .leading, spacing: 20) {
-            BigDistance(meters: total, format: format)
+            BigDistance(meters: week.meters, format: format)
             HStack(alignment: .bottom, spacing: 8) {
-                ForEach(days) { day in
+                ForEach(week.bars) { day in
                     UnevenRoundedRectangle(topLeadingRadius: 4, topTrailingRadius: 4)
                         .fill(Calendar.current.isDateInToday(day.id) ? Theme.ink : Theme.lineStrong)
                         .frame(height: max(2, 72 * (day.meters ?? 0) / longest))
@@ -80,7 +76,7 @@ private struct WeekView: View {
             .frame(height: 72, alignment: .bottom)
         }
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("This week: \(total.map(format.distance) ?? "no distance")")
+        .accessibilityLabel("This week: \(week.meters.map(format.distance) ?? "no distance")")
     }
 }
 

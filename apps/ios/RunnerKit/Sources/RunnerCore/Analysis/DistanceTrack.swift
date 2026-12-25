@@ -7,6 +7,9 @@ struct DistanceTrack: Sendable {
     /// Over five minutes with neither distance nor GPS. Nobody knows what
     /// happened there, so it can't be called a rest.
     let unknown: [Span]
+    /// How much the measured distance was stretched to match the device's
+    /// total. 1 is not at all.
+    let stretch: Double
 
     init(_ recording: RunRecording, route: [RoutePoint], clock: ActiveClock) {
         let samples = clock.active(recording.distance.filter { $0.amount > 0 })
@@ -32,13 +35,15 @@ struct DistanceTrack: Sendable {
 
         // A curve far from the total is missing part of the run.
         if total > 0, let best = choices.first(where: { abs($0.last / total - 1) <= 0.15 }) {
-            curve = best.scaled(by: total / best.last)
+            stretch = total / best.last
+            curve = best.scaled(by: stretch)
             isMeasured = true
         } else {
             var even = Curve()
             even.append(0, 0)
             even.append(clock.duration, total)
             curve = even
+            stretch = 1
             isMeasured = false
         }
     }

@@ -4,28 +4,6 @@ import Foundation
 import HealthKit
 import RunnerCore
 
-/// A run or hike in the list, before its details are loaded.
-public struct HealthRun: Identifiable, Hashable, Sendable {
-    public let id: UUID
-    public let activity: Activity
-    public let startedAt: Date
-    /// Running seconds, pauses left out.
-    public let time: Double
-    public let distance: Double?
-    public let weather: Weather?
-
-    public init(
-        id: UUID, activity: Activity, startedAt: Date, time: Double, distance: Double?, weather: Weather?
-    ) {
-        self.id = id
-        self.activity = activity
-        self.startedAt = startedAt
-        self.time = time
-        self.distance = distance
-        self.weather = weather
-    }
-}
-
 /// Reads runs and hikes from Apple Health. It never writes to Health.
 public struct HealthRunStore: Sendable {
     public enum Failure: Error {
@@ -87,6 +65,7 @@ public struct HealthRunStore: Sendable {
         async let pulse = amounts(.heartRate, in: .count().unitDivided(by: .minute()), during: workout)
         return try await RunRecording(
             activity: workout.activity,
+            isIndoor: workout.isIndoor,
             startedAt: workout.startDate,
             elapsed: workout.endDate.timeIntervalSince(workout.startDate),
             totalDistance: workout.runningDistance,
