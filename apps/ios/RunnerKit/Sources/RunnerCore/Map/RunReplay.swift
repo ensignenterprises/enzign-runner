@@ -14,7 +14,7 @@ public struct RunReplay: Sendable {
     }
 
     public let duration: Double
-    private let track: RouteTrack
+    let track: RouteTrack
     private let tracks: Tracks
 
     /// Nil when it isn't known where the runner was at each moment.
@@ -34,6 +34,14 @@ public struct RunReplay: Sendable {
         )
     }
 
+    /// How long a whole run takes to play at normal speed, in seconds.
+    static let length = 20.0
+
+    /// The time in the run after playing on for some seconds.
+    public func time(after seconds: Double, from time: Double, speed: Double) -> Double {
+        min(duration, max(0, time + seconds * speed * duration / Self.length))
+    }
+
     /// When the runner first reached a distance.
     public func time(at distance: Double) -> Double { tracks.distance.position(of: distance) }
 
@@ -43,5 +51,12 @@ public struct RunReplay: Sendable {
         let back = track.place(at: max(0, meters - 40)) ?? here
         let ahead = track.place(at: min(tracks.distance.last, meters + 40)) ?? here
         return back.heading(to: ahead)
+    }
+}
+
+extension RunReplay.Moment {
+    /// What VoiceOver says for this moment, because it reads "5:03" as a time of day.
+    public func spoken(_ format: RunFormat) -> String {
+        "\(format.spokenDuration(time)), \(format.spokenDistance(distance))"
     }
 }

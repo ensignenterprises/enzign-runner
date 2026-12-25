@@ -1,0 +1,95 @@
+import RunnerCore
+import SwiftUI
+
+/// What the maps of one run show, worked out once because a long hike has a
+/// lot of places.
+struct RouteMap: Sendable {
+    struct Shading: Identifiable, Sendable {
+        let metric: Metric
+        let route: RouteShading
+
+        var id: Metric { metric }
+    }
+
+    let track: RouteTrack
+    /// What the route can be colored by.
+    let shadings: [Shading]
+    /// Nil when it isn't known where the runner was at each moment.
+    let replay: RunReplay?
+    /// The route with fewer points, for drawing.
+    private let outline: [[RouteTrack.Place]]
+    private let activity: Activity
+
+    /// Nil without a route. With a key, the area around the start and finish
+    /// is left out.
+    init?(_ recording: RunRecording, _ run: RunAnalysis, hidingEndsWith key: PrivacyKey? = nil) {
+        guard let track = RouteTrack(recording, run, hidingEndsWith: key) else { return nil }
+        self.track = track
+        shadings = [Metric.pace, .heartRate, .elevation].compactMap { metric in
+            RouteShading(track, points: run.points) { metric.value(at: $0) }.map { Shading(metric: metric, route: $0) }
+        }
+        replay = RunReplay(track, run)
+        outline = track.lines.map { RouteTrack.simplified($0) }
+        activity = recording.activity
+    }
+
+    /// The part of the route for one row of a table. Work it out once per row,
+    /// because it reads the whole route.
+    func part(of stretch: Stretch) -> [[RouteTrack.Place]] {
+        track.part(from: stretch.start, to: stretch.end).map { RouteTrack.simplified($0) }
+    }
+
+    /// The colored route, or one lit part of it with the rest dimmed.
+    func lines(by metric: Metric, lighting lit: [[RouteTrack.Place]]?) -> [MapCanvas.Line] {
+        if let lit {
+            let dimmed = [casing, whole(Theme.lineStrong, width: 3)]
+            // The part can be inside the hidden area or a GPS gap.
+            return lit.isEmpty ? dimmed : dimmed + [MapCanvas.Line(parts: lit, color: Theme.ink)]
+        }
+        guard let shading = shadings.first(where: { $0.metric == metric }) else { return [casing, whole(Theme.ink)] }
+        // One line for each shade, because a long hike changes shade hundreds of times.
+        var lines = [casing]
+        let unknown = shading.route.parts(at: nil)
+        if !unknown.isEmpty { lines.append(MapCanvas.Line(parts: unknown, color: Theme.lineStrong, width: 2)) }
+        for level in Theme.shades.indices {
+            let parts = shading.route.parts(at: level)
+            if !parts.isEmpty { lines.append(MapCanvas.Line(parts: parts, color: Theme.shades[level])) }
+        }
+        return lines
+    }
+
+    /// The route in a replay: what is behind the runner is bright.
+    func lines(upTo distance: Double) -> [MapCanvas.Line] {
+        [casing, whole(Theme.lineStrong)]
+            + outline.map { MapCanvas.Line(places: $0, color: Theme.ink, end: distance) }
+    }
+
+    /// The start, a hike's rests and highest point, and where the runner is.
+    func markers(runner: RouteTrack.Place?) -> [MapCanvas.Marker] {
+        var markers: [MapCanvas.Marker] = []
+        if let start = track.start { markers.append(MapCanvas.Marker("start", at: start, .ring)) }
+        if activity == .hike {
+            for (index, rest) in track.rests.enumerated() {
+                var marker = MapCanvas.Marker("rest-\(index)", at: rest.place, .icon("pause"))
+                marker.isAside = track.isAtTheTop(rest)
+                markers.append(marker)
+            }
+            if let highest = track.highest { markers.append(MapCanvas.Marker("highest", at: highest, .icon("mountain"))) }
+        }
+        if let runner { markers.append(MapCanvas.Marker("runner", at: runner, .dot)) }
+        return markers
+    }
+
+    /// Goes under the route, so it can be read on any map.
+    private var casing: MapCanvas.Line { whole(Theme.paper, width: 8) }
+
+    private func whole(_ color: Color, width: CGFloat = 4.5) -> MapCanvas.Line {
+        MapCanvas.Line(parts: outline, color: color, width: width)
+    }
+}
+
+extension MapCanvas.Marker {
+    fileprivate init(_ id: String, at place: RouteTrack.Place, _ style: Style) {
+        self.init(id: id, latitude: place.latitude, longitude: place.longitude, style: style)
+    }
+}

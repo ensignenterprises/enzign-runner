@@ -11,8 +11,9 @@ engine and Apple Health import come first; see [the roadmap](docs/roadmap.md).
 
 ## Privacy
 
-Your runs stay on your phone. There is no account, server, analytics or ads.
-A shared run contains no coordinates, and the route near your start and finish
+The app never uploads your runs. There is no account, server, analytics or ads.
+Maps come from Apple, which sees the area you look at but not your route. A
+shared run contains no coordinates, and the route near your start and finish
 is left out.
 
 ## Develop

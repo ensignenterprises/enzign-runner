@@ -7,7 +7,9 @@ struct MetricChart: View {
     let length: Double
     let selected: ClosedRange<Double>?
     let readout: String?
-    @Binding var cursor: Double?
+    let cursor: Double?
+    /// Where a finger is right now.
+    @Binding var touch: Double?
 
     var body: some View {
         VStack(spacing: 4) {
@@ -52,7 +54,7 @@ struct MetricChart: View {
         .chartXAxis(.hidden)
         .chartYAxis(.hidden)
         .chartLegend(.hidden)
-        .chartXSelection(value: $cursor)
+        .chartXSelection(value: $touch)
     }
 
     private func line(_ sample: MetricSeries.Sample, name: String) -> some ChartContent {

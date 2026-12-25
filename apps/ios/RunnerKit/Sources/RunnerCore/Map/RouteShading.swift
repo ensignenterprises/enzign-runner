@@ -45,6 +45,11 @@ public struct RouteShading: Equatable, Sendable {
         self.pieces = pieces
     }
 
+    /// The pieces of one shade, or those without a reading.
+    public func parts(at level: Int?) -> [[RouteTrack.Place]] {
+        pieces.filter { $0.level == level }.map(\.places)
+    }
+
     /// Averages about 50 m to each side, so the line isn't a string of dots.
     private static func smoothed(_ values: [Double?]) -> [Double?] {
         values.indices.map { index in

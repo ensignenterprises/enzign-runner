@@ -12,6 +12,10 @@ enum Theme {
     static let gold = color(0xD9A35B)
     static let onGold = color(0x1A1208)
 
+    /// Low to high, for the route on a map. Brightness alone tells them apart,
+    /// so nothing is lost without color vision.
+    static let shades: [Color] = [0x6E6557, 0x8F867A, 0xB0A89C, 0xD0C9BF, 0xF1EBE1].map(color)
+
     static let date = Date.FormatStyle().weekday(.abbreviated).month(.abbreviated).day()
 
     static func serif(_ style: Font.TextStyle) -> Font { .system(style, design: .serif, weight: .medium) }

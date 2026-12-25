@@ -8,6 +8,7 @@
 - [x] Read runs, hikes, heart rate, calories, route and weather from Apple Health
 - [x] Share text, and a route shape that hides the start and finish
 - [x] App screens and share card
+- [x] The route on a map, colored by pace, heart rate or elevation, and a replay of the run
 - [ ] TestFlight
 
 ## 2. Trails

@@ -26,9 +26,15 @@ struct RunView: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(Theme.paper)
-        .navigationTitle(Text(run.startedAt, format: Theme.date))
+        .navigationTitle(title)
         .navigationBarTitleDisplayMode(.inline)
         .task { await model.load(run.id, from: source) }
+    }
+
+    /// The map takes the place of the title, so the page shows the date itself.
+    private var title: Text {
+        if case .ready(let loaded) = model.state, loaded.map != nil { return Text(verbatim: "") }
+        return Text(run.startedAt, format: Theme.date)
     }
 }
 
@@ -53,34 +59,107 @@ private struct RunDetails: View {
     let loaded: RunModel.Loaded
     let format: RunFormat
     @State private var selected: Stretch?
+    /// Stays after the finger lifts, so the map can be looked at.
     @State private var cursor: Double?
+    @State private var touch: Double?
+    @State private var metric = Metric.pace
+    @State private var hidesEnds = false
+    @State private var isReplaying = false
+    @State private var isPastMap = false
 
     private var run: RunAnalysis { loaded.analysis }
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 20) {
-                HStack {
-                    BigDistance(meters: run.knownDistance, format: format)
-                    Spacer()
-                    if let outline = loaded.outline {
-                        RouteView(shape: outline, lineWidth: 2).foregroundStyle(Theme.ink).frame(width: 96, height: 96)
-                    }
+        if let map = loaded.map {
+            ScrollView {
+                VStack(spacing: 0) {
+                    RunMap(
+                        map: map, shown: loaded.shownMap(hidingEnds: hidesEnds), selected: selected, cursor: cursor,
+                        metric: $metric, hidesEnds: $hidesEnds
+                    ) { isReplaying = true }
+                        .frame(height: 330)
+                        .background { scrollWatch }
+                    page { mapHeader(map) }
                 }
-                RunFigures(run: run, weather: loaded.recording.weather, format: format)
-                VStack(spacing: 14) {
-                    ForEach(loaded.charts, id: \.metric) { series in
-                        MetricChart(
-                            series: series, length: run.total.distance,
-                            selected: selected.map { $0.start...$0.end },
-                            readout: readout(series.metric), cursor: $cursor
-                        )
-                    }
-                }
-                PartsTable(run: run, format: format, selected: $selected)
             }
-            .padding(.horizontal, 20)
-            .padding(.vertical, 12)
+            .modifier(MapUnderBar(isPastMap: isPastMap))
+            .fullScreenCover(isPresented: $isReplaying) {
+                if let shown = loaded.shownMap(hidingEnds: hidesEnds), let replay = shown.replay {
+                    ReplayView(map: shown, replay: replay, strip: loaded.strip, format: format)
+                }
+            }
+        } else {
+            ScrollView {
+                page { plainHeader }
+            }
+        }
+    }
+
+    private func page(@ViewBuilder header: () -> some View) -> some View {
+        VStack(alignment: .leading, spacing: 20) {
+            header()
+            RunFigures(run: run, weather: loaded.recording.weather, format: format)
+            VStack(spacing: 14) {
+                ForEach(loaded.charts, id: \.metric) { series in
+                    MetricChart(
+                        series: series, length: run.total.distance,
+                        selected: selected.map { $0.start...$0.end },
+                        readout: readout(series.metric), cursor: cursor, touch: $touch
+                    )
+                }
+            }
+            PartsTable(run: run, format: format, selected: $selected)
+        }
+        .padding(.horizontal, 20)
+        .padding(.vertical, 12)
+        .onChange(of: touch) { _, touch in
+            if let touch { cursor = min(max(touch, 0), run.total.distance) }
+        }
+        .onChange(of: selected) { cursor = nil }
+    }
+
+    private var plainHeader: some View {
+        HStack {
+            BigDistance(meters: run.knownDistance, format: format)
+            Spacer()
+            if let outline = loaded.outline {
+                RouteView(shape: outline, lineWidth: 2).foregroundStyle(Theme.ink).frame(width: 96, height: 96)
+            }
+        }
+    }
+
+    private func mapHeader(_ map: RouteMap) -> some View {
+        // Large text needs a line for each.
+        ViewThatFits(in: .horizontal) {
+            HStack(alignment: .lastTextBaseline) {
+                datedDistance
+                Spacer(minLength: 16)
+                legend(map)
+            }
+            VStack(alignment: .leading, spacing: 8) {
+                datedDistance
+                legend(map)
+            }
+        }
+    }
+
+    private var datedDistance: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Text(loaded.recording.startedAt, format: Theme.date).font(.subheadline).foregroundStyle(Theme.muted)
+            BigDistance(meters: run.knownDistance, format: format)
+        }
+    }
+
+    @ViewBuilder private func legend(_ map: RouteMap) -> some View {
+        if let shading = map.shadings.first(where: { $0.metric == metric }) {
+            MapLegend(shading: shading, format: format)
+        }
+    }
+
+    /// Notices when the map has scrolled away and only text is under the bar.
+    private var scrollWatch: some View {
+        GeometryReader { area in
+            Color.clear.onChange(of: area.frame(in: .global).maxY < 110) { _, isPast in isPastMap = isPast }
         }
     }
 
@@ -90,6 +169,26 @@ private struct RunDetails: View {
             return run.points.indices.contains(index) ? metric.text(at: run.points[index], format: format) : nil
         }
         return selected.flatMap { metric.text(for: $0, format: format) }
+    }
+}
+
+/// Lets the map run under the status bar and the navigation bar. Once the map
+/// is gone the bar gets a background, so text doesn't show through it.
+private struct MapUnderBar: ViewModifier {
+    let isPastMap: Bool
+
+    func body(content: Content) -> some View {
+        let bar: Visibility = isPastMap ? .visible : .hidden
+        let page = content
+            .ignoresSafeArea(edges: .top)
+            .toolbarBackground(Theme.paper, for: .navigationBar)
+            .toolbarBackground(bar, for: .navigationBar)
+        // iOS 26 blurs what is under the bar, which would cover the map.
+        if #available(iOS 26, *) {
+            page.scrollEdgeEffectHidden(true, for: .top)
+        } else {
+            page
+        }
     }
 }
 

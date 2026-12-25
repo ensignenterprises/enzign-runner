@@ -126,6 +126,30 @@ private func draw(_ recording: RunRecording) -> RouteTrack? { RouteTrack(recordi
         #expect(abs((track.rests.first?.seconds ?? 0) - 900) < 5)
         #expect(abs((track.rests.first?.place.distance ?? 0) - 2000) < 5)
         #expect(abs((track.highest?.distance ?? 0) - 2000) < 30)
+        #expect(track.rests.allSatisfy(track.isAtTheTop))
+    }
+
+    @Test func aRestOnTheWayUpIsNotAtTheTop() throws {
+        let recording = SyntheticRun(
+            activity: .hike,
+            legs: [.init(meters: 1000, grade: 0.12, speed: 1), .init(meters: 1000, grade: 0.12, speed: 1)],
+            restAfterLeg: [0: 900]
+        ).recording()
+        let track = try #require(draw(recording))
+        #expect(track.rests.count == 1 && !track.rests.contains(where: track.isAtTheTop))
+    }
+
+    @Test func aLateFirstPlaceIsNotTheStart() throws {
+        var recording = bend.recording()
+        recording.route.removeAll { $0.time < 8 }
+        #expect(try #require(draw(recording)).start != nil)
+        recording.route.removeAll { $0.time < 300 }
+        #expect(try #require(draw(recording)).start == nil)
+        // Without distances only the time can tell.
+        recording.distance = []
+        #expect(try #require(draw(recording)).start == nil)
+        recording.route = bend.recording().route
+        #expect(try #require(draw(recording)).start != nil)
     }
 
     @Test func indoorRunsHaveNoTrack() {
@@ -150,6 +174,10 @@ private func draw(_ recording: RunRecording) -> RouteTrack? { RouteTrack(recordi
             #expect(a.places.last?.distance == b.places.first?.distance)
         }
         #expect(shading.pieces.last?.places.last == track.lines[0].last)
+        // Every piece is drawn with its shade, and none twice.
+        let levels: [Int?] = [nil, 0, 1, 2, 3, 4]
+        #expect(levels.map { shading.parts(at: $0).count }.reduce(0, +) == shading.pieces.count)
+        #expect(shading.parts(at: 0) == shading.pieces.filter { $0.level == 0 }.map(\.places))
     }
 
     @Test func aStraightRoadKeepsItsPaceChanges() throws {

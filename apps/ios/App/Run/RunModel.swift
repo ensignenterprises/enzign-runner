@@ -9,6 +9,14 @@ final class RunModel {
         let analysis: RunAnalysis
         let outline: RouteShape?
         let charts: [MetricSeries]
+        /// Nil without a route, such as on a treadmill.
+        let map: RouteMap?
+        /// The same map without the area around the start and finish. Nil when
+        /// that leaves nothing.
+        let hiddenMap: RouteMap?
+        let strip: ElevationStrip?
+
+        func shownMap(hidingEnds: Bool) -> RouteMap? { hidingEnds ? hiddenMap : map }
     }
 
     enum State {
@@ -34,9 +42,13 @@ final class RunModel {
     private nonisolated static func analyze(_ id: UUID, from source: any RunSource) async throws -> Loaded {
         let recording = try await source.recording(of: id)
         let analysis = RunAnalysis(recording)
+        let map = RouteMap(recording, analysis)
+        let key = map == nil ? nil : PrivacyKeyStore.load()
         return Loaded(
             recording: recording, analysis: analysis, outline: RouteShape.whole(recording),
-            charts: Metric.allCases.compactMap { MetricSeries($0, points: analysis.points) }
+            charts: Metric.allCases.compactMap { MetricSeries($0, points: analysis.points) },
+            map: map, hiddenMap: key.flatMap { RouteMap(recording, analysis, hidingEndsWith: $0) },
+            strip: ElevationStrip(analysis)
         )
     }
 }
