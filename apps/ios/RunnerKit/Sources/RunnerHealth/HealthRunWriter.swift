@@ -85,7 +85,11 @@ public struct HealthRunWriter: Sendable {
             return events
         }
         if !pauses.isEmpty { try await builder.addWorkoutEvents(pauses) }
-        try await builder.addMetadata([HKMetadataKeyExternalUUID: id.uuidString, HKMetadataKeyIndoorWorkout: false])
+        try await builder.addMetadata([
+            HKMetadataKeyExternalUUID: id.uuidString, HKMetadataKeyIndoorWorkout: false,
+            // Health itself then refuses a second one, should the first not show up yet.
+            HKMetadataKeySyncIdentifier: id.uuidString, HKMetadataKeySyncVersion: 1,
+        ])
         try await builder.endCollection(at: date(recording.elapsed))
         guard let workout = try await builder.finishWorkout() else { throw Failure.phoneIsLocked }
         return workout

@@ -9,6 +9,10 @@ struct Fix: Equatable, Sendable {
     /// Meters. Negative means it isn't valid.
     var accuracy: Double
     var altitudeAccuracy: Double
+
+    /// Good enough to measure a run with. Indoors and in tunnels iOS falls back
+    /// to Wi-Fi and cell towers, which aren't.
+    var isUsable: Bool { accuracy >= 0 && accuracy <= 50 }
 }
 
 enum LocationAccess: Equatable {

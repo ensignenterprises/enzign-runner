@@ -46,8 +46,13 @@ final class RecordModel {
     private var id = UUID()
     private var journal: RecordingJournal?
     private var session = 0
+    /// When the last position came that was good enough to count.
+    private var lastUsable: Date?
+    /// See `RunRecorder.clockCorrection`.
+    private var correction = 0.0
     private var countdown: Task<Void, Never>?
     private var isCopying = false
+    private var copiesAgain = false
     /// Stays on the phone, and never includes a run.
     private let log = Logger(subsystem: "com.ensignenterprises.runner", category: "record")
 
@@ -66,19 +71,19 @@ final class RecordModel {
     var time: Double {
         guard let recorder else { return 0 }
         // Nobody was running while the app was closed.
-        return phase == .interrupted ? recorder.measuredTime : recorder.time(at: sensors.now)
+        return phase == .interrupted ? recorder.measuredTime : recorder.time(at: now)
     }
     /// What stops the run from being recorded properly right now.
     var problem: Problem? {
         if !isSaved { return .storage }
         guard phase == .live else { return nil }
         if access != .allowed { return .location }
-        return fix.map { sensors.now.timeIntervalSince($0.date) > 15 } ?? true ? .gps : nil
+        // Positions that are too rough keep coming, but don't count.
+        return lastUsable.map { now.timeIntervalSince($0) > 15 } ?? true ? .gps : nil
     }
     /// Meters per second right now.
-    var speed: Double? { recorder?.speed(at: sensors.now) }
-    /// GPS that is off by more than this can't measure a run.
-    var canStart: Bool { access == .allowed && (fix.map { $0.accuracy >= 0 && $0.accuracy <= 50 } ?? false) }
+    var speed: Double? { recorder?.speed(at: now) }
+    var canStart: Bool { access == .allowed && fix?.isUsable == true }
 
     /// Finds a run that was cut off, and copies finished ones to Health.
     func wake() async {
@@ -108,7 +113,8 @@ final class RecordModel {
     func close() {
         countdown?.cancel()
         sensors.stop()
-        (phase, fix, recorder, journal, isSaved) = (.closed, nil, nil, nil, true)
+        (phase, fix, lastUsable, recorder, journal, isSaved) = (.closed, nil, nil, nil, nil, true)
+        correction = 0
     }
 
     func start() {
@@ -129,7 +135,7 @@ final class RecordModel {
 
     private func begin() {
         id = UUID()
-        let startedAt = sensors.now
+        let startedAt = now
         do {
             journal = try shelf.journal(id)
         } catch {
@@ -176,7 +182,8 @@ final class RecordModel {
         sensors.start()
         sensors.requestAccess()
         sensors.keepRunning()
-        for event in recorder.events(resumingAt: sensors.now) { add(event) }
+        correction = recorder.clockCorrection(at: sensors.now)
+        for event in recorder.events(resumingAt: now) { add(event) }
         phase = .live
     }
 
@@ -221,12 +228,19 @@ final class RecordModel {
     /// What fails stays in the app, still shows in the list, and is tried
     /// again the next time the app opens.
     private func copyToHealth() async {
-        guard !isCopying else { return }
+        guard !isCopying else {
+            // The copy under way doesn't know about the newest run.
+            copiesAgain = true
+            return
+        }
         isCopying = true
         defer { isCopying = false }
-        for problem in await Self.handOver(shelf, to: keeper) {
-            log.error("Copying to Health failed: \(problem.localizedDescription, privacy: .public)")
-        }
+        repeat {
+            copiesAgain = false
+            for problem in await Self.handOver(shelf, to: keeper) {
+                log.error("Copying to Health failed: \(problem.localizedDescription, privacy: .public)")
+            }
+        } while copiesAgain
     }
 
     // Off the main thread: an all-day hike is a long file.
@@ -241,7 +255,8 @@ final class RecordModel {
 
     // MARK: Sensors
 
-    private var seconds: Double { recorder.map { sensors.now.timeIntervalSince($0.startedAt) } ?? 0 }
+    private var now: Date { sensors.now + correction }
+    private var seconds: Double { recorder.map { now.timeIntervalSince($0.startedAt) } ?? 0 }
 
     private func accessChanged() {
         access = sensors.access
@@ -249,7 +264,10 @@ final class RecordModel {
     }
 
     private func receive(_ fix: Fix) {
+        var fix = fix
+        fix.date += correction
         self.fix = fix
+        if fix.isUsable { lastUsable = fix.date }
         guard phase == .live, let recorder else { return }
         add(.location(RoutePoint(
             time: fix.date.timeIntervalSince(recorder.startedAt), latitude: fix.latitude, longitude: fix.longitude,

@@ -119,6 +119,25 @@ private func isClose(_ value: Double?, _ expected: Double, within tolerance: Dou
         #expect(isClose(recorder.distance, 597, within: 1))
     }
 
+    @Test func aClockSetBackDuringACrashLosesNothing() throws {
+        let all = events(loop.recording()).prefix(901)
+        var recorder = try #require(RunRecorder(all))
+        let distance = recorder.distance, stopped = recorder.lastTime, start = recorder.startedAt
+        // The clock says that the run is only 5 minutes old.
+        let wrong = start + 300, correction = recorder.clockCorrection(at: wrong)
+        #expect(start + stopped == wrong + correction)
+        for event in recorder.events(resumingAt: wrong + correction) { recorder.apply(event) }
+        for second in 1...100 {
+            recorder.apply(.location(RoutePoint(
+                time: 300 + Double(second) + correction, latitude: 31 + Double(second) * 3 / 111_195, longitude: -40,
+                altitude: 0, accuracy: 5, altitudeAccuracy: -1
+            )))
+        }
+        #expect(isClose(recorder.distance, distance + 297, within: 12))
+        #expect(isClose(recorder.measuredTime, stopped + 100, within: 0.01))
+        #expect(recorder.clockCorrection(at: start + 5000) == 0)
+    }
+
     @Test func aCrashedRunShowsWhatWasMeasured() throws {
         let recorder = try #require(RunRecorder(events(loop.recording()).prefix(601)))
         #expect(recorder.state == .recording && isClose(recorder.measuredTime, 599, within: 1))

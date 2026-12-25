@@ -19,7 +19,8 @@ struct ActivityView: View {
         }
         .tint(Theme.ink)
         .task(id: scenePhase) {
-            guard scenePhase == .active else { return }
+            // During a run the list is out of sight, and reading it costs battery.
+            guard scenePhase == .active, !record.isOpen else { return }
             await model.refresh()
             await record.wake()
             await model.refresh()

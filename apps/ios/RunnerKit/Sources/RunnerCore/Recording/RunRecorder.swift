@@ -156,6 +156,12 @@ public struct RunRecorder: Sendable {
         }
     }
 
+    /// Seconds to add to the phone's clock when it was set back while the app
+    /// was closed. Otherwise every new position would seem older than the run.
+    public func clockCorrection(at date: Date) -> Double {
+        max(0, lastTime - date.timeIntervalSince(startedAt))
+    }
+
     /// The next free barometer session.
     public var nextSession: Int { (sessions.keys.max() ?? -1) + 1 }
 
