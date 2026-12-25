@@ -55,11 +55,16 @@ struct SampleRunSource: RunSource {
         }
     }
 
+    func everyRun() async throws -> (runs: [HealthRun], isComplete: Bool) {
+        (try await runs(before: nil, limit: .max), true)
+    }
+
     func recording(of id: UUID) async throws -> RunRecording {
         guard let sample = samples.first(where: { $0.id == id }) else { throw HealthRunStore.Failure.runNotFound }
         return sample.recording
     }
 
+    func movement(of id: UUID) async throws -> RunRecording { try await recording(of: id) }
     func routeOnly(of id: UUID) async throws -> RunRecording { try await recording(of: id) }
 
     private static func record(_ activity: Activity, _ legs: [Leg], along loop: SampleLoop, startedAt: Double) -> RunRecording {

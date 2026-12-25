@@ -1,0 +1,152 @@
+import Foundation
+import Testing
+@testable import RunnerCore
+
+private let calendar: Calendar = {
+    var calendar = Calendar(identifier: .gregorian)
+    calendar.timeZone = TimeZone(identifier: "America/New_York") ?? .gmt
+    calendar.firstWeekday = 1
+    return calendar
+}()
+
+private func date(_ month: Int, _ day: Int) -> Date {
+    calendar.date(from: DateComponents(year: 2026, month: month, day: day, hour: 8)) ?? .distantPast
+}
+
+@Suite struct RunHistoryTests {
+    /// Runs with a distance and a climb, newest first.
+    private func history(_ parts: [(Activity, Date, meters: Double?, climb: Double?)]) -> RunHistory {
+        var history = RunHistory()
+        for (activity, startedAt, meters, climb) in parts {
+            let run = HealthRun(id: UUID(), activity: activity, startedAt: startedAt, time: 1800, distance: meters, weather: nil)
+            history.all.append(run)
+            history.summaries[run.id] = RunSummary(
+                run: run, climb: climb, movingTime: 1800,
+                efforts: [BestEffort(distance: 400, time: 100 + (meters ?? 0) / 1000, start: 0)],
+                hasRoute: false, version: 1, knowsEnds: true, isIndoor: false, readAt: startedAt
+            )
+        }
+        history.runs = history.all
+        return history
+    }
+
+    @Test func findsTheBiggest() throws {
+        let history = history([
+            (.run, date(12, 23), 5000, 40), (.hike, date(12, 21), 15_000, 900), (.run, date(12, 12), 12_000, nil),
+            (.run, date(12, 11), 8000, 120), (.run, date(3, 1), nil, nil),
+        ])
+        #expect(history.longestRun?.distance == 12_000)
+        let climb = try #require(history.mostClimb)
+        #expect(climb.meters == 900 && climb.run.activity == .hike)
+        let week = try #require(history.biggestWeek(calendar: calendar))
+        // Both weeks have 20 km, and the first one holds it.
+        #expect(week.meters == 20_000 && week.week.contains(date(12, 11)))
+        #expect(history.oldest?.startedAt == date(3, 1))
+        #expect(history.run(UUID()) == nil)
+    }
+
+    @Test func climbsInAPeriod() {
+        let history = history([(.run, date(12, 23), 5000, 40), (.run, date(12, 22), 5000, nil), (.run, date(11, 3), 5000, 70)])
+        func climb(_ period: Period, now: Date = date(12, 24)) -> Double? {
+            history.climb(in: PeriodTotals(period, of: history.runs, now: now, calendar: calendar).span)
+        }
+        #expect(climb(.week) == 40 && climb(.year) == 110 && climb(.all) == 110)
+        #expect(climb(.month, now: date(6, 1)) == nil)
+    }
+
+    @Test func rejectedRecordsComeBack() throws {
+        let history = history([(.run, date(12, 23), 5000, 40), (.run, date(12, 1), 9000, 40)])
+        var choices = RunChoices()
+        for run in history.runs { choices.reject(run, over: 400) }
+        #expect(history.records(choices).distances.isEmpty)
+        let rejected = history.rejected(choices)
+        #expect(rejected.map(\.run) == history.runs.map(\.id) && rejected.allSatisfy { $0.effort.distance == 400 })
+        choices.restore(history.runs[1], over: 400)
+        #expect(history.records(choices).best(400).map(\.run) == [history.runs[1].id])
+        #expect(history.rejected(choices).count == 1)
+    }
+}
+
+@Suite struct RunChoicesTests {
+    private let file = RunChoicesFile(url: FileManager.default.temporaryDirectory
+        .appendingPathComponent("choices-\(UUID().uuidString)").appendingPathComponent("choices.json"))
+
+    private func run(_ id: UUID = UUID(), recordedID: UUID? = nil) -> HealthRun {
+        HealthRun(id: id, activity: .run, startedAt: date(12, 1), time: 1800, distance: 5000, weather: nil, recordedID: recordedID)
+    }
+
+    private func removeFiles() { try? FileManager.default.removeItem(at: file.url.deletingLastPathComponent()) }
+
+    @Test func savesAndLoads() throws {
+        defer { removeFiles() }
+        #expect(try file.load() == RunChoices())
+        var choices = RunChoices()
+        #expect(choices.goal == nil)
+        choices.setGoal(meters: 20_000, on: date(11, 1))
+        choices.setGoal(meters: 30_000, on: date(12, 1))
+        choices.mark(run(), asRace: true)
+        choices.reject(run(), over: 1609.344)
+        try file.save(choices)
+        #expect(try file.load() == choices)
+        #expect(choices.goal?.meters == 30_000 && choices.goal?.changes.count == 2)
+    }
+
+    @Test func followARunToItsNewID() {
+        let id = UUID(), own = run(id, recordedID: id), saved = run(recordedID: id), other = run()
+        var choices = RunChoices()
+        choices.mark(own, asRace: true)
+        choices.reject(own, over: 5000)
+        #expect(choices.isRace(saved) && choices.isRejected(saved, over: 5000))
+        #expect(!choices.isRace(other) && !choices.isRejected(saved, over: 1000))
+        choices.mark(saved, asRace: false)
+        choices.restore(saved, over: 5000)
+        #expect(choices == RunChoices())
+    }
+
+    @Test func aDamagedFileIsPutAside() throws {
+        defer { removeFiles() }
+        try file.save(RunChoices())
+        for text in ["", "{\"goal\":", "[]"] {
+            try Data(text.utf8).write(to: file.url)
+            #expect(try file.load() == RunChoices())
+            #expect(try Data(contentsOf: file.url.appendingPathExtension("damaged")) == Data(text.utf8))
+            #expect(!FileManager.default.fileExists(atPath: file.url.path))
+        }
+    }
+
+    @Test func aDamagedPartCostsOnlyItself() throws {
+        defer { removeFiles() }
+        var choices = RunChoices()
+        choices.setGoal(meters: 20_000)
+        try file.save(choices)
+        let text = try String(contentsOf: file.url, encoding: .utf8).replacingOccurrences(of: "\"races\":[]", with: "\"races\":7")
+        #expect(text.contains("7"))
+        try Data(text.utf8).write(to: file.url)
+        #expect(try file.load().goal?.meters == 20_000)
+    }
+
+    @Test func aFileThatCantBeReadIsNotEmpty() throws {
+        defer { removeFiles() }
+        try FileManager.default.createDirectory(at: file.url, withIntermediateDirectories: true)
+        #expect(throws: (any Error).self) { try file.load() }
+    }
+}
+
+extension RecordingShelfTests {
+    @Test func aFileThatCantBeReadIsNotGone() throws {
+        let shelf = RecordingShelf(folder: FileManager.default.temporaryDirectory.appendingPathComponent("shelf-\(UUID().uuidString)"))
+        defer { try? FileManager.default.removeItem(at: shelf.folder) }
+        #expect(try shelf.everyFinished().isEmpty)
+        for isFinished in [true, false] {
+            let journal = try shelf.journal(UUID())
+            journal.add(.started(.run, at: date(12, 1)))
+            if isFinished { journal.add(.finished(time: 60)) }
+            try journal.sync()
+        }
+        #expect(try shelf.everyFinished().count == 1)
+        try FileManager.default.createDirectory(
+            at: shelf.folder.appendingPathComponent("\(UUID().uuidString).jsonl"), withIntermediateDirectories: false
+        )
+        #expect(throws: (any Error).self) { try shelf.everyFinished() }
+    }
+}

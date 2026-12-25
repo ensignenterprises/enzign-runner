@@ -27,6 +27,17 @@ public struct RecordingShelf: Sendable {
         }
     }
 
+    /// Like `finished`, but fails when something on the shelf can't be read,
+    /// instead of leaving it out as if it were gone.
+    public func everyFinished() throws -> [HealthRun] {
+        guard FileManager.default.fileExists(atPath: folder.path) else { return [] }
+        _ = try FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)
+        let finished = finished(), found = Set(finished.map(\.id))
+        // The others should be runs without an end.
+        for id in ids(Self.type) where !found.contains(id) { _ = try Data(contentsOf: file(id)) }
+        return finished
+    }
+
     /// The newest run that was cut off before its finish.
     public func interrupted() -> Item? {
         let finished = Set(ids(Self.summary))

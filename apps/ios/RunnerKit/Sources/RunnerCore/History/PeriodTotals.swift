@@ -13,6 +13,8 @@ public struct PeriodTotals: Equatable, Sendable {
         public var meters: Double?
     }
 
+    /// The whole period, also the part still to come.
+    public let span: DateInterval
     /// Nil when there were runs but none has a distance.
     public let meters: Double?
     /// Running seconds.
@@ -25,6 +27,7 @@ public struct PeriodTotals: Equatable, Sendable {
     /// The current period. Leave duplicates out of `runs` first.
     public init(_ period: Period, of runs: [HealthRun], now: Date = .now, calendar: Calendar = .current) {
         let whole = Self.span(period, of: runs, now: now, calendar: calendar)
+        span = whole
         let inside = runs.filter { whole.start <= $0.startedAt && $0.startedAt < whole.end }
         meters = Self.distance(of: inside)
         time = inside.reduce(0) { $0 + $1.time }
