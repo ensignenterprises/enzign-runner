@@ -124,6 +124,17 @@ private func isClose(_ value: Double?, _ expected: Double, within tolerance: Dou
         #expect(recorder.state == .recording && isClose(recorder.measuredTime, 599, within: 1))
     }
 
+    @Test func aPauseLeavesAHoleInTheOutline() throws {
+        var recording = loop.recording()
+        // Taxi to the finish: the last position comes right as the pause ends.
+        recording.pauses = [Span(start: 500, end: recording.elapsed)]
+        let shape = try #require(RouteShape.whole(recording))
+        #expect(shape.lines.count == 1)
+        for (a, b) in zip(shape.lines[0], shape.lines[0].dropFirst()) { #expect(hypot(a.x - b.x, a.y - b.y) < 0.2) }
+        recording.pauses = [Span(start: 500, end: 700)]
+        #expect(try #require(RouteShape.whole(recording)).lines.count == 2)
+    }
+
     @Test func standingStillAddsAlmostNothing() throws {
         var run = SyntheticRun(legs: [.init(meters: 900, grade: 0, speed: 3), .init(meters: 900, grade: 0, speed: 3)])
         run.restAfterLeg = [0: 600]

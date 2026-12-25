@@ -22,7 +22,16 @@ public struct RouteShape: Equatable, Sendable {
     /// screen; never put it in anything shared.
     public static func whole(_ recording: RunRecording) -> RouteShape? {
         let clock = ActiveClock(elapsed: max(0, recording.elapsed), pauses: recording.pauses)
-        return RouteShape(drawing: [recording.cleanRoute(clock)])
+        // Nobody knows the way during a pause, so don't draw one.
+        var lines: [[RoutePoint]] = []
+        for point in recording.cleanRoute(clock) {
+            if let last = lines.last?.last, !clock.hasPause(from: last.time, to: point.time) {
+                lines[lines.count - 1].append(point)
+            } else {
+                lines.append([point])
+            }
+        }
+        return RouteShape(drawing: lines.filter { $0.count >= 2 })
     }
 
     private init?(drawing visible: [[RoutePoint]]) {

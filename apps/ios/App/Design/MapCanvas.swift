@@ -280,7 +280,8 @@ struct MapCanvas: UIViewRepresentable {
                 pitch: 0, heading: 0
             )
             map.setCamera(flat, animated: false)
-            let edge = 24.0
+            // Room for the width of the line and a marker at its end.
+            let edge = 12.0
             map.setVisibleMapRect(
                 area, edgePadding: UIEdgeInsets(top: edge, left: edge, bottom: edge, right: edge), animated: false
             )
