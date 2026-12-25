@@ -33,13 +33,16 @@ final class ActivityModel {
             let limit = max(pageSize, runs.count)
             let current = try await source.runs(before: nil, limit: limit)
             if current != runs { runs = current }
-            hasMore = current.count == limit
+            hasMore = current.count >= limit
             state = .ready
         } catch {
             log.error("Reading Health failed: \(error.localizedDescription, privacy: .public)")
             if runs.isEmpty { state = .failed }
         }
     }
+
+    /// A run recorded here. Its id changes once Health has it.
+    func run(recordedAs id: UUID) -> HealthRun? { runs.first { $0.recordedID == id } }
 
     func allowAccess() async {
         do {
@@ -70,7 +73,7 @@ final class ActivityModel {
         defer { isLoadingMore = false }
         guard let older = try? await source.runs(before: date, limit: pageSize) else { return }
         runs += older
-        hasMore = older.count == pageSize
+        hasMore = older.count >= pageSize
     }
 
     private nonisolated static func outline(of id: UUID, from source: any RunSource) async -> RouteShape? {

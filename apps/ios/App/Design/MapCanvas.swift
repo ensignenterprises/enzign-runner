@@ -54,8 +54,6 @@ struct MapCanvas: UIViewRepresentable {
         /// Everything that is drawn. Stays put when lines change afterwards.
         case fit
         case at(latitude: Double, longitude: Double, meters: Double, heading: Double = 0, pitch: Double = 0)
-        /// Where the phone is.
-        case phone
         /// Wherever the person moved it.
         case free
     }
@@ -155,8 +153,6 @@ struct MapCanvas: UIViewRepresentable {
             }
             draw(canvas.lines, on: map)
             place(canvas.markers, on: map)
-            let showsPhone = canvas.camera == .phone
-            if map.showsUserLocation != showsPhone { map.showsUserLocation = showsPhone }
             if before?.camera != canvas.camera || before?.insets != canvas.insets || before?.fitKey != canvas.fitKey {
                 aim(map, canvas, animated: before != nil && !canvas.camera.isMoving)
             }
@@ -260,12 +256,9 @@ struct MapCanvas: UIViewRepresentable {
 
         private func aim(_ map: MKMapView, _ canvas: MapCanvas, animated: Bool) {
             guard map.bounds.width > 0, map.bounds.height > 0 else { return }
-            if canvas.camera != .phone, map.userTrackingMode != .none { map.setUserTrackingMode(.none, animated: false) }
             switch canvas.camera {
             case .free:
                 break
-            case .phone:
-                map.setUserTrackingMode(.follow, animated: animated)
             case .at(let latitude, let longitude, let meters, let heading, let pitch):
                 let center = CLLocationCoordinate2D(latitude: latitude, longitude: longitude)
                 let camera = MKMapCamera(
@@ -287,7 +280,8 @@ struct MapCanvas: UIViewRepresentable {
                 pitch: 0, heading: 0
             )
             map.setCamera(flat, animated: false)
-            let edge = 24.0
+            // Room for the width of the line and a marker at its end.
+            let edge = 12.0
             map.setVisibleMapRect(
                 area, edgePadding: UIEdgeInsets(top: edge, left: edge, bottom: edge, right: edge), animated: false
             )

@@ -4,20 +4,46 @@ import SwiftUI
 
 struct ActivityView: View {
     let model: ActivityModel
+    let record: RecordModel
+    @State private var path: [HealthRun] = []
     @Environment(\.scenePhase) private var scenePhase
     private let format = RunFormat.current
 
     var body: some View {
-        NavigationStack {
+        NavigationStack(path: $path) {
             content
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .safeAreaInset(edge: .bottom) { recordButton }
                 .background(Theme.paper)
                 .navigationDestination(for: HealthRun.self) { RunView(run: $0, source: model.source) }
         }
         .tint(Theme.ink)
         .task(id: scenePhase) {
-            if scenePhase == .active { await model.refresh() }
+            // During a run the list is out of sight, and reading it costs battery.
+            guard scenePhase == .active, !record.isOpen else { return }
+            await model.refresh()
+            await record.wake()
+            await model.refresh()
         }
+        .fullScreenCover(isPresented: .constant(record.isOpen)) {
+            RecordView(model: record)
+        }
+        .onChange(of: record.finished) { _, id in
+            guard let id else { return }
+            Task {
+                await model.refresh()
+                if let run = model.run(recordedAs: id) { path = [run] }
+            }
+        }
+    }
+
+    private var recordButton: some View {
+        Button { record.open() } label: { GoldCircle(icon: "play", size: 60) }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Record")
+            .frame(maxWidth: .infinity)
+            .padding(.vertical, 12)
+            .background(Theme.paper)
     }
 
     @ViewBuilder private var content: some View {
@@ -25,12 +51,12 @@ struct ActivityView: View {
         case .loading:
             ProgressView()
         case .needsAccess:
-            EmptyStateView(icon: "heart-pulse", action: "Connect Health") { Task { await model.allowAccess() } }
+            EmptyStateView(icon: "heart-pulse", action: "Connect Health", isMain: false) { Task { await model.allowAccess() } }
         case .failed:
-            EmptyStateView(icon: "rotate-cw", action: "Try again") { Task { await model.refresh() } }
+            EmptyStateView(icon: "rotate-cw", action: "Try again", isMain: false) { Task { await model.refresh() } }
         case .ready where model.runs.isEmpty:
             // Health never says whether access was refused, so offer the place to check.
-            EmptyStateView(icon: "footprints", action: "Open Health", text: "No runs or hikes") {
+            EmptyStateView(icon: "footprints", action: "Open Health", text: "No runs or hikes", isMain: false) {
                 if let url = URL(string: "x-apple-health://") { UIApplication.shared.open(url) }
             }
         case .ready:

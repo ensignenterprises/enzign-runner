@@ -9,13 +9,13 @@
 - [x] Share text, and a route shape that hides the start and finish
 - [x] App screens and share card
 - [x] The route on a map, colored by pace, heart rate or elevation, and a replay of the run
-- [ ] TestFlight
+- [x] TestFlight
+- [x] Record a run or hike on the iPhone, also with the screen locked, and save it to Apple Health
 
 ## 2. Trails
 
 - [ ] Offline topo maps with trails, from OpenStreetMap and public elevation data
 - [ ] Find trails by place, length, climb and difficulty
-- [ ] Record on the iPhone, for hikes longer than a Watch battery lasts
 - [ ] Follow a trail, with the distance and climb left and an alert for a wrong turn
 - [ ] Plan a route, and import or export one as GPX
 

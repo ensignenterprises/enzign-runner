@@ -74,6 +74,30 @@ struct IconToggle: View {
     }
 }
 
+/// A square button that can be read on top of any map.
+struct MapToggle: View {
+    let icon: String
+    let label: String
+    /// Nil for a button that does something once.
+    var isOn: Bool?
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            Icon(icon)
+                // A larger icon would leave its button.
+                .dynamicTypeSize(...DynamicTypeSize.accessibility1)
+                .foregroundStyle(isOn == false ? Theme.muted : Theme.ink)
+                .frame(width: 44, height: 44)
+                .background(isOn == true ? Theme.surface : Theme.paper, in: .rect(cornerRadius: 8))
+                .overlay { RoundedRectangle(cornerRadius: 8).stroke(isOn == true ? Theme.lineStrong : Theme.line) }
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(label)
+        .accessibilityAddTraits(isOn == true ? .isSelected : [])
+    }
+}
+
 /// The look of the one main action on a screen.
 struct GoldCircle: View {
     let icon: String
@@ -113,6 +137,8 @@ struct EmptyStateView: View {
     let icon: String
     let action: String
     var text: String?
+    /// False when another button is the gold one.
+    var isMain = true
     let perform: () -> Void
 
     var body: some View {
@@ -122,10 +148,11 @@ struct EmptyStateView: View {
             Button(action: perform) {
                 Text(action)
                     .fontWeight(.medium)
-                    .foregroundStyle(Theme.onGold)
+                    .foregroundStyle(isMain ? Theme.onGold : Theme.ink)
                     .padding(.horizontal, 24)
                     .frame(minHeight: 48)
-                    .background(Theme.gold, in: .capsule)
+                    .background(isMain ? Theme.gold : .clear, in: .capsule)
+                    .overlay { if !isMain { Capsule().stroke(Theme.lineStrong) } }
             }
             .buttonStyle(.plain)
         }
