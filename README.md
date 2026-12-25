@@ -1,8 +1,8 @@
 # Enzign Runner
 
-A private, open-source running app for iPhone, Apple Watch and Android.
+A private, open-source running and hiking app for iPhone, Apple Watch and Android.
 
-It shows how you ran each part of a run: uphill, downhill and flat, with pace,
+It shows how each part of a run or hike went: uphill, downhill and flat, with pace,
 heart rate and calories for each. Sharing a run takes one tap, and the person
 you send it to doesn't need the app.
 

@@ -1,0 +1,159 @@
+/// A recording turned into curves over running time.
+struct Tracks: Sendable {
+    let duration: Double
+    let distance: Curve
+    /// False when only the total distance is known.
+    let canPlaceDistance: Bool
+    let elevation: Elevation?
+    let energySource: RunAnalysis.EnergySource?
+    /// Rests during a hike, in running time. Empty for runs.
+    let stops: [Span]
+    private let cost: MovingCost
+    private let heartRate: HeartRateTrack
+    private let energy: Curve
+    private let energyCoverage: Coverage
+
+    init(_ recording: RunRecording, bodyMass: Double?) {
+        let cost = MovingCost(activity: recording.activity)
+        let clock = ActiveClock(elapsed: max(0, recording.elapsed), pauses: recording.pauses)
+        let duration = clock.duration
+        let route = recording.cleanRoute(clock)
+        let track = DistanceTrack(recording, route: route, clock: clock)
+        let distance = track.curve
+        self.cost = cost
+        self.duration = duration
+        self.distance = distance
+        canPlaceDistance = track.isMeasured
+        let stops = recording.activity == .hike && track.isMeasured
+            ? Self.stops(in: distance, until: duration)
+                .flatMap { Coverage.cut(track.unknown, from: $0) }
+                .filter { $0.end - $0.start >= Self.shortestStop }
+            : []
+        self.stops = stops
+
+        heartRate = HeartRateTrack(
+            recording.heartRate
+                .filter { $0.bpm > 0 && $0.time >= 0 && $0.time <= recording.elapsed && !clock.isPaused(at: $0.time) }
+                .sorted { $0.time < $1.time }
+                .map { HeartRateSample(time: clock.active($0.time), bpm: $0.bpm) },
+            duration: duration
+        )
+
+        let elevation = track.isMeasured ? Self.elevation(of: route, distance: distance, clock: clock) : nil
+        self.elevation = elevation
+
+        let burned = clock.active(recording.energy.filter { $0.amount > 0 })
+        let coverage = Coverage(burned.map(\.span), joining: 60, until: duration)
+        // Resting may record nothing, which is right and not a gap.
+        if !burned.isEmpty, coverage.covers(from: 0, to: duration, share: Self.enoughEnergy, ignoring: stops) {
+            energy = Curve.runningTotal(of: burned, until: duration)
+            energyCoverage = coverage
+            energySource = .recorded
+        } else if let bodyMass, bodyMass > 0, distance.last > 0 {
+            energy = Self.estimatedEnergy(bodyMass: bodyMass, distance: distance, elevation: elevation, cost: cost)
+            energyCoverage = Coverage([Span(start: 0, end: duration)], until: duration)
+            energySource = .estimated
+        } else {
+            energy = Curve()
+            energyCoverage = Coverage([], until: duration)
+            energySource = nil
+        }
+    }
+
+    /// The share of a stretch that needs calorie readings before it gets a number.
+    private static let enoughEnergy = 0.9
+
+    func stretch(from start: Double, to end: Double) -> Stretch {
+        let from = start <= 0 ? 0 : distance.position(of: start)
+        // Standing still after the last meter still counts as running time.
+        let to = end >= distance.last ? duration : distance.position(of: end)
+        let climb = elevation?.climb(from: start, to: end)
+        let pulse = heartRate.stats(from: from, to: to)
+        return Stretch(
+            start: start, end: end, time: to - from,
+            movingTime: to - from - Coverage.overlap(stops, from: from, to: to),
+            averageHeartRate: pulse?.average, maxHeartRate: pulse?.highest,
+            energy: energySource != nil
+                && energyCoverage.covers(from: from, to: to, share: Self.enoughEnergy, ignoring: stops)
+                ? energy.value(at: to) - energy.value(at: from) : nil,
+            gain: climb?.gain, loss: climb?.loss,
+            grade: elevation.flatMap { end > start ? ($0.height(at: end) - $0.height(at: start)) / (end - start) : nil },
+            flatDistance: elevation?.flatDistance(from: start, to: end, cost: cost)
+        )
+    }
+
+    func chartPoint(at position: Double) -> ChartPoint {
+        let time = distance.position(of: position)
+        let elevation = elevation.flatMap { $0.isMeasured(at: position) ? $0 : nil }
+        return ChartPoint(
+            distance: position, time: time,
+            speed: rate(of: distance, around: time, reach: 10),
+            altitude: elevation?.height(at: position),
+            grade: elevation.map { $0.grades[min(max(Int(position / Elevation.step), 0), $0.grades.count - 1)] },
+            heartRate: heartRate.stats(from: time, to: time)?.average,
+            energyRate: energyCoverage.covers(from: time, to: time, share: 1)
+                ? rate(of: energy, around: time, reach: 30) * 60 : nil
+        )
+    }
+
+    private func rate(of curve: Curve, around time: Double, reach: Double) -> Double {
+        let from = max(0, time - reach), to = min(duration, time + reach)
+        return to > from ? (curve.value(at: to) - curve.value(at: from)) / (to - from) : 0
+    }
+
+    /// Nil when a long part of the run has no altitude. Filling it in would
+    /// turn unknown hills into flat ground.
+    private static func elevation(of route: [RoutePoint], distance: Curve, clock: ActiveClock) -> Elevation? {
+        var height = Curve()
+        for point in route where point.hasAltitude {
+            height.append(clock.active(point.time), point.altitude)
+        }
+        let total = distance.last
+        let places = height.x.map(distance.value(at:))
+        guard places.count >= 2, let first = places.first, let last = places.last,
+              max(first, total - last) <= min(200, total * 0.1) else { return nil }
+        let gaps = zip(places, places.dropFirst()).filter { $1 - $0 > 50 }.map { Span(start: $0, end: $1) }
+        guard gaps.allSatisfy({ $0.end - $0.start <= min(500, total * 0.1) }) else { return nil }
+        return Elevation(totalDistance: total, gaps: gaps) { height.value(at: distance.position(of: $0)) }
+    }
+
+    /// A minute, less the seconds at each end that are partly moving.
+    private static let shortestStop = 58.0
+
+    /// Rests of a minute or more. Hikers rarely pause their watch for one.
+    private static func stops(in distance: Curve, until end: Double) -> [Span] {
+        func moved(_ start: Double, _ end: Double) -> Double { distance.value(at: end) - distance.value(at: start) }
+        var stops: [Span] = []
+        for start in stride(from: 0, to: end, by: 1) {
+            let stop = min(start + 1, end)
+            guard moved(start, stop) < 0.2 * (stop - start) else { continue }
+            // Shuffling a step doesn't end a rest, but slow climbing isn't one.
+            if let last = stops.last, start - last.end <= 3, moved(last.end, start) < 1 {
+                stops[stops.count - 1].end = stop
+            } else {
+                stops.append(Span(start: start, end: stop))
+            }
+        }
+        return stops.filter { $0.end - $0.start >= shortestStop && moved($0.start, $0.end) < 0.2 * ($0.end - $0.start) }
+    }
+
+    private static func estimatedEnergy(
+        bodyMass: Double, distance: Curve, elevation: Elevation?, cost: MovingCost
+    ) -> Curve {
+        var curve = Curve()
+        curve.append(0, 0)
+        guard let elevation else {
+            for (time, meters) in zip(distance.x, distance.y) {
+                curve.append(time, cost.kilocalories(flatDistance: meters, bodyMass: bodyMass))
+            }
+            return curve
+        }
+        var flat = 0.0
+        for (index, grade) in elevation.grades.enumerated() {
+            let from = elevation.positions[index], to = elevation.positions[index + 1]
+            flat += (to - from) * cost.comparedToFlat(grade: grade)
+            curve.append(distance.position(of: to), cost.kilocalories(flatDistance: flat, bodyMass: bodyMass))
+        }
+        return curve
+    }
+}
