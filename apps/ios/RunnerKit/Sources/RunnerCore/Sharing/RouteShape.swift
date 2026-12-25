@@ -53,32 +53,65 @@ public struct RouteShape: Equatable, Sendable {
         }
     }
 
+    /// A circle that nothing shared may enter.
+    private struct Hidden {
+        let center: RoutePoint
+        let radius: Double
+
+        func contains(_ point: RoutePoint) -> Bool { center.distance(to: point) <= radius }
+        func touches(lineFrom a: RoutePoint, to b: RoutePoint) -> Bool {
+            center.distance(toLineFrom: a, to: b) <= radius
+        }
+    }
+
     /// The parts of a route that are safe to share, with real coordinates.
     static func visible(_ recording: RunRecording, key: PrivacyKey) -> [[RoutePoint]] {
         let clock = ActiveClock(elapsed: max(0, recording.elapsed), pauses: recording.pauses)
         let route = recording.cleanRoute(clock)
-        // A bad first fix can't be told from a good one, so hide around every
-        // usable point in the first and last minute, not only the start and finish.
-        let ends = recording.route.filter { point in
-            let time = clock.active(point.time)
-            return point.isUsable && (time <= 60 || time >= clock.duration - 60)
-        }
-        let centers = (ends + [route.first, route.last].compactMap { $0 }).map(key.center)
-        // Big enough to cover the hidden distance after the center moves.
-        let radius = hidden + PrivacyKey.shift.upperBound
+        let circles = hiddenCircles(recording, route: route, clock: clock, key: key)
 
         // Also hides the middle of a run that passes home again.
         var visible: [[RoutePoint]] = [[]]
         for point in route {
-            let isHidden = centers.contains { $0.distance(to: point) <= radius }
+            let isHidden = circles.contains { $0.contains(point) }
             // A line across a GPS gap can cross a circle that no point is in.
             let crosses = visible[visible.count - 1].last.map { last in
-                last.distance(to: point) > 20
-                    && centers.contains { $0.distance(toLineFrom: last, to: point) <= radius }
+                last.distance(to: point) > 20 && circles.contains { $0.touches(lineFrom: last, to: point) }
             } ?? false
             if isHidden || crosses, !visible[visible.count - 1].isEmpty { visible.append([]) }
             if !isHidden { visible[visible.count - 1].append(point) }
         }
         return visible.filter { $0.count >= 2 }
+    }
+
+    private static func hiddenCircles(
+        _ recording: RunRecording, route: [RoutePoint], clock: ActiveClock, key: PrivacyKey
+    ) -> [Hidden] {
+        let usable = recording.route.filter(\.isUsable).sorted { $0.time < $1.time }
+        guard let first = usable.first, let last = usable.last else { return [] }
+        // Covers the hidden distance after the center moves, plus 25 m because
+        // the drawn line skips points and can cut a corner.
+        let radius = hidden + PrivacyKey.shift.upperBound + 25
+        // GPS can lock on late or drop out early, away from the real start or finish.
+        let startRadius = radius + furthest(recording, from: 0, to: first.time)
+        let finishRadius = radius + furthest(recording, from: last.time, to: recording.elapsed)
+
+        // A bad fix can't be told from a good one, so hide around every usable
+        // point in the first and last minute of GPS.
+        let firstMinute = clock.active(first.time) + 60, lastMinute = clock.active(last.time) - 60
+        let starts = usable.filter { clock.active($0.time) <= firstMinute } + route.prefix(1)
+        let finishes = usable.filter { clock.active($0.time) >= lastMinute } + route.suffix(1)
+        return starts.map { Hidden(center: key.center(near: $0), radius: startRadius) }
+            + finishes.map { Hidden(center: key.center(near: $0), radius: finishRadius) }
+    }
+
+    /// The most someone can have moved between two times: the measured
+    /// distance, and 12 m/s wherever nothing was measured.
+    private static func furthest(_ recording: RunRecording, from start: Double, to end: Double) -> Double {
+        guard end > start else { return 0 }
+        let samples = recording.distance.filter { $0.span.start < end && $0.span.end > start }
+        let measured = Coverage(samples.map(\.span), joining: 1, until: recording.elapsed)
+            .pieces(from: start, to: end).reduce(0) { $0 + $1.end - $1.start }
+        return samples.reduce(0) { $0 + $1.amount } + 12 * max(0, end - start - measured)
     }
 }

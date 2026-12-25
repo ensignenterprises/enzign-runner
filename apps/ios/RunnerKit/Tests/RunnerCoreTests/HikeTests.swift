@@ -1,3 +1,4 @@
+import Foundation
 import Testing
 @testable import RunnerCore
 
@@ -37,6 +38,54 @@ import Testing
         // GPS can go quiet during a rest too.
         recording.route.removeAll { $0.time > first && $0.time < first + rest }
         #expect(abs(measured() - rest) <= 3)
+        // A phone may have only GPS.
+        recording.distance = []
+        #expect(abs(measured() - rest) <= 3)
+    }
+
+    @Test func gpsWanderDuringLunchAddsNoDistance() {
+        var recording = SyntheticRun(
+            activity: .hike,
+            legs: [.init(meters: 5000, grade: 0, speed: 1.2), .init(meters: 5000, grade: 0, speed: 1.2)],
+            restAfterLeg: [0: 3600]
+        ).recording()
+        let lunch = 5000 / 1.2
+        for index in recording.route.indices {
+            let time = recording.route[index].time - lunch
+            guard time > 0, time < 3600 else { continue }
+            recording.route[index].accuracy = 10
+            recording.route[index].longitude += 28 * sin(time / 3600 * 6 * .pi) / 96_300
+        }
+        let total = RunAnalysis(recording).total
+        #expect(abs(total.distance - 10000) < 1)
+        #expect(abs(total.time - total.movingTime - 3600) <= 3)
+    }
+
+    @Test func slowClimbingIsNotARest() {
+        for burst in [(every: 5.0, length: 2.5, slow: 0.25, fast: 1.5), (every: 5, length: 0, slow: 0, fast: 6)] {
+            var recording = RunRecording(activity: .hike, startedAt: .init(timeIntervalSince1970: 0), elapsed: 3000)
+            for start in stride(from: 0.0, to: 3000, by: burst.every) {
+                let middle = start + burst.every - burst.length
+                if burst.slow > 0 {
+                    recording.distance.append(Measured(start: start, end: middle, amount: burst.slow))
+                }
+                recording.distance.append(Measured(start: middle, end: middle + burst.length, amount: burst.fast))
+            }
+            let total = RunAnalysis(recording).total
+            #expect(total.movingTime == total.time)
+        }
+    }
+
+    @Test func tenMinutesWithNoReadingsIsNotARest() {
+        var recording = SyntheticRun(
+            activity: .hike,
+            legs: [.init(meters: 2000, grade: 0, speed: 1), .init(meters: 2000, grade: 0, speed: 1)],
+            restAfterLeg: [0: 600]
+        ).recording()
+        #expect(RunAnalysis(recording).total.movingTime < 4010)
+        recording.route.removeAll { $0.time > 2000 && $0.time < 2600 }
+        let total = RunAnalysis(recording).total
+        #expect(total.movingTime == total.time)
     }
 
     @Test func runsCountStandingStill() {

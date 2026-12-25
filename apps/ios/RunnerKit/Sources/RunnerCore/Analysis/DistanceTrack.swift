@@ -4,6 +4,9 @@ struct DistanceTrack: Sendable {
     /// False when the distance of some part isn't known. Then nothing can be
     /// said about the pace of any part.
     let isMeasured: Bool
+    /// Over five minutes with neither distance nor GPS. Nobody knows what
+    /// happened there, so it can't be called a rest.
+    let unknown: [Span]
 
     init(_ recording: RunRecording, route: [RoutePoint], clock: ActiveClock) {
         let samples = clock.active(recording.distance.filter { $0.amount > 0 })
@@ -12,6 +15,8 @@ struct DistanceTrack: Sendable {
         let sampled = Curve.runningTotal(of: samples, until: clock.duration)
         let traced = Self.traced(route, clock: clock)
         let filled = Self.filled(samples, route: route, traced: traced, clock: clock)
+        let seen = samples.map(\.span) + route.map { Span(start: clock.active($0.time), end: clock.active($0.time)) }
+        unknown = Coverage(seen, until: clock.duration).gaps(longerThan: Self.longestQuiet, until: clock.duration)
 
         // The device's own distance beats GPS because it also uses steps, but
         // some devices save it in pieces too long to place hills with.
@@ -61,6 +66,8 @@ struct DistanceTrack: Sendable {
         return Curve.runningTotal(of: all, until: clock.duration)
     }
 
+    private static let longestQuiet = 300.0
+
     /// Whether the route is in one place, give or take GPS wobble, from the
     /// start of a gap to its end. That is a rest, with nothing to fill in.
     private static func staysPut(_ route: [RoutePoint], during gap: Span, clock: ActiveClock) -> Bool {
@@ -69,8 +76,15 @@ struct DistanceTrack: Sendable {
                 .flatMap { abs(clock.active($0.time) - time) <= 10 ? $0 : nil }
         }
         guard let before = nearest(gap.start), let after = nearest(gap.end) else { return false }
+        let length = gap.end - gap.start
         let inside = route.filter { gap.start < clock.active($0.time) && clock.active($0.time) < gap.end }
-        return (inside + [after]).allSatisfy { before.distance(to: $0) <= max(20, $0.accuracy) }
+        if inside.isEmpty && length > longestQuiet { return false }
+        func stays(within meters: Double, or accuracies: Double) -> Bool {
+            (inside + [after]).allSatisfy { before.distance(to: $0) <= max(meters, accuracies * $0.accuracy) }
+        }
+        // Over a long rest GPS wanders further, but it ends up near where it began.
+        return stays(within: 20, or: 1)
+            || (stays(within: 50, or: 3) && before.distance(to: after) < 0.2 * length)
     }
 
     /// GPS wobbles even when standing still, so distance counts in steps of
@@ -80,21 +94,37 @@ struct DistanceTrack: Sendable {
         curve.append(0, 0)
         guard var counted = route.first else { return curve }
         var total = 0.0
+        // Points since the last counted one, with their distance from it.
+        var pending: [(time: Double, away: Double)] = []
         curve.append(clock.active(counted.time), 0)
+
+        /// Adds a step. Within it, distance grows only when a point gets
+        /// further away than any before, so a rest inside a step stays flat.
+        func count(_ moved: Double, at time: Double) {
+            var furthest = 0.0
+            for point in pending {
+                furthest = min(max(furthest, point.away), moved)
+                curve.append(point.time, total + furthest)
+            }
+            pending = []
+            total += moved
+            curve.append(time, total)
+        }
+
         for (index, point) in route.enumerated().dropFirst() {
             let previous = route[index - 1]
             if clock.hasPause(from: previous.time, to: point.time) {
-                total += counted.distance(to: previous)
-                curve.append(clock.active(previous.time), total)
+                count(counted.distance(to: previous), at: clock.active(previous.time))
                 counted = point
                 curve.append(clock.active(point.time), total)
                 continue
             }
             let moved = counted.distance(to: point)
             if moved >= max(10, point.accuracy) || index == route.count - 1 {
-                total += moved
-                curve.append(clock.active(point.time), total)
+                count(moved, at: clock.active(point.time))
                 counted = point
+            } else {
+                pending.append((clock.active(point.time), moved))
             }
         }
         curve.append(clock.duration, total)

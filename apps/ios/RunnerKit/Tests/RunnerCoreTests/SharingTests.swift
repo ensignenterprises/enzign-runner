@@ -49,9 +49,9 @@ import Testing
 }
 
 @Suite struct RouteShapeTests {
-    /// Runs in a circle 2.4 km around, starting and ending at home.
+    /// Runs in a circle 4.8 km around, starting and ending at home.
     private func loop(laps: Double = 1) -> RunRecording {
-        SyntheticRun(legs: [.init(meters: 2400 * laps, grade: 0, speed: 3)], turn: 360 / 800).recording()
+        SyntheticRun(legs: [.init(meters: 4800 * laps, grade: 0, speed: 3)], turn: 360 / 1600).recording()
     }
     private let keys = (0..<40).map { PrivacyKey(value: $0 &* 0x1234_5678_9ABC_DEF1) }
 
@@ -121,6 +121,22 @@ import Testing
         for index in 0..<20 { recording.route[index].longitude += 0.0021 * Double(20 - index) / 20 }
         for key in keys {
             #expect(try #require(drawn(recording, key).map { $0.distance(to: home) }.min()) >= 200)
+        }
+    }
+
+    @Test(arguments: [true, false]) func aLateGPSLockStillHidesHome(hasDistance: Bool) throws {
+        // North for 1.5 km, then back past home and 3 km beyond.
+        var recording = SyntheticRun(legs: [.init(meters: 6000, grade: 0, speed: 3)]).recording()
+        let home = try #require(recording.route.first)
+        for index in recording.route.indices {
+            let time = recording.route[index].time
+            if time > 500 { recording.route[index].latitude = home.latitude + (1500 - (time - 500) * 3) / 111_195 }
+            if time < 100 { recording.route[index].accuracy = 65 }
+        }
+        if !hasDistance { recording.distance = [] }
+        for key in keys {
+            let line = drawn(recording, key)
+            #expect(try #require(line.map { $0.distance(to: home) }.min()) >= 200)
         }
     }
 
