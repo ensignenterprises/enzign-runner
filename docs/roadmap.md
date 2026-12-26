@@ -11,6 +11,7 @@
 - [x] The route on a map, colored by pace, heart rate or elevation, and a replay of the run
 - [x] Totals by week, month and year, a weekly goal, and personal records
 - [x] A map of everywhere you have run, brighter where you went more often
+- [x] Your routes and hills with every attempt, what stands out about a run, and a race against your earlier runs
 - [x] TestFlight
 - [x] Record a run or hike on the iPhone, also with the screen locked, and save it to Apple Health
 

@@ -62,7 +62,7 @@ extension Raced {
         let raced = try race(own, [other])
         #expect(raced.race.start == 0 && raced.race.end == raced.replay.duration)
         let first = raced.positions(at: 0)[0]
-        #expect(first.place != nil && abs(first.gap ?? 9) < 2)
+        #expect(first.place != nil && first.gap == 0)
         let clock = other.time(from: 0, to: 2000), place = try #require(raced.positions(at: clock)[0].place), truth = loop.place(at: 2000)
         #expect(hypot((place.latitude - 30) * 111_195 - truth.north, (place.longitude + 40) * 111_195 * cos(30 * .pi / 180) - truth.east) < 15)
         // Someone who is done waits at the finish.
@@ -111,7 +111,7 @@ extension Raced {
         let raced = try race(own, others, onHill: true), race = raced.race
         #expect(race.start > 250 && race.rivals.count == 2)
         #expect(abs(race.end - race.start - own.time(from: 890, to: 1510)) < 12)
-        #expect(raced.positions(at: race.start).allSatisfy { abs($0.gap ?? 99) < 3 && $0.place != nil })
+        #expect(raced.positions(at: race.start).allSatisfy { $0.gap == 0 && $0.place != nil })
         for (position, rival) in zip(raced.positions(at: race.end), race.rivals) {
             #expect(abs(try #require(position.gap) - (rival.attempt.time - (race.end - race.start))) < 3)
         }

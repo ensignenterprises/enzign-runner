@@ -20,7 +20,11 @@ final class MapModel {
         let runs: [HealthRun]
     }
 
+    /// What the list below the map shows.
+    enum Shelf { case runs, routes, hills }
+
     var filter = VisitFilter()
+    private(set) var shelf = Shelf.runs
     /// The street that was tapped.
     private(set) var spot: VisitMap.Spot?
     /// The person moved the map, so it stays where they left it.
@@ -42,6 +46,13 @@ final class MapModel {
         guard let spot else { return drawing.runs }
         let ids = Set(spot.runs)
         return drawing.runs.filter { ids.contains($0.id) }
+    }
+
+    /// The routes or hills of the runs on the map.
+    func places(in all: MyPlaces) -> [MyPlace] {
+        let ids = Set((drawing?.runs ?? []).map(\.id))
+        let places = shelf == .routes ? all.routes.map(MyPlace.route) : all.hills.map(MyPlace.hill)
+        return places.filter { place in place.attempts.all.contains { ids.contains($0.run) } }
     }
 
     /// Makes a new map if something changed. Cancel it when that happens again.
@@ -68,9 +79,17 @@ final class MapModel {
         spot = shown.flatMap {
             $0.map.spot(nearLatitude: latitude, longitude: longitude, within: reach, on: $0.streets)
         }
+        // The runs that passed there are the answer to a tap.
+        if spot != nil { shelf = .runs }
     }
 
     func showAll() { spot = nil }
+
+    /// Goes back to the runs when it is on already.
+    func toggle(_ choice: Shelf) {
+        shelf = shelf == choice ? .runs : choice
+        spot = nil
+    }
 
     /// Off the main thread, because years of runs take a while. Nil once nobody
     /// waits for it anymore.

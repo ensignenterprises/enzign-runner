@@ -33,10 +33,10 @@ struct RouteMap: Sendable {
         activity = recording.activity
     }
 
-    /// The part of the route for one row of a table. Work it out once per row,
-    /// because it reads the whole route.
-    func part(of stretch: Stretch) -> [[RouteTrack.Place]] {
-        track.part(from: stretch.start, to: stretch.end).map { RouteTrack.simplified($0) }
+    /// The route between two distances, such as for one row of a table. Work it
+    /// out once, because it reads the whole route.
+    func part(from start: Double, to end: Double) -> [[RouteTrack.Place]] {
+        track.part(from: start, to: end).map { RouteTrack.simplified($0) }
     }
 
     /// The colored route, or one lit part of it with the rest dimmed.
@@ -58,14 +58,15 @@ struct RouteMap: Sendable {
         return lines
     }
 
-    /// The route in a replay: what is behind the runner is bright.
-    func lines(upTo distance: Double) -> [MapCanvas.Line] {
+    /// The route in a replay: what is behind the runner is bright. With a part,
+    /// such as one hill, only of that.
+    func lines(upTo distance: Double, along part: [[RouteTrack.Place]]?) -> [MapCanvas.Line] {
         [casing, whole(Theme.lineStrong)]
-            + outline.map { MapCanvas.Line(places: $0, color: Theme.ink, end: distance) }
+            + (part ?? outline).map { MapCanvas.Line(places: $0, color: Theme.ink, end: distance) }
     }
 
     /// The start, a hike's rests and highest point, and where the runner is.
-    func markers(runner: RouteTrack.Place?) -> [MapCanvas.Marker] {
+    func markers(runner: RouteTrack.Place?, label: String? = nil) -> [MapCanvas.Marker] {
         var markers: [MapCanvas.Marker] = []
         if let start = track.start { markers.append(MapCanvas.Marker("start", at: start, .ring)) }
         if activity == .hike {
@@ -76,7 +77,7 @@ struct RouteMap: Sendable {
             }
             if let highest = track.highest { markers.append(MapCanvas.Marker("highest", at: highest, .icon("mountain"))) }
         }
-        if let runner { markers.append(MapCanvas.Marker("runner", at: runner, .dot)) }
+        if let runner { markers.append(MapCanvas.Marker("runner", at: runner, .dot, label: label)) }
         return markers
     }
 
@@ -89,7 +90,7 @@ struct RouteMap: Sendable {
 }
 
 extension MapCanvas.Marker {
-    fileprivate init(_ id: String, at place: RouteTrack.Place, _ style: Style) {
-        self.init(id: id, latitude: place.latitude, longitude: place.longitude, style: style)
+    init(_ id: String, at place: RouteTrack.Place, _ style: Style, label: String? = nil) {
+        self.init(id: id, latitude: place.latitude, longitude: place.longitude, style: style, label: label)
     }
 }

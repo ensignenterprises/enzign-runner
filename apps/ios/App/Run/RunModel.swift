@@ -39,7 +39,7 @@ final class RunModel {
     }
 
     /// Runs off the main thread: an all-day hike has a lot of readings.
-    private nonisolated static func analyze(_ id: UUID, from source: any RunSource) async throws -> Loaded {
+    nonisolated static func analyze(_ id: UUID, from source: any RunSource) async throws -> Loaded {
         let recording = try await source.recording(of: id)
         let analysis = RunAnalysis(recording)
         let map = RouteMap(recording, analysis)

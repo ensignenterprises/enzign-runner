@@ -5,9 +5,9 @@ import SwiftUI
 struct RunView: View {
     let run: HealthRun
     let source: any RunSource
+    let history: HistoryModel
     /// The part that holds a record, lit when the page opens.
     let effort: BestEffort?
-    let isRace: Bool
     /// How the page opens. Its eye button still shows them.
     let hidesEnds: Bool
     @State private var model = RunModel()
@@ -24,9 +24,9 @@ struct RunView: View {
                     Task { await model.load(run.id, from: source) }
                 }
             case .ready(let loaded):
-                RunDetails(loaded: loaded, format: format, effort: effort, isRace: isRace, hidesEnds: hidesEnds)
+                RunDetails(loaded: loaded, run: run, history: history, format: format, effort: effort, hidesEnds: hidesEnds)
                     .navigationDestination(isPresented: $isSharing) { ShareView(loaded: loaded, format: format) }
-                    .toolbar { shareButton }
+                    .toolbar { RoundBarItem { shareButton } }
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -41,19 +41,8 @@ struct RunView: View {
         if case .ready(let loaded) = model.state, loaded.map != nil { return Text(verbatim: "") }
         return Text(run.startedAt, format: Theme.date)
     }
-}
 
-extension RunView {
-    @ToolbarContentBuilder private var shareButton: some ToolbarContent {
-        // iOS 26 puts toolbar buttons in a glass capsule, which cuts off the circle.
-        if #available(iOS 26, *) {
-            ToolbarItem(placement: .topBarTrailing) { shareLabel }.sharedBackgroundVisibility(.hidden)
-        } else {
-            ToolbarItem(placement: .topBarTrailing) { shareLabel }
-        }
-    }
-
-    private var shareLabel: some View {
+    private var shareButton: some View {
         Button { isSharing = true } label: { GoldCircle(icon: "share", size: 36) }
             .buttonStyle(.plain)
             .accessibilityLabel("Share")
@@ -61,11 +50,21 @@ extension RunView {
 }
 
 private struct RunDetails: View {
+    /// A record of this run, and where in the run it was.
+    private struct Mark {
+        let effort: BestEffort
+        let isRace: Bool
+        let stretch: Stretch
+    }
+
     let loaded: RunModel.Loaded
+    let history: HistoryModel
     let format: RunFormat
-    let isRace: Bool
-    /// The effort this page was opened for, and where in the run it was.
-    private let record: (effort: BestEffort, stretch: Stretch)?
+    /// The record this page was opened for, and the longest one the run holds.
+    private let marks: [Mark]
+    /// What else stands out.
+    private let findings: [Finding]
+    private let rivals: [Attempt]
     @State private var selected: Stretch?
     /// Stays after the finger lifts, so the map can be looked at.
     @State private var cursor: Double?
@@ -73,14 +72,24 @@ private struct RunDetails: View {
     @State private var metric = Metric.pace
     @State private var hidesEnds: Bool
     @State private var isReplaying = false
-    @State private var isPastMap = false
+    /// Nil until it is worked out, and without earlier runs on the same route.
+    @State private var race: Race?
 
-    init(loaded: RunModel.Loaded, format: RunFormat, effort: BestEffort?, isRace: Bool, hidesEnds: Bool) {
+    init(
+        loaded: RunModel.Loaded, run: HealthRun, history: HistoryModel, format: RunFormat, effort: BestEffort?, hidesEnds: Bool
+    ) {
         self.loaded = loaded
+        self.history = history
         self.format = format
-        self.isRace = isRace
-        record = effort.map { ($0, loaded.analysis.stretch(of: $0)) }
-        _selected = State(initialValue: record?.stretch)
+        let found = history.findings(of: run)
+        var records = effort.map { [(effort: $0, isRace: history.isRace(run, over: $0.distance))] } ?? []
+        for case .record(let record, let isRace) in found where record.effort.distance != effort?.distance {
+            records.append((effort: record.effort, isRace: isRace))
+        }
+        marks = records.map { Mark(effort: $0.effort, isRace: $0.isRace, stretch: loaded.analysis.stretch(of: $0.effort)) }
+        findings = found.filter { $0.place != nil }
+        rivals = history.rivals(of: run)
+        _selected = State(initialValue: effort == nil ? nil : marks.first?.stretch)
         _hidesEnds = State(initialValue: hidesEnds)
     }
 
@@ -88,21 +97,23 @@ private struct RunDetails: View {
 
     var body: some View {
         if let map = loaded.map {
-            ScrollView {
-                VStack(spacing: 0) {
-                    RunMap(
-                        map: map, shown: loaded.shownMap(hidingEnds: hidesEnds), selected: selected, cursor: cursor,
-                        metric: $metric, hidesEnds: $hidesEnds
-                    ) { isReplaying = true }
-                        .frame(height: 330)
-                        .background { scrollWatch }
-                    page { mapHeader(map) }
-                }
+            MapPage(height: 330) {
+                RunMap(
+                    map: map, shown: loaded.shownMap(hidingEnds: hidesEnds), selected: selected, cursor: cursor,
+                    metric: $metric, hidesEnds: $hidesEnds
+                ) { isReplaying = true }
+            } content: {
+                page { mapHeader(map) }
             }
-            .modifier(MapUnderBar(isPastMap: isPastMap))
+            .task(id: rivals) {
+                race = rivals.isEmpty ? nil : await history.race(run, on: map.track, against: rivals)
+            }
             .fullScreenCover(isPresented: $isReplaying) {
                 if let shown = loaded.shownMap(hidingEnds: hidesEnds), let replay = shown.replay {
-                    ReplayView(map: shown, replay: replay, strip: loaded.strip, format: format)
+                    ReplayView(
+                        map: shown, replay: replay, strip: loaded.strip, startedAt: loaded.recording.startedAt, race: race,
+                        format: format
+                    )
                 }
             }
         } else {
@@ -115,7 +126,7 @@ private struct RunDetails: View {
     private func page(@ViewBuilder header: () -> some View) -> some View {
         VStack(alignment: .leading, spacing: 20) {
             header()
-            if let record { recordToggle(record.effort, at: record.stretch) }
+            if !marks.isEmpty || !findings.isEmpty { chips }
             RunFigures(run: run, weather: loaded.recording.weather, format: format)
             VStack(spacing: 14) {
                 ForEach(loaded.charts, id: \.metric) { series in
@@ -136,26 +147,54 @@ private struct RunDetails: View {
         .onChange(of: selected) { cursor = nil }
     }
 
-    /// Says which record is lit, and turns it off to see the whole run.
-    private func recordToggle(_ effort: BestEffort, at stretch: Stretch) -> some View {
-        let isOn = selected == stretch, name = format.recordDistance(effort.distance)
-        return Button { selected = isOn ? nil : stretch } label: {
-            HStack(spacing: 8) {
-                Icon(isRace ? "medal" : "timer", size: 16)
-                Text("\(name)  \(format.recordTime(effort, isRace: isRace))").monospacedDigit()
+    // MARK: What stands out
+
+    /// On one line when they fit.
+    private var chips: some View {
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: 8) { markToggles; findingLinks }
+            VStack(alignment: .leading, spacing: 8) {
+                HStack(spacing: 8) { markToggles }
+                HStack(spacing: 8) { findingLinks }
             }
-            .font(.subheadline)
-            .foregroundStyle(isOn ? Theme.ink : Theme.muted)
-            .padding(.horizontal, 12)
-            .frame(minHeight: 44)
-            .background(isOn ? Theme.surface : .clear, in: .rect(cornerRadius: 8))
-            .overlay { RoundedRectangle(cornerRadius: 8).stroke(isOn ? Theme.lineStrong : Theme.line) }
+            VStack(alignment: .leading, spacing: 8) { markToggles; findingLinks }
+        }
+    }
+
+    private var markToggles: some View {
+        ForEach(marks, id: \.effort.distance) { mark in recordToggle(mark) }
+    }
+
+    private var findingLinks: some View {
+        ForEach(findings, id: \.self) { finding in
+            if let place = finding.place {
+                NavigationLink(value: Page.place(place, hidesEnds: hidesEnds)) {
+                    Chip(icon: finding.icon, text: finding.text(format))
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(finding.name)
+                .accessibilityValue(finding.spoken(format))
+                .accessibilityIdentifier("finding")
+            }
+        }
+    }
+
+    /// Lights the record on the map and the charts, or shows the whole run.
+    private func recordToggle(_ mark: Mark) -> some View {
+        let isOn = selected == mark.stretch, name = format.recordDistance(mark.effort.distance)
+        return Button { selected = isOn ? nil : mark.stretch } label: {
+            Chip(
+                icon: mark.isRace ? "medal" : "timer",
+                text: "\(name)  \(format.recordTime(mark.effort, isRace: mark.isRace))", isOn: isOn
+            )
         }
         .buttonStyle(.plain)
         .accessibilityLabel("Record over \(name)")
-        .accessibilityValue(format.spokenRecordTime(effort, isRace: isRace))
+        .accessibilityValue(format.spokenRecordTime(mark.effort, isRace: mark.isRace))
         .accessibilityAddTraits(isOn ? .isSelected : [])
     }
+
+    // MARK: Header
 
     private var plainHeader: some View {
         HStack {
@@ -195,39 +234,12 @@ private struct RunDetails: View {
         }
     }
 
-    /// Notices when the map has scrolled away and only text is under the bar.
-    private var scrollWatch: some View {
-        GeometryReader { area in
-            Color.clear.onChange(of: area.frame(in: .global).maxY < 110) { _, isPast in isPastMap = isPast }
-        }
-    }
-
     private func readout(_ metric: Metric) -> String? {
         if let cursor {
             let index = min(max(Int((cursor / 10).rounded()), 0), run.points.count - 1)
             return run.points.indices.contains(index) ? metric.text(at: run.points[index], format: format) : nil
         }
         return selected.flatMap { metric.text(for: $0, format: format) }
-    }
-}
-
-/// Lets the map run under the status bar and the navigation bar. Once the map
-/// is gone the bar gets a background, so text doesn't show through it.
-private struct MapUnderBar: ViewModifier {
-    let isPastMap: Bool
-
-    func body(content: Content) -> some View {
-        let bar: Visibility = isPastMap ? .visible : .hidden
-        let page = content
-            .ignoresSafeArea(edges: .top)
-            .toolbarBackground(Theme.paper, for: .navigationBar)
-            .toolbarBackground(bar, for: .navigationBar)
-        // iOS 26 blurs what is under the bar, which would cover the map.
-        if #available(iOS 26, *) {
-            page.scrollEdgeEffectHidden(true, for: .top)
-        } else {
-            page
-        }
     }
 }
 

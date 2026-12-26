@@ -76,6 +76,28 @@ private func attempts(_ times: [Double], bpm: [Double?] = []) throws -> Attempts
     }
 }
 
+@Suite struct AttemptDotsTests {
+    @Test func theFastestIsAtTheTop() throws {
+        let all = try attempts([1100, 1000, 1050]), dots = try #require(AttemptDots(all, by: .time))
+        #expect(dots.dots.map(\.y) == [1, 0, 0.5] && dots.dots.map(\.x) == [0, 0.5, 1])
+        #expect(dots.dots.map(\.id) == all.all.map(\.run))
+        #expect(dots.top == 1000 && dots.bottom == 1100 && dots.usual == 0.5)
+        #expect(dots.from == start && dots.to == start + 2 * day)
+    }
+
+    @Test func theHighestHeartRateIsAtTheTop() throws {
+        let dots = try #require(AttemptDots(try attempts([1100, 1000, 1050], bpm: [150, nil, 160]), by: .heartRate))
+        #expect(dots.dots.map(\.y) == [1, 0] && dots.top == 160 && dots.bottom == 150 && dots.usual == nil)
+    }
+
+    @Test func needsTwoToShowAnything() throws {
+        #expect(AttemptDots(try attempts([1000]), by: .time) == nil)
+        #expect(AttemptDots(try attempts([1000, 1100], bpm: [nil, 150]), by: .heartRate) == nil)
+        // The same time twice is a level line.
+        #expect(try #require(AttemptDots(try attempts([1000, 1000]), by: .time)).dots.map(\.y) == [0.5, 0.5])
+    }
+}
+
 @Suite struct FindingsTests {
     private static let loop = SyntheticCourse.loop
 

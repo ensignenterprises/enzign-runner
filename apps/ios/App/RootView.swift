@@ -7,6 +7,7 @@ enum Page: Hashable {
     /// and finishes opens the run without them too.
     case run(HealthRun, effort: BestEffort? = nil, hidesEnds: Bool = false)
     case records
+    case place(PlaceID, hidesEnds: Bool)
 }
 
 private enum RootTab { case activity, map }
@@ -29,12 +30,11 @@ struct RootView: View {
                 .navigationDestination(for: Page.self) { page in
                     switch page {
                     case .run(let run, let effort, let hidesEnds):
-                        RunView(
-                            run: run, source: activity.source, effort: effort,
-                            isRace: effort.map { history.isRace(run, over: $0.distance) } ?? false, hidesEnds: hidesEnds
-                        )
+                        RunView(run: run, source: activity.source, history: history, effort: effort, hidesEnds: hidesEnds)
                     case .records:
                         RecordsView(model: history)
+                    case .place(let id, let hidesEnds):
+                        PlaceView(id: id, history: history, source: activity.source, hidesEnds: hidesEnds)
                     }
                 }
         }

@@ -44,7 +44,7 @@ struct MapCanvas: UIViewRepresentable {
         var latitude: Double
         var longitude: Double
         var style: Style
-        /// Short text beside the marker.
+        /// Short text beside the marker. Labels never cover each other.
         var label: String?
         /// Moves it to the right, off another marker at the same place.
         var isAside = false
@@ -131,6 +131,7 @@ struct MapCanvas: UIViewRepresentable {
         private var shown: MapCanvas?
         private var overlays: [(line: Line, overlay: any MKOverlay)] = []
         private var pins: [String: MarkerPin] = [:]
+        private var tags = TagLayout()
 
         func update(_ map: SizedMapView, to canvas: MapCanvas) {
             let before = shown
@@ -159,6 +160,7 @@ struct MapCanvas: UIViewRepresentable {
             if before?.camera != canvas.camera || before?.insets != canvas.insets || before?.fitKey != canvas.fitKey {
                 aim(map, canvas, animated: before != nil && !canvas.camera.isMoving)
             }
+            placeLabels(on: map)
         }
 
         // MARK: Lines
@@ -234,24 +236,48 @@ struct MapCanvas: UIViewRepresentable {
                     pin.coordinate = coordinate
                     guard pin.marker?.style != marker.style || pin.marker?.label != marker.label
                         || pin.marker?.isAside != marker.isAside else { continue }
-                    pin.marker = marker
-                    (map.view(for: pin) as? MarkerView)?.show(marker)
+                    pin.show(marker, labelSize: MarkerView.size(ofLabel: marker.label))
+                    (map.view(for: pin) as? MarkerView)?.show(pin)
                 } else {
                     let pin = MarkerPin()
                     pin.coordinate = coordinate
-                    pin.marker = marker
+                    pin.show(marker, labelSize: MarkerView.size(ofLabel: marker.label))
                     pins[marker.id] = pin
                     map.addAnnotation(pin)
                 }
             }
         }
 
+        /// Moves labels off each other. Where they are on the screen changes with
+        /// the map as well as with the markers.
+        private func placeLabels(on map: MKMapView) {
+            let labelled = (shown?.markers ?? []).filter { $0.label != nil }
+            // The first gets the best place: whoever is running today.
+            let ordered = labelled.filter { $0.style == .dot } + labelled.filter { $0.style != .dot }
+            let pins = ordered.compactMap { self.pins[$0.id] }
+            guard !pins.isEmpty else { return }
+            let offsets = tags.offsets(for: pins.map { pin in
+                let dot = map.convert(pin.coordinate, toPointTo: map)
+                return TagLayout.Tag(
+                    x: Double(dot.x), y: Double(dot.y), width: Double(pin.labelSize.width), height: Double(pin.labelSize.height)
+                )
+            })
+            for (pin, offset) in zip(pins, offsets) {
+                let new = CGPoint(x: offset.x, y: offset.y)
+                guard new != pin.labelOffset else { continue }
+                pin.labelOffset = new
+                (map.view(for: pin) as? MarkerView)?.placeLabel(of: pin)
+            }
+        }
+
+        func mapViewDidChangeVisibleRegion(_ mapView: MKMapView) { placeLabels(on: mapView) }
+
         func mapView(_ mapView: MKMapView, viewFor annotation: any MKAnnotation) -> MKAnnotationView? {
-            guard let pin = annotation as? MarkerPin, let marker = pin.marker else { return nil }
+            guard let pin = annotation as? MarkerPin else { return nil }
             let view = mapView.dequeueReusableAnnotationView(withIdentifier: "marker") as? MarkerView
                 ?? MarkerView(annotation: pin, reuseIdentifier: "marker")
             view.annotation = pin
-            view.show(marker)
+            view.show(pin)
             return view
         }
 
@@ -390,7 +416,15 @@ private final class RouteLine: MKPolyline {
 }
 
 private final class MarkerPin: MKPointAnnotation {
-    var marker: MapCanvas.Marker?
+    private(set) var marker: MapCanvas.Marker?
+    private(set) var labelSize = CGSize.zero
+    /// From the middle of the marker to the middle of its label.
+    var labelOffset = CGPoint.zero
+
+    func show(_ marker: MapCanvas.Marker, labelSize: CGSize) {
+        self.marker = marker
+        self.labelSize = labelSize
+    }
 }
 
 private final class MarkerView: MKAnnotationView {
@@ -407,7 +441,8 @@ private final class MarkerView: MKAnnotationView {
         displayPriority = .required
         collisionMode = .none
         icon.tintColor = UIColor(Theme.ink)
-        label.font = .systemFont(ofSize: 12, weight: .medium)
+        label.font = Self.font
+        label.textAlignment = .center
         badge.layer.cornerRadius = 6
         badge.addSubview(label)
         [dot, icon, badge].forEach(addSubview)
@@ -416,7 +451,21 @@ private final class MarkerView: MKAnnotationView {
     @available(*, unavailable)
     required init?(coder: NSCoder) { fatalError("Not used") }
 
-    func show(_ marker: MapCanvas.Marker) {
+    private static let font = UIFont.systemFont(ofSize: 12, weight: .medium)
+
+    /// With the space around the text.
+    static func size(ofLabel text: String?) -> CGSize {
+        guard let text else { return .zero }
+        let size = (text as NSString).size(withAttributes: [.font: font])
+        return CGSize(width: size.width.rounded(.up) + 12, height: size.height.rounded(.up) + 4)
+    }
+
+    func placeLabel(of pin: MarkerPin) {
+        badge.center = CGPoint(x: bounds.midX + pin.labelOffset.x, y: bounds.midY + pin.labelOffset.y)
+    }
+
+    func show(_ pin: MarkerPin) {
+        guard let marker = pin.marker else { return }
         let ink = UIColor(Theme.ink), paper = UIColor(Theme.paper)
         let isIcon: Bool
         if case .icon(let name) = marker.style {
@@ -440,10 +489,9 @@ private final class MarkerView: MKAnnotationView {
         label.text = marker.label
         label.textColor = marker.style == .dot ? paper : ink
         badge.backgroundColor = marker.style == .dot ? ink : paper
-        label.sizeToFit()
-        label.frame.origin = CGPoint(x: 6, y: 2)
-        let width = label.frame.width + 12, height = label.frame.height + 4
-        badge.frame = CGRect(x: (size - width) / 2, y: -height - 6, width: width, height: height)
+        badge.bounds = CGRect(origin: .zero, size: pin.labelSize)
+        label.frame = badge.bounds
+        placeLabel(of: pin)
         // Whoever is running today stays on top.
         zPriority = marker.style == .dot ? .max : .defaultUnselected
     }

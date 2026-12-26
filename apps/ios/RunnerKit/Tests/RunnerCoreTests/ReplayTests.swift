@@ -127,6 +127,15 @@ private func between(_ a: Double, _ b: Double) -> Double {
         for index in recording.route.indices { recording.route[index].altitudeAccuracy = -1 }
         #expect(ElevationStrip(RunAnalysis(recording)) == nil)
     }
+
+    @Test func showsOnlyOneHill() throws {
+        let run = RunAnalysis(straight.recording()), middle = run.total.time / 2
+        let line = try #require(ElevationStrip(run, from: middle, to: middle + 200)?.lines.first)
+        // It fills the whole width and height again.
+        #expect(line.first?.y == 1 && line.last?.y == 0)
+        #expect((line.first?.x ?? 1) < 0.05 && (line.last?.x ?? 0) > 0.95 && line.allSatisfy { 0...1 ~= $0.x })
+        #expect(ElevationStrip(run, from: middle, to: middle) == nil)
+    }
 }
 
 @Suite struct HiddenEndsTests {

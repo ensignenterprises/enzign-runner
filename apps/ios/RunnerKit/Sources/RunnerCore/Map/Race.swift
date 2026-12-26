@@ -69,6 +69,8 @@ public struct Race: Sendable {
 
     private func gap(to rival: Rival, at distance: Double, clock: Double) -> Double? {
         guard let last = rival.times.lastIndex(where: { $0 != nil }), let final = rival.times[last] else { return nil }
+        // Everyone starts together, also those with a start a few meters away.
+        if clock == 0, let first = rival.times.lazy.compactMap({ $0 }).first, first <= Self.late { return 0 }
         // Someone who finished a bit earlier stays as far ahead as they were.
         if distance >= distances[last] { return final - (last == distances.count - 1 ? clock : clocks[last]) }
         let next = Self.firstIndex(in: distances, above: distance)
@@ -81,12 +83,15 @@ public struct Race: Sendable {
     private func distance(of rival: Rival, at clock: Double) -> Double? {
         let known = rival.times.indices.filter { rival.times[$0] != nil }
         guard let first = known.first, let last = known.last, let begins = rival.times[first], let ends = rival.times[last] else { return nil }
-        if clock <= begins { return begins <= 30 ? distances[first] : nil }
+        if clock <= begins { return begins <= Self.late ? distances[first] : nil }
         if clock >= ends { return distances[last] }
         guard let index = known.last(where: { rival.times[$0] ?? .infinity <= clock }), !gaps[index],
               let a = rival.times[index], let b = rival.times[index + 1] else { return nil }
         return distances[index] + (b > a ? (distances[index + 1] - distances[index]) * (clock - a) / (b - a) : 0)
     }
+
+    /// Seconds. Someone who turns up later wasn't at the start.
+    private static let late = 30.0
 
     // MARK: Lining up
 
