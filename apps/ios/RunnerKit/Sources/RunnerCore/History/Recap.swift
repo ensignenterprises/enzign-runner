@@ -15,9 +15,11 @@ public struct Recap: Sendable {
     public let climb: Double?
     /// Nil when nothing stands out, and until every run was read.
     public let best: (run: HealthRun, finding: Finding)?
-    /// The run whose outline goes in the picture: the best one, or else the
-    /// longest with a route. Nil without routes.
-    public let outlineRun: HealthRun?
+    /// The runs whose outline can go in the picture: the best one, then the
+    /// longest with a route. Of a short one, nothing may be left once its ends
+    /// are hidden, so take the first that works. Only a few, because each is
+    /// read from Health.
+    public let outlineRuns: [HealthRun]
     /// A day in the closest period before or after this one with runs, to move
     /// there. Nil when there is none.
     public let earlier: Date?
@@ -49,15 +51,16 @@ public struct Recap: Sendable {
         climb = isRead ? history.climb(in: span) : nil
         best = isRead ? findings.best(of: own) : nil
         func hasRoute(_ run: HealthRun) -> Bool { history.summaries[run.id]?.hasRoute == true }
-        outlineRun = best.flatMap { hasRoute($0.run) ? $0.run : nil }
-            ?? own.filter(hasRoute).max { $0.distance ?? 0 < $1.distance ?? 0 }
+        let longest = own.filter(hasRoute).sorted { $0.distance ?? 0 > $1.distance ?? 0 }
+        let first = best.flatMap { hasRoute($0.run) ? $0.run : nil }
+        outlineRuns = Array(([first].compactMap { $0 } + longest.filter { $0.id != first?.id }).prefix(3))
         earlier = period == .all ? nil : runs.first { $0.startedAt < span.start }?.startedAt
         later = period == .all ? nil : runs.last { $0.startedAt >= span.end }?.startedAt ?? (now >= span.end ? now : nil)
     }
 
     /// What the shared picture shows: only numbers, and at most one outline with
     /// its ends hidden.
-    public func picture(outline: RouteShape?) -> RecapPicture {
+    public func picture(outline: SharedOutline?) -> RecapPicture {
         RecapPicture(
             period: period, span: totals.span, meters: totals.meters, previousMeters: previousMeters, change: change,
             bars: totals.bars, current: current, count: totals.count, time: totals.time, climb: climb,

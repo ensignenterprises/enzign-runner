@@ -13,13 +13,19 @@ public struct FoundPlaces: Codable, Equatable, Sendable {
     /// and to draw it in a list.
     struct Sketch: Codable, Equatable, Sendable {
         static let count = 64
-        /// Evenly spaced from the first to the last, as `RunTrace.packed`.
+        /// Evenly spaced along the way, as `RunTrace.packed`. Stops add points to
+        /// a trace, so counting those would shift everything after them.
         private let packed: Data
         let length: Double
 
         init(_ trace: RunTrace) {
-            let points = trace.points, last = Double(points.count - 1)
-            packed = RunTrace.packed((0..<Self.count).map { points[Int((Double($0) / Double(Self.count - 1) * last).rounded())] })
+            let points = trace.points, begin = points[0].distance, whole = points[points.count - 1].distance - begin
+            var index = 0
+            packed = RunTrace.packed((0..<Self.count).map { number in
+                let meters = begin + whole * Double(number) / Double(Self.count - 1)
+                while index < points.count - 1, points[index].distance < meters - RunTrace.step / 2 { index += 1 }
+                return points[index]
+            })
             length = trace.length
         }
 
@@ -72,6 +78,13 @@ public struct FoundPlaces: Codable, Equatable, Sendable {
         let line: HillLine
         /// The fastest time of each run.
         var tries: [Try]
+
+        /// Saves the fastest clean time of a run.
+        fileprivate mutating func time(_ run: UUID, _ trace: RunTrace) {
+            tries.removeAll { $0.run == run }
+            guard let best = line.crossings(in: trace).filter(\.isClean).min(by: { $0.time < $1.time }) else { return }
+            tries.append(Try(run: run, start: best.start, end: best.end, time: best.time, heartRate: best.heartRate))
+        }
     }
 
     struct Try: Codable, Equatable, Sendable {
@@ -87,8 +100,8 @@ public struct FoundPlaces: Codable, Equatable, Sendable {
     private(set) var runs: [UUID: Run] = [:]
     private(set) var routes: [Route] = []
     private(set) var hills: [Hill] = []
-    /// Runs that lost the one their route or hill was made from, until they
-    /// were compared again.
+    /// New runs, and those that lost the one their route or hill was made from,
+    /// until they were compared.
     private var looseOnRoutes: Set<UUID> = []
     private var looseOnHills: Set<UUID> = []
 
@@ -122,18 +135,26 @@ public struct FoundPlaces: Codable, Equatable, Sendable {
             if Task.isCancelled { break }
             guard let trace = try trace(run.id) else { continue }
             runs[run.id] = Run(readAt: readAt, startedAt: run.startedAt, activity: run.activity, sketch: Sketch(trace))
-            try addToRoute(run.id, trace, reading: trace(_:))
-            try addToHills(run.id, trace, reading: trace(_:))
+            looseOnRoutes.insert(run.id)
+            looseOnHills.insert(run.id)
+            try compare(run.id, reading: trace(_:))
         }
-        for id in oldestFirst(looseOnRoutes) {
-            if let own = try trace(id) { try addToRoute(id, own, reading: trace(_:)) }
+        for id in oldestFirst(looseOnRoutes.union(looseOnHills)) { try compare(id, reading: trace(_:)) }
+        return Array(lost)
+    }
+
+    /// The run stays loose when something can't be read, and is compared the
+    /// next time.
+    private mutating func compare(_ id: UUID, reading read: (UUID) throws -> RunTrace?) throws {
+        let trace = try read(id)
+        if looseOnRoutes.contains(id) {
+            if let trace { try addToRoute(id, trace, reading: read) }
             looseOnRoutes.remove(id)
         }
-        for id in oldestFirst(looseOnHills) {
-            if let own = try trace(id) { try addToHills(id, own, reading: trace(_:)) }
+        if looseOnHills.contains(id) {
+            if let trace { try addToHills(id, trace, reading: read) }
             looseOnHills.remove(id)
         }
-        return Array(lost)
     }
 
     // MARK: Routes
@@ -158,38 +179,28 @@ public struct FoundPlaces: Codable, Equatable, Sendable {
 
     private mutating func addToHills(_ id: UUID, _ trace: RunTrace, reading read: (UUID) throws -> RunTrace?) throws {
         guard let run = runs[id] else { return }
-        var climbed: [Span] = []
-        for index in hills.indices where hills[index].activity == run.activity {
-            climbed += time(id, trace, on: index)
+        for index in hills.indices where hills[index].activity == run.activity
+            && run.sketch.comesNear(hills[index].line.start) && run.sketch.comesNear(hills[index].line.finish) {
+            hills[index].time(id, trace)
         }
         for climb in trace.climbs {
-            // Most of it is a hill that is known already.
-            let isKnown = climbed.contains { other in
-                let shared = min(climb.end, other.end) - max(climb.start, other.start)
-                return shared >= 0.5 * min(climb.end - climb.start, other.end - other.start)
+            guard let line = HillLine(climb, of: trace) else { continue }
+            // Compares the hills and not what this run crossed, because it can
+            // miss a line by a few meters. Part of a longer hill, or a longer
+            // one around it, is another hill. `MyPlaces` picks which to show.
+            let isKnown = hills.contains { hill in
+                hill.activity == run.activity && line.shares(0.8 * max(line.length, hill.line.length), with: hill.line)
             }
-            guard !isKnown, let line = HillLine(climb, of: trace) else { continue }
-            hills.append(Hill(id: UUID(), reference: id, activity: run.activity, line: line, tries: []))
-            climbed += time(id, trace, on: hills.count - 1)
+            guard !isKnown else { continue }
+            var hill = Hill(id: UUID(), reference: id, activity: run.activity, line: line, tries: [])
+            hill.time(id, trace)
             // Earlier runs may have gone up there without it counting as a hill.
             for (other, known) in runs where other != id && known.activity == run.activity
                 && known.sketch.comesNear(line.start) && known.sketch.comesNear(line.finish) {
-                if let trace = try read(other) { _ = time(other, trace, on: hills.count - 1) }
+                if let trace = try read(other) { hill.time(other, trace) }
             }
+            hills.append(hill)
         }
-    }
-
-    /// Saves the fastest clean time of a run on a hill. Returns every part of
-    /// the run that went up there.
-    private mutating func time(_ id: UUID, _ trace: RunTrace, on index: Int) -> [Span] {
-        let line = hills[index].line
-        guard let sketch = runs[id]?.sketch, sketch.comesNear(line.start), sketch.comesNear(line.finish) else { return [] }
-        let crossings = line.crossings(in: trace)
-        hills[index].tries.removeAll { $0.run == id }
-        if let best = crossings.filter(\.isClean).min(by: { $0.time < $1.time }) {
-            hills[index].tries.append(Try(run: id, start: best.start, end: best.end, time: best.time, heartRate: best.heartRate))
-        }
-        return crossings.map { Span(start: $0.start, end: $0.end) }
     }
 
     // MARK: Changes
@@ -221,6 +232,8 @@ public struct FoundPlaces: Codable, Equatable, Sendable {
             if hills[index].reference == old { hills[index].reference = new }
             for at in hills[index].tries.indices where hills[index].tries[at].run == old { hills[index].tries[at].run = new }
         }
+        if looseOnRoutes.remove(old) != nil { looseOnRoutes.insert(new) }
+        if looseOnHills.remove(old) != nil { looseOnHills.insert(new) }
     }
 
     private func oldestFirst(_ ids: Set<UUID>) -> [UUID] {

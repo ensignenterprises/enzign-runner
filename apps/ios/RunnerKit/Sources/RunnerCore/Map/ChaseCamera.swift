@@ -8,7 +8,7 @@ public struct ChaseCamera: Equatable, Sendable {
     public private(set) var longitude: Double
     /// Degrees clockwise from north.
     public private(set) var heading: Double
-    /// How far away the camera is. A long run plays faster, so it's seen from further.
+    /// How far away the camera is. A long way plays faster, so it's seen from further.
     public let meters: Double
 
     /// The first moment with a place, which can be well into the run.
@@ -22,8 +22,9 @@ public struct ChaseCamera: Equatable, Sendable {
     /// The fastest turn, in degrees a second.
     static let fastestTurn = 90.0
 
-    /// Starts at the first place there is.
-    public init(_ replay: RunReplay) {
+    /// Starts at the first place there is. Without the meters that are played,
+    /// such as those of one hill, it is the whole run.
+    public init(_ replay: RunReplay, over meters: Double? = nil) {
         let start = replay.track.lines[0][0]
         var first = replay.moment(at: start.time)
         first.place = start
@@ -31,7 +32,7 @@ public struct ChaseCamera: Equatable, Sendable {
         latitude = start.latitude
         longitude = start.longitude
         heading = first.heading ?? 0
-        meters = min(max(replay.moment(at: replay.duration).distance / 6, 600), 5000)
+        self.meters = min(max((meters ?? replay.moment(at: replay.duration).distance) / 6, 600), 5000)
     }
 
     /// Goes straight there, for scrubbing. Stays put in a gap, but before the

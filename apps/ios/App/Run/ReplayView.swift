@@ -52,9 +52,15 @@ struct ReplayView: View {
         end = race?.end ?? replay.duration
         let first = replay.moment(at: start)
         startMeters = first.distance
-        dates = Dictionary((race?.rivals ?? []).map { ($0.id, $0.attempt.startedAt.label) }) { first, _ in first }
-        ownDate = Calendar.current.isDateInToday(startedAt) ? "Today" : startedAt.label
-        var camera = ChaseCamera(replay)
+        let rivals = (race?.rivals ?? []).map(\.attempt), days = ([startedAt] + rivals.map(\.startedAt)).map(\.label)
+        /// With the time of day when two of them are from one day.
+        func label(_ date: Date, _ day: String) -> String {
+            guard days.count(where: { $0 == date.label }) > 1 else { return day }
+            return "\(day) \(date.formatted(date: .omitted, time: .shortened))"
+        }
+        dates = Dictionary(rivals.map { ($0.id, label($0.startedAt, $0.startedAt.label)) }) { first, _ in first }
+        ownDate = label(startedAt, Calendar.current.isDateInToday(startedAt) ? "Today" : startedAt.label)
+        var camera = ChaseCamera(replay, over: replay.moment(at: end).distance - startMeters)
         if start > 0 { camera.jump(to: first) }
         _camera = State(initialValue: camera)
         _time = State(initialValue: start)
@@ -245,8 +251,8 @@ struct ReplayView: View {
 /// How far ahead of or behind an earlier run the runner is.
 private struct RivalGap: View {
     let date: String
-    /// Seconds ahead, or behind when it is less than zero. Nil where the other
-    /// run went another way.
+    /// Seconds ahead, or behind when it is less than zero. Nil where one of the
+    /// two went another way, or had no GPS.
     let gap: Double?
     let format: RunFormat
 
@@ -271,7 +277,7 @@ private struct RivalGap: View {
     }
 
     private func spoken(_ seconds: Double) -> String {
-        guard gap != nil else { return "Went another way" }
+        guard gap != nil else { return "Not known here" }
         return seconds == 0 ? "Even" : "\(format.spokenDuration(abs(seconds))) \(seconds > 0 ? "ahead" : "behind")"
     }
 }

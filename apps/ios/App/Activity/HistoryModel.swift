@@ -32,6 +32,7 @@ final class HistoryModel {
     private let choicesFile: RunChoicesFile
     private var hasChoices = false
     private var work: Task<Void, Never>?
+    private var comparing: Task<Void, Never>?
     private var shownAt = Date.distantPast
     /// Stays on the phone, and never includes a run.
     private let log = Logger(subsystem: "com.ensignenterprises.runner", category: "history")
@@ -101,13 +102,19 @@ final class HistoryModel {
         guard hasChoices else { return }
         var changed = choices
         edit(&changed)
+        guard save(changed) else { return }
+        rank()
+        countStreak()
+    }
+
+    private func save(_ changed: RunChoices) -> Bool {
         do {
             try choicesFile.save(changed)
             choices = changed
-            rank()
-            countStreak()
+            return true
         } catch {
             log.error("Saving choices failed: \(error.localizedDescription, privacy: .public)")
+            return false
         }
     }
 
@@ -157,10 +164,10 @@ final class HistoryModel {
         return await placeIndex.race(run, on: track, during: hill, against: rivals)
     }
 
-    /// The way an attempt went. Nil without a route, or when all of it is hidden.
-    func track(of attempt: Attempt, hidingEnds: Bool) async -> RouteTrack? {
-        guard let run = history.run(attempt.run) else { return nil }
-        return await index.routes(of: [run], hidingEnds: hidingEnds).first?.track
+    /// The way an attempt went. Empty without a route, or when all of it is hidden.
+    func way(of attempt: Attempt, isHill: Bool, hidingEnds: Bool) async -> PlaceWay {
+        guard let run = history.run(attempt.run) else { return PlaceWay() }
+        return await index.way(of: attempt, by: run, isHill: isHill, hidingEnds: hidingEnds)
     }
 
     // MARK: The map
@@ -209,7 +216,8 @@ final class HistoryModel {
         let hasNewRuns = new.runs != history.runs
         history = new
         if let places { found = places }
-        rank()
+        // What was just read changes no route or hill until the runs are compared.
+        rank(comparing: hasNewPlaces || hasNewRuns)
         guard hasNewRuns else { return }
         biggestWeek = history.biggestWeek()
         countStreak()
@@ -217,12 +225,26 @@ final class HistoryModel {
 
     private func countStreak() { streak = choices.goal?.streak(of: history.runs, now: now) ?? 0 }
 
-    private func rank() {
+    /// The routes and hills follow a moment later, because sorting out years of
+    /// runs would hold up the screen.
+    private func rank(comparing hasNewPlaces: Bool = true) {
         records = history.records(choices)
         rejected = history.rejected(choices)
-        findings = Findings(
-            history, places: MyPlaces(found, history: history, choices: choices), records: records, choices: choices
-        )
+        findings = Findings(history, places: places, records: records, choices: choices)
+        guard hasNewPlaces else { return }
+        comparing?.cancel()
+        comparing = Task {
+            let new = await Self.places(in: found, history: history, choices: choices)
+            guard !Task.isCancelled else { return }
+            findings = Findings(history, places: new, records: records, choices: choices)
+            var named = choices
+            named.keepNames(of: new)
+            if hasChoices, named != choices { _ = save(named) }
+        }
+    }
+
+    private nonisolated static func places(in found: FoundPlaces, history: RunHistory, choices: RunChoices) async -> MyPlaces {
+        MyPlaces(found, history: history, choices: choices)
     }
 
     private func show(_ new: RunHistory.Progress) async {

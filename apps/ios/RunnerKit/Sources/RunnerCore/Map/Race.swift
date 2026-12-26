@@ -96,28 +96,33 @@ public struct Race: Sendable {
     // MARK: Lining up
 
     private static func times(_ match: TraceMatch, on points: [RunTrace.Point], from start: Double) -> [Double?] {
-        let gaps = gaps(in: points)
+        let gaps = gaps(in: points), distances = points.map(\.distance)
         let raw = match.partners.map { partner -> Double? in
             guard let partner, partner.away <= TraceMatch.lost else { return nil }
             let low = min(Int(partner.position), points.count - 2), share = partner.position - Double(low)
             guard !gaps[low] || share < 0.01 || share > 0.99 else { return nil }
-            return points[low].time + (points[low + 1].time - points[low].time) * share - start
+            return distances[low] + (distances[low + 1] - distances[low]) * share
+        }
+        func time(at meters: Double) -> Double {
+            let next = max(1, firstIndex(in: distances, above: meters)), width = distances[next] - distances[next - 1]
+            let share = width > 0 ? min(1, max(0, (meters - distances[next - 1]) / width)) : 1
+            return points[next - 1].time + (points[next].time - points[next - 1].time) * share - start
         }
         // GPS error moves each point a few meters along the way, so take the
-        // middle of the two before and after it.
+        // middle of the two before and after it. Not of their times: standing
+        // still in one place would count before and after it too.
         var furthest = 0.0
         return raw.indices.map { index in
             guard raw[index] != nil else { return nil }
             var reach = min(2, index, raw.count - 1 - index)
             while (index - reach...index + reach).contains(where: { raw[$0] == nil }) { reach -= 1 }
             furthest = max(furthest, raw[index - reach...index + reach].compactMap { $0 }.reduce(0, +) / Double(2 * reach + 1))
-            return furthest
+            return time(at: furthest)
         }
     }
 
-    /// A pause in one place leaves nothing out.
     private static func gaps(in points: [RunTrace.Point]) -> [Bool] {
-        zip(points, points.dropFirst()).map { $1.isAfterGap && $0.meters(to: $1) > 30 } + [false]
+        zip(points, points.dropFirst()).map { $0.isUnknown(to: $1) } + [false]
     }
 
     private static func firstIndex(in values: [Double], above target: Double) -> Int {

@@ -58,20 +58,44 @@ struct RunTrace: Equatable, Sendable {
             points += part
         }
         guard points.count > 1 else { return nil }
-        self.init(points: points, total: run.total.end, climbs: Self.climbs(of: run))
+        let way = RunTrace(points: points, total: run.total.end, climbs: [])
+        self.init(points: points, total: run.total.end, climbs: Self.climbs(of: run, on: way))
     }
 
-    private static func climbs(of run: RunAnalysis) -> [Climb] {
+    private static func climbs(of run: RunAnalysis, on way: RunTrace) -> [Climb] {
         guard let elevation = run.tracks.elevation else { return [] }
         // Runs begin and end a few meters apart, so a line right there would
         // miss some of them.
         let first = 40.0, last = run.total.end - 40
         return run.sections.filter { $0.terrain == .uphill }.compactMap { section in
-            let start = max(section.stretch.start, first), end = min(section.stretch.end, last)
-            guard end > start else { return nil }
+            // A flat bit after the top can already be the way back.
+            var start = max(section.stretch.start, first), end = min(section.stretch.end, last)
+            let foot = elevation.height(at: start), top = elevation.height(at: end)
+            while start < end, elevation.height(at: start) <= foot + 0.5 { start += 10 }
+            while end > start, elevation.height(at: end) >= top - 0.5 { end -= 10 }
+            guard let clearStart = way.clearOfTurn(near: start, by: 10), let clearEnd = way.clearOfTurn(near: end, by: -10),
+                  clearEnd > clearStart else { return nil }
+            (start, end) = (clearStart, clearEnd)
             let climb = Climb(start: start, end: end, gain: elevation.height(at: end) - elevation.height(at: start))
             return climb.isHill ? climb : nil
         }
+    }
+
+    /// The closest place, in steps of some meters, where the way is straight,
+    /// or the straightest one within 100 m. Whoever turns around at the top does
+    /// so somewhere else each time, so a line there would miss most of them, and
+    /// one across a corner would miss those who come from another street. Nil
+    /// when all of it is turns.
+    private func clearOfTurn(near meters: Double, by step: Double) -> Double? {
+        var best: (place: Double, share: Double)?
+        for place in (0...10).map({ meters + Double($0) * step }) {
+            let around = part(from: place - 55, to: place + 55)
+            guard let a = around.first, let b = around.last, b.distance > a.distance else { continue }
+            let share = a.meters(to: b) / (b.distance - a.distance)
+            if share >= 0.9 { return place }
+            if share > best?.share ?? 0.66 { best = (place, share) }
+        }
+        return best?.place
     }
 
     /// Each place becomes the middle of the 8 seconds before and after it. Near
@@ -115,21 +139,27 @@ extension RunTrace.Point {
         let east = across * cos((latitude + other.latitude) / 2 * .pi / 180) * RouteTrack.Place.metersPerDegree
         return hypot(east, north)
     }
+
+    /// Whether nobody knows the way to the next point. A pause in one place
+    /// leaves nothing out.
+    func isUnknown(to next: Self) -> Bool { next.isAfterGap && meters(to: next) > 30 }
 }
 
 extension RunTrace {
-    /// Meters along the points, with what the device measured before the first
-    /// and after the last. Averaged GPS measures the same way about the same
+    /// Meters along the points, with what the device measured before the first,
+    /// after the last and while there was a pause or a gap. Averaged GPS measures the same way about the same
     /// each time, which two devices don't.
     var length: Double {
         guard let first = points.first, let last = points.last else { return 0 }
-        return first.distance + total - last.distance + zip(points, points.dropFirst()).reduce(0) { $0 + $1.0.meters(to: $1.1) }
+        return first.distance + total - last.distance + zip(points, points.dropFirst()).reduce(0) { sum, step in
+            sum + (step.1.isAfterGap ? step.1.distance - step.0.distance : step.0.meters(to: step.1))
+        }
     }
 
     /// Whether GPS saw nearly all of the way. Nobody can say where the rest went.
     var isComplete: Bool {
         guard let first = points.first, let last = points.last else { return false }
-        let missing = zip(points, points.dropFirst()).filter(\.1.isAfterGap)
+        let missing = zip(points, points.dropFirst()).filter { $0.isUnknown(to: $1) }
             .reduce(0) { $0 + max($1.0.meters(to: $1.1), $1.1.distance - $1.0.distance) }
         return first.distance <= 150 && total - last.distance <= 150 && missing <= max(100, 0.05 * total)
     }

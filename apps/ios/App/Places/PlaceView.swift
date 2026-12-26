@@ -56,8 +56,9 @@ struct PlaceView: View {
             .padding(.vertical, 12)
         }
         .safeAreaInset(edge: .bottom) {
-            // It needs someone to race, and a way to show it on.
-            if shown?.part.isEmpty == false, place.attempts.count > 1 { raceButton }
+            // It needs someone to race, and a way to show it on. While that is
+            // read again it keeps its place, so the list doesn't jump.
+            if place.attempts.count > 1, shown?.way.part.isEmpty != true { raceButton.disabled(shown == nil) }
         }
         .toolbar { RoundBarItem { nameButton(place) } }
         .alert("Name", isPresented: $isNaming) {

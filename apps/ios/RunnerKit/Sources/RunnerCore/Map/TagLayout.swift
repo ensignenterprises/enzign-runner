@@ -21,6 +21,9 @@ public struct TagLayout: Sendable {
 
     /// Points between a label and the middle of its dot, or another label.
     private let away: Double, space = 2.0
+    /// More of them before a label moves back closer to its dot, or two labels
+    /// that just fit would jump back and forth.
+    private let spare = 6.0
     /// Where each label was the last time, so they don't jump around.
     private var slots: [Int] = []
 
@@ -36,8 +39,11 @@ public struct TagLayout: Sendable {
             func box(_ slot: Int) -> Tag {
                 Tag(x: tag.x + choices[slot].x, y: tag.y + choices[slot].y, width: tag.width, height: tag.height)
             }
-            func isFree(_ slot: Int) -> Bool { !taken.contains { overlap($0, box(slot)) } }
-            let slot = isFree(slots[index]) ? slots[index] : choices.indices.first(where: isFree) ?? 0
+            func isFree(_ slot: Int, with space: Double) -> Bool { !taken.contains { overlap($0, box(slot), space) } }
+            let last = slots[index], isBeside = last < Self.beside
+            let slot = isFree(last, with: space)
+                ? isBeside ? last : choices.indices.prefix(last).first { isFree($0, with: space + spare) } ?? last
+                : choices.indices.first { isFree($0, with: space) } ?? 0
             slots[index] = slot
             taken.append(box(slot))
             offsets.append(choices[slot])
@@ -45,9 +51,12 @@ public struct TagLayout: Sendable {
         return offsets
     }
 
-    private func overlap(_ a: Tag, _ b: Tag) -> Bool {
+    private func overlap(_ a: Tag, _ b: Tag, _ space: Double) -> Bool {
         abs(a.x - b.x) < (a.width + b.width) / 2 + space && abs(a.y - b.y) < (a.height + b.height) / 2 + space
     }
+
+    /// How many of the choices are right next to the dot.
+    private static let beside = 4
 
     /// Above, left, right and below, then further up and down.
     private func choices(for tag: Tag) -> [Offset] {

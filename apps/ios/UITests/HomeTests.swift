@@ -61,7 +61,6 @@ final class HomeTests: XCTestCase {
         recap.tap()
         let send = app.buttons["Send"]
         XCTAssertTrue(send.waitForExistence(timeout: 30))
-        save("78-recap-large-text")
         XCTAssertTrue(app.descendants(matching: .any)["best"].exists)
         send.tap()
         sleep(2)

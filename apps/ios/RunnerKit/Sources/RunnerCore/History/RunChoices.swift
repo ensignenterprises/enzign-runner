@@ -76,23 +76,37 @@ public struct RunChoices: Codable, Equatable, Sendable {
         names.removeAll { $0.id == naming.id }
         let name = name.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !name.isEmpty else { return }
-        names.append(PlaceName(id: UUID(), name: name, spots: naming.spots.flatMap { spot in
-            spot.runs.map { PlaceName.Spot(run: $0, meters: spot.part.map { ($0.lowerBound + $0.upperBound) / 2 }) }
-        }))
+        names.append(PlaceName(id: UUID(), name: name, spots: Self.saved(naming.spots)))
+    }
+
+    /// Adds the runs that joined since a route or hill got its name. The first
+    /// ones can be deleted, and the name would go with them.
+    public mutating func keepNames(of places: MyPlaces) {
+        for naming in places.routes.map(\.naming) + places.hills.map(\.naming) where naming.isSure {
+            guard let index = names.firstIndex(where: { $0.id == naming.id }) else { continue }
+            let known = Set(names[index].spots.map(\.run))
+            names[index].spots += Self.saved(naming.spots).filter { !known.contains($0.run) }
+        }
+    }
+
+    private static func saved(_ spots: [Spot]) -> [PlaceName.Spot] {
+        spots.flatMap { spot in spot.runs.sorted { $0.uuidString < $1.uuidString }.map { PlaceName.Spot(run: $0, part: spot.part) } }
     }
 
     /// The name of each place, given the runs that were there. A route or hill
     /// can be found again from another run, so a name belongs to its runs and
-    /// goes to the place that has the most of them.
+    /// goes to the place that has the most of them. Of two hills that share a
+    /// part, that is the one that fits better.
     func names(for places: [[Spot]]) -> [Naming] {
-        var claims: [(votes: Int, name: Int, place: Int)] = []
+        var claims: [(votes: Double, name: Int, place: Int, isSure: Bool)] = []
         for (index, name) in names.enumerated() {
             let spots = Dictionary(grouping: name.spots, by: \.run)
             for (place, all) in places.enumerated() {
-                let votes = all.count { spot in
-                    spot.runs.contains { run in (spots[run] ?? []).contains { $0.isAt(spot.part) } }
-                }
-                if votes > 0 { claims.append((votes, index, place)) }
+                let votes = all.compactMap { spot in
+                    spot.runs.flatMap { spots[$0] ?? [] }.map { $0.overlap(with: spot.part) }.max()
+                }.filter { $0 >= 0.5 }
+                let sum = votes.reduce(0, +)
+                if sum > 0 { claims.append((sum, index, place, isSure: sum >= 0.8 * Double(votes.count))) }
             }
         }
         // Of two names, the newer one.
@@ -101,6 +115,7 @@ public struct RunChoices: Codable, Equatable, Sendable {
         for claim in claims where naming[claim.place].id == nil && !given.contains(claim.name) {
             naming[claim.place].id = names[claim.name].id
             naming[claim.place].name = names[claim.name].name
+            naming[claim.place].isSure = claim.isSure
             given.insert(claim.name)
         }
         return naming
@@ -119,17 +134,23 @@ public struct RunChoices: Codable, Equatable, Sendable {
         var id: UUID?
         var name: String?
         var spots: [Spot]
+        /// Whether the name was given to this very place, and not to a longer or
+        /// shorter hill that is gone.
+        var isSure = false
     }
 
     private struct PlaceName: Codable, Equatable, Sendable {
         struct Spot: Codable, Equatable, Sendable {
             var run: UUID
-            /// The middle of a hill. Nil for a route.
-            var meters: Double?
+            /// Meters from the start of the run. Nil for a route.
+            var part: ClosedRange<Double>?
 
-            func isAt(_ part: ClosedRange<Double>?) -> Bool {
-                guard let part, let meters else { return part == nil && meters == nil }
-                return part.contains(meters)
+            /// How much of the longer one both have, from 0 to 1.
+            func overlap(with other: ClosedRange<Double>?) -> Double {
+                guard let part, let other else { return part == nil && other == nil ? 1 : 0 }
+                let shared = min(part.upperBound, other.upperBound) - max(part.lowerBound, other.lowerBound)
+                let longer = max(part.upperBound - part.lowerBound, other.upperBound - other.lowerBound)
+                return longer > 0 ? max(0, shared / longer) : 0
             }
         }
 

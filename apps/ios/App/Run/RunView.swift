@@ -108,7 +108,9 @@ private struct RunDetails: View {
             .task(id: rivals) {
                 race = rivals.isEmpty ? nil : await history.race(run, on: map.track, against: rivals)
             }
-            .fullScreenCover(isPresented: $isReplaying) {
+            // Named here, or the cover would open with the race it had before:
+            // SwiftUI makes it again only for state that the page itself reads.
+            .fullScreenCover(isPresented: $isReplaying) { [race] in
                 if let shown = loaded.shownMap(hidingEnds: hidesEnds), let replay = shown.replay {
                     ReplayView(
                         map: shown, replay: replay, strip: loaded.strip, startedAt: loaded.recording.startedAt, race: race,

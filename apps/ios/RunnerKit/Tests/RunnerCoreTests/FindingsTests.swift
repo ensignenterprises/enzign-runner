@@ -176,7 +176,7 @@ private func date(_ year: Int, _ month: Int, _ day: Int) -> Date {
         #expect(year.totals.meters == 15_000 && year.totals.count == 2 && year.totals.time == 3600 && year.totals.bars.count == 12)
         // All of last year is shown, but the year isn't over yet.
         #expect(year.previousMeters == 9000 && year.change == 10_000)
-        #expect(year.climb == nil && year.best == nil && year.outlineRun == nil)
+        #expect(year.climb == nil && year.best == nil && year.outlineRuns.isEmpty)
         #expect(year.earlier == date(2025, 12, 28) && year.later == nil)
         // The bar of this month is lit, and in a year that is over none is.
         #expect(year.picture(outline: nil).current == calendar.date(from: DateComponents(year: 2026, month: 12)))
@@ -187,6 +187,20 @@ private func date(_ year: Int, _ month: Int, _ day: Int) -> Date {
         #expect(last.earlier == date(2023, 5, 1) && last.later == date(2026, 3, 5))
         let first = Recap(.year, around: date(2023, 2, 1), findings: findings, now: date(2026, 12, 25), calendar: calendar)
         #expect(first.earlier == nil && first.later == date(2025, 6, 1))
+    }
+
+    /// The arrow is next to all of the period before, so it must be about that.
+    @Test func theTrendWaitsForTheEndOfThePeriod() {
+        let before = [(date(2026, 12, 18), Optional(12_000.0)), (date(2026, 12, 14), 6000)]
+        func trend(_ meters: Double, today: Date) -> Double? {
+            let findings = findings([(date(2026, 12, 21), meters: meters)] + before.map { ($0.0, meters: $0.1) })
+            let week = Recap(.week, around: date(2026, 12, 21), findings: findings, now: today, calendar: calendar)
+            #expect(week.previousMeters == 18_000)
+            return week.picture(outline: nil).trend
+        }
+        // On Tuesday it is ahead of last Tuesday, but not of the whole week.
+        #expect(trend(9000, today: date(2026, 12, 22)) == nil && trend(20_000, today: date(2026, 12, 22)) == 2000)
+        #expect(trend(9000, today: date(2026, 12, 28)) == -9000)
     }
 
     @Test func aFullMonthBeforeCountsInFull() {
@@ -233,14 +247,14 @@ private func date(_ year: Int, _ month: Int, _ day: Int) -> Date {
         return Recap(.year, around: newest.startedAt, findings: try runs.findings(), now: newest.startedAt, calendar: calendar)
     }
 
-    private func outline(_ recap: Recap, _ runs: CourseHistory) throws -> (recording: RunRecording, shape: RouteShape) {
-        let recording = try #require(recap.outlineRun.flatMap { runs.recordings[$0.id] })
-        return (recording, try #require(RouteShape(recording, key: PrivacyKey(value: 7))))
+    private func outline(_ recap: Recap, _ runs: CourseHistory) throws -> (recording: RunRecording, shape: SharedOutline) {
+        let recording = try #require(recap.outlineRuns.first.flatMap { runs.recordings[$0.id] })
+        return (recording, try #require(SharedOutline(recording, key: PrivacyKey(value: 7))))
     }
 
     @Test(arguments: 0...2) func thePictureTellsNoPlaces(rejected: Int) throws {
         let runs = try runs(name: "Secret loop"), recap = try recap(runs, without: rejected)
-        #expect(recap.best?.run == runs.history.runs[0] && recap.outlineRun == runs.history.runs[0] && recap.climb != nil)
+        #expect(recap.best?.run == runs.history.runs[0] && recap.outlineRuns.first == runs.history.runs[0] && recap.climb != nil)
         let (recording, shape) = try outline(recap, runs), picture = recap.picture(outline: shape)
         switch picture.best {
         case .record: #expect(rejected == 0)
@@ -273,12 +287,22 @@ private func date(_ year: Int, _ month: Int, _ day: Int) -> Date {
 
     @Test func theOutlineHidesTheEndsLikeOtherPictures() throws {
         let runs = try runs(name: "Home"), recap = try recap(runs, without: 0), (recording, shape) = try outline(recap, runs)
-        #expect(recap.picture(outline: shape).outline == shape && shape != RouteShape.whole(recording))
+        #expect(recap.picture(outline: shape).outline == shape && shape.shape != RouteShape.whole(recording))
         let home = try #require(recording.route.first)
         let drawn = RouteShape.visible(recording, key: PrivacyKey(value: 7)).joined()
         #expect(try #require(drawn.map { $0.distance(to: home) }.min()) >= 200)
         // Nothing is drawn unless someone asks for it with a key.
         #expect(recap.picture(outline: nil).outline == nil)
+    }
+
+    /// Of a short loop nothing is left, so the next longest gets its turn.
+    @Test func triesOtherRunsForTheOutline() throws {
+        let short = SyntheticCourse(corners: [(0, 0), (0, 300), (300, 300), (300, 0), (0, 0)])
+        var runs = try CourseHistory([CourseRun(course: .road), CourseRun(course: .loop), CourseRun(course: short), CourseRun(course: .road)])
+        let findings = try runs.findings(), newest = runs.history.runs[0].startedAt
+        let recap = Recap(.year, around: newest, findings: findings, now: newest, calendar: calendar)
+        #expect(recap.outlineRuns.map(\.distance).map { ($0 ?? 0).rounded() } == [SyntheticCourse.loop, .road, .road].map { $0.length.rounded() })
+        #expect(SharedOutline(try #require(runs.recordings[runs.history.runs[1].id]), key: PrivacyKey(value: 7)) == nil)
     }
 
     /// Half a climb would look like all of it.

@@ -22,6 +22,14 @@ struct HillLine: Codable, Equatable, Sendable {
                 * RouteTrack.Place.metersPerDegree * cos(latitude * .pi / 180)
             return (right * east + up * north, right * north - up * east)
         }
+
+        fileprivate func meters(to other: Self) -> Double {
+            hypot(
+                (other.latitude - latitude) * RouteTrack.Place.metersPerDegree,
+                RouteTrack.Place.across(from: longitude, to: other.longitude)
+                    * RouteTrack.Place.metersPerDegree * cos(latitude * .pi / 180)
+            )
+        }
     }
 
     /// One time from the start line to the finish line.
@@ -78,6 +86,27 @@ struct HillLine: Codable, Equatable, Sendable {
         let size = hypot(east, north)
         guard size * RouteTrack.Place.metersPerDegree > 10 else { return nil }
         return Gate(latitude: middle.latitude, longitude: middle.longitude, east: east / size, north: north / size)
+    }
+
+    /// Whether at least this many meters of the hill are also on another one,
+    /// the same way up. Two runs find the same hill with lines at slightly
+    /// different places.
+    func shares(_ meters: Double, with other: Self) -> Bool {
+        // Most hills are nowhere near, and reading the way takes longer.
+        guard min(length, other.length) >= meters,
+              start.meters(to: other.start) <= max(length, other.length) - meters + 2 * Gate.reach,
+              let own = track, let track = other.track else { return false }
+        let places = own.lines.joined().map { place in
+            track.nearest(latitude: place.latitude, longitude: place.longitude).flatMap { $0.away <= Gate.reach ? $0.place.distance : nil }
+        }
+        guard let first = places.firstIndex(where: { $0 != nil }), let last = places.lastIndex(where: { $0 != nil }),
+              let begin = places[first], let end = places[last], end - begin >= meters else { return false }
+        return places[first...last].count { $0 == nil } * 5 <= last - first
+    }
+
+    /// The way from line to line.
+    private var track: RouteTrack? {
+        RouteTrack(lines: RouteTrack(lines: [RunTrace.unpacked(way).map(\.place)])?.part(from: from, to: to) ?? [])
     }
 
     /// Every time a run went up between the two lines, along the same way.

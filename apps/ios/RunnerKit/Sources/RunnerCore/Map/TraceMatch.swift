@@ -20,6 +20,9 @@ struct TraceMatch: Sendable {
     /// The most meters in a row that the two were further apart than GPS error
     /// explains.
     let longestApart: Double
+    /// How far each had run at the same places of the way.
+    private let marks: [Mark]
+    private let totals: (first: Double, second: Double)
 
     /// Nobody is still on the same way when they are this many meters off it.
     static let lost = 40.0
@@ -29,8 +32,8 @@ struct TraceMatch: Sendable {
 
     /// Nil when one takes so much longer that they can't be laid together.
     init?(_ first: RunTrace, _ second: RunTrace) {
-        let a = Self.flat(first.points, around: first.points.first)
-        let b = Self.flat(second.points, around: first.points.first)
+        let own = Way(first, around: first.points.first), other = Way(second, around: first.points.first)
+        let a = own.even, b = other.even
         guard a.count > 1, b.count > 1, let pairs = Self.pairs(a, b) else { return nil }
 
         // Each point goes to the closest place on the other way, near its pair.
@@ -42,25 +45,127 @@ struct TraceMatch: Sendable {
         }
         let there = zip(a, around).map { point, near in near.map { Self.closest(to: point, on: b, near: $0) } }
         let backAgain = zip(b, back).map { point, near in near.map { Self.closest(to: point, on: a, near: $0) } }
-        partners = there
+        partners = own.points.indices.map { index in
+            around[own.closestEven(to: index)].map {
+                Self.closest(to: own.points[index], on: other.points, near: other.original($0))
+            }
+        }
         let known = (there + backAgain).compactMap { $0?.away }
         meanAway = known.reduce(0, +) / Double(max(known.count, 1))
         longestApart = max(Self.longestApart(there, of: a), Self.longestApart(backAgain, of: b))
+        marks = there.enumerated().compactMap { index, partner in
+            guard let partner, partner.away <= Self.apart else { return nil }
+            return Mark(first: own.meters(at: Double(index)), second: other.meters(at: partner.position))
+        }
+        totals = (first.total, second.total)
     }
 
     /// Whether both went the same way. Strict, because a wrong match is worse
     /// than a missing one.
     static func isSameWay(_ a: RunTrace, _ b: RunTrace) -> TraceMatch? {
         guard a.isComplete, b.isComplete, hasSameLength(a.length, b.length), let match = TraceMatch(a, b),
-              match.meanAway <= 12, match.longestApart <= 60 else { return nil }
+              match.meanAway <= 12, match.longestApart <= 60, abs(match.extraMeters) <= 50 else { return nil }
         return match
     }
 
+    /// Two devices can measure one way this differently.
     static func hasSameLength(_ a: Double, _ b: Double) -> Bool { abs(a - b) <= max(60, 0.02 * max(a, b)) }
+
+    // MARK: What only one of them ran
+
+    private struct Mark {
+        /// Meters from the start of each run.
+        var first: Double
+        var second: Double
+    }
+
+    /// Meters that the first run covered and the second didn't, or less than
+    /// zero the other way around: at the start, at the finish, and where one
+    /// turned around earlier. The lengths can't tell on a long run, because two
+    /// devices measure one way up to a few percent differently.
+    var extraMeters: Double {
+        guard let begin = marks.first, let end = marks.last, end.second > begin.second else { return .infinity }
+        let scale = (end.first - begin.first) / (end.second - begin.second)
+        let ahead = marks.map { $0.first - $0.second * scale }
+        func mean(_ values: ArraySlice<Double>) -> Double { values.reduce(0, +) / Double(max(values.count, 1)) }
+        // Many places together, because GPS error moves each along the way.
+        let atStart = mean(ahead.prefix(10)), atFinish = totals.first - totals.second * scale - mean(ahead.suffix(10))
+
+        // Where one gets ahead of the other within a short piece. What is a bit
+        // more or less there can be GPS error.
+        var jumps: [(at: Double, meters: Double)] = [], low = 0, middle = 0, high = 0, far = 0
+        for mark in marks {
+            let at = mark.first
+            while marks[low].first < at - 240 { low += 1 }
+            while marks[middle].first < at - 80 { middle += 1 }
+            while high < marks.count, marks[high].first < at + 80 { high += 1 }
+            while far < marks.count, marks[far].first < at + 240 { far += 1 }
+            guard middle - low >= 4, far - high >= 4 else { continue }
+            let meters = mean(ahead[high..<far]) - mean(ahead[low..<middle])
+            if abs(meters) > 30 { jumps.append((at, meters)) }
+        }
+        var between = 0.0
+        while let largest = jumps.max(by: { abs($0.meters) < abs($1.meters) }) {
+            between += largest.meters
+            jumps.removeAll { abs($0.at - largest.at) < 320 }
+        }
+        return atStart + between + atFinish
+    }
 
     // MARK: The best order
 
     private typealias Flat = SIMD2<Double>
+
+    /// The points of a run, and the same way with a point every 20 m. Each stop
+    /// adds points, so two runs would get out of step at every traffic light.
+    private struct Way {
+        let points: [Flat]
+        private(set) var even: [Flat] = []
+        /// Which of `points` each even one is, or how far on to the next one.
+        private var positions: [Double] = []
+        private let distances: [Double]
+
+        init(_ trace: RunTrace, around center: RunTrace.Point?) {
+            points = TraceMatch.flat(trace.points, around: center)
+            distances = trace.points.map(\.distance)
+            guard let first = distances.first, let last = distances.last else { return }
+            even = [points[0]]
+            positions = [0]
+            var next = first + RunTrace.step
+            for index in points.indices.dropLast() where distances[index + 1] > distances[index] {
+                while next <= distances[index + 1] + 0.001 {
+                    let share = (next - distances[index]) / (distances[index + 1] - distances[index])
+                    even.append(points[index] + (points[index + 1] - points[index]) * share)
+                    positions.append(Double(index) + share)
+                    next += RunTrace.step
+                }
+            }
+            // What is left is shorter.
+            if last - (next - RunTrace.step) > 1 {
+                even.append(points[points.count - 1])
+                positions.append(Double(points.count - 1))
+            }
+        }
+
+        func closestEven(to index: Int) -> Int {
+            min(even.count - 1, max(0, Int(((distances[index] - distances[0]) / RunTrace.step).rounded())))
+        }
+
+        /// Some of the even points as original ones, with the ones around them.
+        func original(_ part: (low: Int, high: Int)) -> (low: Int, high: Int) {
+            (Int(positions[part.low]), Int(positions[part.high].rounded(.up)))
+        }
+
+        /// Meters from the start of the run at an even point, or on the way to
+        /// the next one.
+        func meters(at position: Double) -> Double {
+            let low = min(Int(position), even.count - 1), high = min(low + 1, even.count - 1)
+            func meters(_ index: Int) -> Double {
+                index == even.count - 1 ? distances[distances.count - 1] : distances[0] + Double(index) * RunTrace.step
+            }
+            return meters(low) + (meters(high) - meters(low)) * (position - Double(low))
+        }
+    }
 
     /// Meters east and north of one place.
     private static func flat(_ points: [RunTrace.Point], around center: RunTrace.Point?) -> [Flat] {

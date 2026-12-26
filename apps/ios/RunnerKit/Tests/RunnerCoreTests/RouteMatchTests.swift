@@ -52,6 +52,45 @@ private func isSame(_ a: CourseRun, _ b: CourseRun) throws -> Bool {
         #expect(try isSame(CourseRun(course: loop), CourseRun(course: loop, error: .drifting(5), pause: (2000, 240))))
     }
 
+    /// Each stop adds points, and a city run has many.
+    @Test func trafficLightsAreNoOtherRoute() throws {
+        let there = Self.long(5500), lights = stride(from: 150.0, to: 5400, by: 230).map { $0 }
+        #expect(lights.count > 20)
+        for (index, course) in [there, loop].enumerated() {
+            for seed in 0..<UInt64(3) {
+                let stopping = CourseRun(course: course, error: .drifting(5), lights: lights.filter { $0 < course.length }, seed: 2 * seed)
+                let going = CourseRun(course: course, error: .drifting(5), seed: 2 * seed + 1)
+                #expect(try isSame(stopping, going) && isSame(going, stopping), "course \(index), seed \(seed)")
+            }
+        }
+    }
+
+    /// A road of some length with a few bends.
+    private static func long(_ meters: Double) -> SyntheticCourse {
+        let part = meters / 10
+        var corners: [SyntheticCourse.Corner] = []
+        for index in 0...10 { corners.append((Double(index) * part * 0.8, index % 2 == 0 ? 0 : part * 0.6)) }
+        return SyntheticCourse(corners: corners)
+    }
+
+    /// The clock can't tell a faster run from a shorter one.
+    @Test(arguments: [GPSError.none, .drifting(5), .drifting(10)]) func aShortenedRunIsAnotherRoute(error: GPSError) throws {
+        let way = Self.long(10_000), back = Self.long(5000).thereAndBack, early = Self.cut(Self.long(5000), by: 60).thereAndBack
+        for seed in 0..<UInt64(3) {
+            func run(_ course: SyntheticCourse, _ number: UInt64, cut: Double = 0, stretch: Double = 1) -> CourseRun {
+                CourseRun(course: course, startsAt: cut, endsAt: -cut, error: error, stretch: stretch, seed: 10 * seed + number)
+            }
+            #expect(try !isSame(run(way, 0), run(way, 1, cut: 60)) && !isSame(run(way, 0), run(way, 2, cut: 85)))
+            #expect(try !isSame(run(back, 3), run(early, 4)), "seed \(seed)")
+            // Another device measures more, which is no longer way, and nobody starts at the same spot.
+            #expect(try isSame(run(way, 5), run(way, 6, cut: 10, stretch: 1.03)) && isSame(run(back, 7), run(back, 8, cut: 10, stretch: 0.98)))
+        }
+    }
+
+    private static func cut(_ course: SyntheticCourse, by meters: Double) -> SyntheticCourse {
+        SyntheticCourse(corners: course.corners.dropLast() + [course.place(at: course.length - meters)])
+    }
+
     @Test func smallGapsAreFineAndLongOnesAreNot() throws {
         #expect(try isSame(CourseRun(course: loop), CourseRun(course: loop, gap: (2000, 2150))))
         #expect(try !isSame(CourseRun(course: loop), CourseRun(course: loop, gap: (2000, 2600))))
@@ -96,7 +135,8 @@ private func isSame(_ a: CourseRun, _ b: CourseRun) throws -> Bool {
 
     @Test func findsTheHillWhereItIs() throws {
         let line = try line(CourseRun(course: loop))
-        #expect(abs(line.length - 600) <= 40 && abs(line.gain - 30) < 1.5)
+        // The gentle ends of a hill are left out.
+        #expect(abs(line.length - 590) <= 30 && abs(line.gain / line.length - 0.05) < 0.003)
     }
 
     /// The same effort must come out the same within a tie. Errors that drift

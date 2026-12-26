@@ -54,6 +54,57 @@ private let loop = SyntheticCourse.loop, road = SyntheticCourse.road
         #expect(try runs.places().hills.map(\.attempts.count) == [3])
     }
 
+    /// Up and down one hill again and again, turning around somewhere else each time.
+    static func repeats(_ laps: Int, seed: UInt64, error: GPSError, past: Double = 0) -> CourseRun {
+        var random = SeededRandom(seed: seed), corners: [SyntheticCourse.Corner] = [(-400, 0)], hills: [(Double, Double, Double)] = [], at = 400.0
+        for _ in 0..<laps {
+            let top = 500 + past + random.next(within: 8), foot = random.next(within: 8)
+            corners += [(top, 0), (foot, 0)]
+            // From the last foot, which is close to zero.
+            hills += [(at, at + 500, 0.06), (at + 500 + 2 * past, at + 1000 + 2 * past, -0.06)]
+            at += 2 * (500 + past)
+        }
+        corners.append((-400, 0))
+        return CourseRun(course: SyntheticCourse(corners: corners, hills: hills), error: error, seed: seed)
+    }
+
+    @Test(arguments: [GPSError.drifting(3), .drifting(5), .drifting(7)]) func hillRepeatsAreOneHill(error: GPSError) throws {
+        for turn in 0..<UInt64(4) {
+            var runs = try CourseHistory((0..<8).map { Self.repeats(5, seed: 20 * turn + $0, error: error) })
+            let hills = try runs.places().hills
+            #expect(hills.map(\.attempts.count) == [8], "\(turn): \(hills.map { ($0.meters, $0.attempts.count) })")
+        }
+    }
+
+    /// Out and back, turning around a bit after the top.
+    @Test func turningPastTheTopIsTheSameHill() throws {
+        for turn in 0..<UInt64(4) {
+            var runs = try CourseHistory((0..<9).map { Self.repeats(1, seed: 20 * turn + $0, error: .drifting(5), past: 45 + Double($0 % 3) * 15) })
+            let hills = try runs.places().hills
+            #expect(hills.map(\.attempts.count) == [9], "\(turn): \(hills.map { ($0.meters, $0.attempts.count) })")
+        }
+    }
+
+    private static let longHill: [(from: Double, to: Double, grade: Double)] = [(500, 1500, 0.05)]
+    private static let wholeHill = SyntheticCourse(corners: [(0, 0), (2500, 0)], hills: longHill)
+
+    /// Which runs came first doesn't decide which hills there are.
+    @Test(arguments: [0, 5, 10]) func aShortClimbDoesntHideTheWholeHill(at place: Int) throws {
+        let turnsOff = SyntheticCourse(corners: [(0, 0), (950, 0), (950, -1500)], hills: [(500, 950, 0.05)])
+        var all = (0..<10).map { CourseRun(course: Self.wholeHill, error: .drifting(5), seed: UInt64($0)) }
+        all.insert(CourseRun(course: turnsOff, error: .drifting(5), seed: 77), at: place)
+        var runs = try CourseHistory(all)
+        let hills = try runs.places().hills
+        #expect(hills.map(\.attempts.count) == [10] && abs((hills.first?.meters ?? 0) - 1000) < 60, "\(hills.map { ($0.meters, $0.attempts.count) })")
+    }
+
+    /// All the stops are in one half, which must not shift the rest.
+    @Test func trafficLightsDontHideARoute() throws {
+        let way = SyntheticCourse(corners: [(0, 0), (3000, 0), (3000, 3000), (0, 3000)]), lights = stride(from: 60.0, to: 4400, by: 60).map { $0 }
+        var runs = try CourseHistory([CourseRun(course: way, error: .drifting(5)), CourseRun(course: way, error: .drifting(5), lights: lights, seed: 2)])
+        #expect(try runs.places().routes.map(\.attempts.count) == [2])
+    }
+
     @Test func hikesAndRunsDontRace() throws {
         var runs = try CourseHistory([CourseRun(course: loop), CourseRun(course: loop, speed: 1.2, activity: .hike)])
         #expect(try runs.places().routes.isEmpty)
@@ -110,6 +161,46 @@ private let loop = SyntheticCourse.loop, road = SyntheticCourse.road
         #expect(try runs.places().hills.map(\.attempts.count) == [5, 5, 5])
     }
 
+    /// The new run is known by then, but not yet where it belongs.
+    @Test func stoppingWhileAddingARunLosesNothing() throws {
+        struct Locked: Error {}
+        var runs = try CourseHistory((0..<5).map { CourseRun(course: loop, error: .drifting(5), seed: $0) })
+        _ = try runs.places()
+        let new = try runs.add(CourseRun(course: loop, error: .drifting(5), seed: 9))
+        let traces = runs.traces
+        #expect(throws: Locked.self) {
+            try runs.found.update(with: runs.history) { id in
+                guard id == new.id else { throw Locked() }
+                return traces[id]
+            }
+        }
+        let places = try runs.places()
+        #expect(places.route(of: new.id)?.attempts.count == 6 && places.hills(of: new.id).map(\.attempts.count) == [6])
+    }
+
+    @Test func aNewHillIsTriedAgainAfterStopping() throws {
+        struct Locked: Error {}
+        // Just too gentle to count, until the last run measures a bit more.
+        var gentle = loop
+        gentle.hills = [(900, 1500, 0.027)]
+        var runs = try CourseHistory((0..<4).map { CourseRun(course: gentle, seed: $0) })
+        #expect(try runs.places().hills.isEmpty)
+        let before = runs.found
+        try runs.add(CourseRun(course: loop, seed: 9))
+        let traces = runs.traces
+        for allowed in 0..<6 {
+            var left = allowed
+            runs.found = before
+            _ = try? runs.found.update(with: runs.history) { id in
+                left -= 1
+                if left < 0 { throw Locked() }
+                return traces[id]
+            }
+            let places = try runs.places()
+            #expect(places.hills.map(\.attempts.count) == [5] && places.routes.map(\.attempts.count) == [5], "\(allowed)")
+        }
+    }
+
     @Test func aLostTraceIsAskedFor() throws {
         var runs = try usual(2)
         let traces = runs.traces, lost = runs.history.runs[0].id
@@ -158,6 +249,57 @@ private let loop = SyntheticCourse.loop, road = SyntheticCourse.road
         let renamed = try runs.places()
         runs.choices.name(renamed.routes.first { $0.name != nil } ?? again, " ")
         #expect(try runs.places().routes.allSatisfy { $0.name == nil })
+    }
+
+    /// The name was given to the first runs, and those can go.
+    @Test(arguments: [true, false]) func aNameStaysWhenItsFirstRunsGo(areDeleted: Bool) throws {
+        var runs = try CourseHistory((0..<3).map { CourseRun(course: loop, error: .drifting(5), seed: $0) }), places = try runs.places()
+        runs.choices.name(places.routes[0], "Park")
+        runs.choices.name(places.hills[0], "The wall")
+        let first = runs.history.runs
+        for seed in 3..<UInt64(8) { try runs.add(CourseRun(course: loop, error: .drifting(5), seed: seed)) }
+        runs.choices.keepNames(of: try runs.places())
+        for run in first {
+            if areDeleted { runs.remove(run.id) } else { runs.choices.take([run], outOfRoute: true) }
+        }
+        places = try runs.places()
+        #expect(places.routes.map(\.name) == ["Park"] && places.routes[0].attempts.count == 5)
+        #expect(places.hills.map(\.name) == ["The wall"])
+        // Nothing new, so nothing to save.
+        let before = runs.choices
+        runs.choices.keepNames(of: places)
+        #expect(runs.choices == before)
+    }
+
+    /// While a longer hill is gone, its name can be on the shorter one. That
+    /// must not make it stay there.
+    @Test func aBorrowedNameGoesBack() throws {
+        let joins = SyntheticCourse(corners: [(700, -1500), (700, 0), (2500, 0)], hills: [(1500, 2300, 0.05)])
+        var runs = try CourseHistory((0..<9).map { CourseRun(course: $0 < 4 ? Self.wholeHill : joins, seed: UInt64($0)) })
+        let hills = try runs.places().hills, whole = runs.history.runs.suffix(4)
+        #expect(hills.map(\.attempts.count) == [9, 4])
+        runs.choices.name(hills[1], "The long one")
+        var fewer = runs
+        for run in whole.prefix(2) { fewer.remove(run.id) }
+        let left = try fewer.places()
+        #expect(left.hills.count == 1)
+        fewer.choices.keepNames(of: left)
+        runs.choices = fewer.choices
+        #expect(try runs.places().hills.map(\.name) == [nil, "The long one"])
+    }
+
+    /// A short hill inside a longer one, each with a name of its own.
+    @Test func aNameGoesToTheRightOfTwoHills() throws {
+        let joins = SyntheticCourse(corners: [(800, -1500), (800, 0), (2500, 0)], hills: [(1500, 2200, 0.05)])
+        var runs = try CourseHistory((0..<8).map { CourseRun(course: $0 % 2 == 0 ? Self.wholeHill : joins, error: .drifting(5), seed: UInt64($0)) })
+        var hills = try runs.places().hills
+        #expect(hills.map(\.attempts.count) == [8, 4])
+        runs.choices.name(hills[1], "The long one")
+        hills = try runs.places().hills
+        #expect(hills.map(\.name) == [nil, "The long one"])
+        runs.choices.name(hills[0], "The short one")
+        runs.choices.name(try runs.places().hills[1], "Longer")
+        #expect(try runs.places().hills.map(\.name) == ["The short one", "Longer"])
     }
 
     @Test func aRunKeepsItsPlaceWhenHealthTakesItOver() throws {
@@ -226,6 +368,24 @@ private let loop = SyntheticCourse.loop, road = SyntheticCourse.road
         #expect(MyPlaces(await fresh.update(for: history), history: history, choices: RunChoices()).routes.count == 3)
         await build()
         #expect(MyPlaces(await fresh.update(for: await runs.history()), history: history, choices: RunChoices()).routes.map(\.attempts.count) == [3, 3, 3])
+
+        // On the small map, the eye button hides where they start.
+        let hidden = RunIndex(folder: folder.appendingPathComponent("Hidden"))
+        await hidden.update(with: made.history.all, isComplete: true)
+        await hidden.build(hidingEndsWith: PrivacyKey(value: 7)) { run in
+            guard let recording = recordings[run.id] else { throw RunIndex.Unavailable() }
+            return recording
+        }
+        for (attempt, isHill) in [(places.routes[0].attempts.best, false), (places.hills[0].attempts.best, true)] {
+            let run = try #require(history.run(attempt.run)), door = try #require(recordings[run.id]?.route.first)
+            func fromDoor(_ way: PlaceWay) -> Double {
+                (way.whole + way.part).joined().map { $0.meters(toLatitude: door.latitude, longitude: door.longitude) }.min() ?? .infinity
+            }
+            let all = await hidden.way(of: attempt, by: run, isHill: isHill, hidingEnds: false)
+            #expect(all.start != nil && all.start == all.part.first?.first && fromDoor(all) < 1)
+            let shown = await hidden.way(of: attempt, by: run, isHill: isHill, hidingEnds: true)
+            #expect(shown.start == nil && !shown.part.isEmpty && fromDoor(shown) >= 200)
+        }
 
         // The two best can be raced without reading them from Health.
         let route = places.routes[0], race = route.attempts.bestRace

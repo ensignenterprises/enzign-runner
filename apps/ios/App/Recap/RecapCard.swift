@@ -12,7 +12,7 @@ struct RecapCard: View {
             HStack(spacing: 12) {
                 Text(picture.title).font(Theme.serif(.title3)).frame(maxWidth: .infinity, alignment: .leading)
                 if let outline = picture.outline {
-                    RouteView(shape: outline).foregroundStyle(Theme.muted).frame(width: 56, height: 56)
+                    RouteView(shape: outline.shape).foregroundStyle(Theme.muted).frame(width: 56, height: 56)
                 }
             }
             // Keeps its height while the outline loads.
@@ -34,17 +34,24 @@ struct RecapCard: View {
         .background(Theme.surface)
     }
 
-    /// All of the period before. The arrow says whether this one is ahead.
+    /// All of the period before. The arrow says whether this one is ahead of it.
     private func before(_ meters: Double) -> some View {
         let period = "the \(picture.period.name.lowercased()) before"
-        var label = period, icon = "history"
+        var label = period
         if let change = picture.change {
             let then = picture.current == nil ? period : "by this point of \(period)"
             label = "\(format.total(abs(change))) \(change < 0 ? "less" : "more") than \(then)"
-            icon = format.trendIcon(change)
         }
-        return Figure(icon: icon, label: label, value: "\(format.total(meters)) \(picture.nameOfBefore)")
-            .foregroundStyle(Theme.muted)
+        let value = "\(format.total(meters)) \(picture.nameOfBefore)"
+        return HStack(spacing: 6) {
+            Icon(picture.trend.map(format.trendIcon) ?? "history", size: 16)
+            // Large text needs a second line.
+            Text(value)
+        }
+        .monospacedDigit()
+        .foregroundStyle(Theme.muted)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("\(label): \(value)")
     }
 
     private func row(_ best: RecapPicture.Best) -> some View {

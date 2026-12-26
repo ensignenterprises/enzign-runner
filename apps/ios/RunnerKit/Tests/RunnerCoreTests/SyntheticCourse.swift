@@ -81,6 +81,10 @@ struct CourseRun {
     var stretch = 1.0
     /// Seconds paused at a distance.
     var pause: (at: Double, seconds: Double)?
+    /// Places with a red light, where the watch pauses for 25 seconds.
+    var lights: [Double] = []
+    /// Seconds of standing still while the clock runs.
+    var rest: (at: Double, seconds: Double)?
     /// A part without GPS.
     var gap: (from: Double, to: Double)?
     var bpm = 150.0
@@ -112,7 +116,8 @@ struct CourseRun {
         /// The middle of a bell curve, from adding up even ones.
         func bell() -> Double { (0..<12).reduce(0) { sum, _ in sum + random.next(within: 0.5) } }
         var run = RunRecording(activity: activity, startedAt: startedAt, elapsed: 0)
-        var at = startsAt, time = 0.0, total = 0.0, hasPaused = false
+        var at = startsAt, time = 0.0, total = 0.0, hasRested = false
+        var pauses = (lights.map { (at: $0, seconds: 25.0) } + [pause].compactMap { $0 }).sorted { $0.at < $1.at }
         var drift: (Double, Double)?
 
         func record() {
@@ -139,11 +144,19 @@ struct CourseRun {
         record()
         let end = course.length + endsAt
         while at < end - 1e-6 {
-            if let pause, !hasPaused, at >= pause.at {
+            if let pause = pauses.first, at >= pause.at {
                 run.pauses.append(Span(start: time, end: time + pause.seconds))
                 time += pause.seconds
-                hasPaused = true
+                pauses.removeFirst()
                 record()
+            }
+            if let rest, !hasRested, at >= rest.at {
+                for _ in 0..<Int(rest.seconds) {
+                    run.distance.append(Measured(start: time, end: time + 1, amount: 0))
+                    time += 1
+                    record()
+                }
+                hasRested = true
             }
             let speed = speed(at: at), moved = min(speed, end - at), seconds = moved / speed
             at += moved

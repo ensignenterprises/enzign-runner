@@ -31,6 +31,14 @@ private func between(_ a: Double, _ b: Double) -> Double {
         #expect(between(camera.heading, 0) < 1)
     }
 
+    /// A hill is played as slowly as a whole run, so it is seen from as close,
+    /// however long the run around it was.
+    @Test func seesAShortPartFromCloseBy() throws {
+        let replay = try replay(CourseRun(course: .loop.laps(4)).recording())
+        #expect(abs(ChaseCamera(replay).meters - 4 * SyntheticCourse.loop.length / 6) < 10)
+        #expect(ChaseCamera(replay, over: 400).meters == 600)
+    }
+
     @Test func turnsTheShortWayAroundNorth() throws {
         let replay = try replay(straight.recording())
         var camera = ChaseCamera(replay)

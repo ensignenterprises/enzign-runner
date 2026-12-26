@@ -40,10 +40,10 @@ struct SendButton: View {
     }
 }
 
-extension RouteShape {
-    /// The only outline that may be shared. Nil when too little of the route is
-    /// left, or when this phone's privacy key can't be read.
-    static func hiddenEnds(of recording: RunRecording) async -> RouteShape? {
-        PrivacyKeyStore.load().flatMap { RouteShape(recording, key: $0) }
+extension SharedOutline {
+    /// Nil when too little of the route is left, or when this phone's privacy
+    /// key can't be read.
+    static func make(of recording: RunRecording) async -> SharedOutline? {
+        PrivacyKeyStore.load().flatMap { SharedOutline(recording, key: $0) }
     }
 }

@@ -28,14 +28,17 @@ final class PlaceTests: XCTestCase {
         XCTAssertTrue(findings.element(boundBy: 0).waitForExistence(timeout: 10))
 
         findings.element(boundBy: 0).tap()
-        XCTAssertTrue(app.buttons["Race"].waitForExistence(timeout: 30))
+        waitForRace(in: app)
         saveMap("63-route")
         let heart = app.buttons["Heart rate"]
         heart.tap()
         XCTAssertTrue(heart.isSelected)
         name("Park loop", in: app)
-        app.buttons["Hide start and finish"].tap()
-        XCTAssertTrue(app.buttons["Race"].waitForExistence(timeout: 10))
+        let hide = app.buttons["Hide start and finish"]
+        XCTAssertFalse(hide.isSelected)
+        hide.tap()
+        XCTAssertTrue(hide.isSelected)
+        waitForRace(in: app)
         saveMap("64-route-hidden-ends")
         takeOutAndPutBack(in: app)
 
@@ -52,6 +55,11 @@ final class PlaceTests: XCTestCase {
             "-many-sample-runs", "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL",
         ])
         waitUntilRead(app)
+        app.buttons["recap"].tap()
+        XCTAssertTrue(app.buttons["Send"].waitForExistence(timeout: 30))
+        save("78-recap-large-text")
+        app.navigationBars.buttons.element(boundBy: 0).tap()
+        XCTAssertTrue(app.buttons["recap"].waitForExistence(timeout: 10))
         app.buttons["Map"].tap()
         let routes = app.buttons["My routes"]
         XCTAssertTrue(routes.waitForExistence(timeout: 30))
@@ -60,15 +68,22 @@ final class PlaceTests: XCTestCase {
         XCTAssertTrue(route.waitForExistence(timeout: 10))
         save("70-map-routes-large-text")
         route.tap()
-        let start = app.buttons["Race"]
-        XCTAssertTrue(start.waitForExistence(timeout: 30))
+        waitForRace(in: app)
         save("71-route-large-text")
         app.swipeUp()
         save("72-route-large-text-below")
-        start.tap()
+        app.buttons["Race"].tap()
         XCTAssertTrue(gaps(in: app).firstMatch.waitForExistence(timeout: 30))
         save("73-race-large-text")
         XCTAssertTrue(app.buttons["Play"].isHittable)
+    }
+
+    /// The button is there at once, but works only when the way was read.
+    @MainActor private func waitForRace(in app: XCUIApplication) {
+        let start = app.buttons["Race"]
+        XCTAssertTrue(start.waitForExistence(timeout: 30))
+        for _ in 0..<30 where !start.isEnabled { sleep(1) }
+        XCTAssertTrue(start.isEnabled)
     }
 
     /// Plays for a moment. The best run gets ahead of the others.
@@ -133,7 +148,7 @@ final class PlaceTests: XCTestCase {
         XCTAssertFalse(routes.isSelected)
         save("67-map-hills")
         app.buttons.matching(identifier: "place").firstMatch.tap()
-        XCTAssertTrue(app.buttons["Race"].waitForExistence(timeout: 30))
+        waitForRace(in: app)
         saveMap("68-hill")
         app.buttons["Race"].tap()
         race("69-hill-race", in: app)

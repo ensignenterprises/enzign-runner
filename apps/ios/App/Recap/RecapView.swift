@@ -29,10 +29,10 @@ struct RecapView: View {
 
 /// Apart from `RecapView`, so a loaded outline doesn't add everything up again.
 private struct RecapPage: View {
-    /// The outline of one run. Nil when it can't be shown.
+    /// The first outline that some runs have. Nil when none can be shown.
     private struct Drawing {
-        let run: UUID
-        let outline: RouteShape?
+        let runs: [UUID]
+        let outline: SharedOutline?
     }
 
     let recap: Recap
@@ -44,12 +44,12 @@ private struct RecapPage: View {
     private let format = RunFormat.current
 
     var body: some View {
-        let run = recap.outlineRun?.id
+        let runs = recap.outlineRuns.map(\.id)
         // Never the one of another period.
-        let own = drawing.flatMap { $0.run == run ? $0 : nil }
+        let own = drawing.flatMap { $0.runs == runs ? $0 : nil }
         let picture = recap.picture(outline: own?.outline)
         // Nothing to send without runs, or before the outline is there.
-        let finished = picture.count > 0 && (run == nil || own != nil) ? picture : nil
+        let finished = picture.count > 0 && (runs.isEmpty || own != nil) ? picture : nil
         ScrollView {
             VStack(spacing: 16) {
                 controls
@@ -69,10 +69,10 @@ private struct RecapPage: View {
                     .background(Theme.paper)
             }
         }
-        .task(id: run) {
-            guard let run, drawing?.run != run else { return }
-            let outline = await Self.outline(of: run, from: source)
-            if !Task.isCancelled { drawing = Drawing(run: run, outline: outline) }
+        .task(id: runs) {
+            guard !runs.isEmpty, drawing?.runs != runs else { return }
+            let outline = await Self.outline(of: runs, from: source)
+            if !Task.isCancelled { drawing = Drawing(runs: runs, outline: outline) }
         }
         .onChange(of: finished, initial: true) { _, finished in
             shared = finished.flatMap { picture in
@@ -107,8 +107,14 @@ private struct RecapPage: View {
         .accessibilityLabel(label)
     }
 
-    private nonisolated static func outline(of run: UUID, from source: any RunSource) async -> RouteShape? {
-        guard let recording = try? await source.routeOnly(of: run) else { return nil }
-        return await RouteShape.hiddenEnds(of: recording)
+    /// With the distances, because without them more of the ends is hidden.
+    private nonisolated static func outline(of runs: [UUID], from source: any RunSource) async -> SharedOutline? {
+        for run in runs {
+            guard !Task.isCancelled else { return nil }
+            if let recording = try? await source.movement(of: run), let outline = await SharedOutline.make(of: recording) {
+                return outline
+            }
+        }
+        return nil
     }
 }

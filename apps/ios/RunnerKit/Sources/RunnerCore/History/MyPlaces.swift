@@ -64,8 +64,9 @@ public struct MyPlaces: Equatable, Sendable {
                     removed.append(attempt)
                 } else {
                     kept.append(attempt)
-                    spots.append(RunChoices.Spot(runs: ids(id)))
                 }
+                // The name stays when the runs it was given to are taken out.
+                spots.append(RunChoices.Spot(runs: ids(id)))
             }
             guard kept.count + removed.count > 1, let attempts = Attempts(kept) else { continue }
             drafts.append((route, attempts, removed.sorted { $0.startedAt > $1.startedAt }, spots))
@@ -120,16 +121,14 @@ public struct MyPlaces: Equatable, Sendable {
     /// Leaves out a hill that is mostly part of a longer one, unless it was
     /// climbed often enough without the rest.
     private static func distinct(_ hills: [FoundPlaces.Hill]) -> [FoundPlaces.Hill] {
-        var kept: [(hill: FoundPlaces.Hill, tries: [UUID: FoundPlaces.Try])] = []
+        var kept: [(hill: FoundPlaces.Hill, runs: Set<UUID>)] = []
         for hill in hills.sorted(by: { $0.line.length > $1.line.length }) where hill.tries.count >= fewestClimbs {
+            // Going by the runs is quick, and rules out most other hills.
             let isPart = kept.contains { other in
-                let alone = hill.tries.count { own in
-                    guard let long = other.tries[own.run] else { return true }
-                    return min(own.end, long.end) - max(own.start, long.start) < 0.5 * (own.end - own.start)
-                }
-                return other.hill.activity == hill.activity && alone < fewestClimbs
+                other.hill.activity == hill.activity && hill.tries.count { !other.runs.contains($0.run) } < fewestClimbs
+                    && hill.line.shares(0.5 * hill.line.length, with: other.hill.line)
             }
-            if !isPart { kept.append((hill, Dictionary(hill.tries.map { ($0.run, $0) }) { first, _ in first })) }
+            if !isPart { kept.append((hill, Set(hill.tries.map(\.run)))) }
         }
         return kept.map(\.hill)
     }

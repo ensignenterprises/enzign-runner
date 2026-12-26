@@ -27,6 +27,12 @@ public struct RecapPicture: Equatable, Sendable {
     public let time: Double
     public let climb: Double?
     public let best: Best?
-    /// Make it with the phone's `PrivacyKey`, never with `RouteShape.whole`.
-    public let outline: RouteShape?
+    public let outline: SharedOutline?
+
+    /// Meters more than in all of the period before, which is the number next to
+    /// it. Nil while the period still runs and may catch up.
+    public var trend: Double? {
+        guard let meters, let previousMeters, current == nil || meters > previousMeters else { return nil }
+        return meters - previousMeters
+    }
 }

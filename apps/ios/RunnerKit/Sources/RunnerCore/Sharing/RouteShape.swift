@@ -1,7 +1,19 @@
 import Foundation
 
-/// The outline of a route for a shared picture. It has no coordinates or scale,
-/// and everything near the start and finish is left out.
+/// The only outline a shared picture takes. It can't be made without leaving out
+/// the start and finish, so nobody can pass a whole route by mistake.
+public struct SharedOutline: Equatable, Sendable {
+    public let shape: RouteShape
+
+    /// Nil when too little of the route is left to draw.
+    public init?(_ recording: RunRecording, key: PrivacyKey) {
+        guard let shape = RouteShape(recording, key: key) else { return nil }
+        self.shape = shape
+    }
+}
+
+/// The outline of a route, without coordinates or scale. A shared picture needs
+/// a `SharedOutline`.
 public struct RouteShape: Equatable, Sendable {
     public struct Point: Equatable, Sendable {
         /// From 0 to 1, left to right.
@@ -13,8 +25,9 @@ public struct RouteShape: Equatable, Sendable {
     /// Lines to draw. Hidden parts leave gaps between them.
     public let lines: [[Point]]
 
-    /// Returns nil when too little of the route is left to draw.
-    public init?(_ recording: RunRecording, key: PrivacyKey) {
+    /// Without everything near the start and finish. Returns nil when too little
+    /// of the route is left to draw.
+    init?(_ recording: RunRecording, key: PrivacyKey) {
         self.init(drawing: Self.visible(recording, key: key))
     }
 

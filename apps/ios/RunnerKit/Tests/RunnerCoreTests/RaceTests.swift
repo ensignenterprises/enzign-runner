@@ -97,6 +97,17 @@ extension Raced {
         #expect(abs(try #require(raced.positions(at: own.time(from: 0, to: 3000))[0].gap)) < 3)
     }
 
+    /// The clock ran on, so the time is lost right there and nowhere else.
+    @Test(arguments: [50.0, 400]) func aRestCountsWhereItWas(seconds: Double) throws {
+        let own = CourseRun(course: loop), raced = try race(own, [CourseRun(course: loop, rest: (2000, seconds))])
+        func gap(_ meters: Double) throws -> Double { try #require(raced.positions(at: own.time(from: 0, to: meters))[0].gap) }
+        let before = try [1900.0, 1940, 1960, 1975].map(gap), after = try [2025.0, 2040, 2060, 2100].map(gap)
+        #expect(before.allSatisfy { abs($0) < 4 } && after.allSatisfy { abs($0 - seconds) < 4 }, "\(before), \(after)")
+        // Its ring stands still too.
+        let places = [0.2, 0.5, 0.8].compactMap { raced.positions(at: own.time(from: 0, to: 2000) + $0 * seconds)[0].place?.distance }
+        #expect(places.count == 3 && places.allSatisfy { abs($0 - 2000) <= 20 }, "\(places)")
+    }
+
     @Test func aHiddenPartHidesRivalsToo() throws {
         let own = CourseRun(course: loop), recording = own.recording(), run = RunAnalysis(recording)
         let raced = try race(own, [CourseRun(course: loop, speed: 2.9)])
@@ -110,7 +121,7 @@ extension Raced {
         let own = CourseRun(course: loop), others = [CourseRun(course: loop, speed: 2.7), CourseRun(course: over, speed: 3.2)]
         let raced = try race(own, others, onHill: true), race = raced.race
         #expect(race.start > 250 && race.rivals.count == 2)
-        #expect(abs(race.end - race.start - own.time(from: 890, to: 1510)) < 12)
+        #expect(abs(race.end - race.start - own.time(from: 910, to: 1490)) < 12)
         #expect(raced.positions(at: race.start).allSatisfy { $0.gap == 0 && $0.place != nil })
         for (position, rival) in zip(raced.positions(at: race.end), race.rivals) {
             #expect(abs(try #require(position.gap) - (rival.attempt.time - (race.end - race.start))) < 3)
@@ -148,8 +159,23 @@ extension Raced {
             if before.count == 5 { jumps += zip(before, offsets).count { abs($0.x - $1.x) > 5 || abs($0.y - $1.y) > 5 } }
             before = offsets
         }
-        #expect(jumps < 60, "\(jumps)")
+        // Five times apart from one place, each label moves away and comes back.
+        #expect(jumps < 80, "\(jumps)")
         #expect(layout.offsets(for: []).isEmpty)
+    }
+
+    /// Everyone starts in one place. A label that stays far away after that
+    /// looks like it belongs to someone else.
+    @Test func labelsComeBackToTheirDots() {
+        var layout = TagLayout(), offsets: [TagLayout.Offset] = []
+        for spread in stride(from: 0.0, through: 120, by: 1) {
+            offsets = layout.offsets(for: (0..<5).map { TagLayout.Tag(x: 200, y: 600 - Double($0) * spread, width: 50, height: 19) })
+        }
+        #expect(offsets.allSatisfy { abs($0.y) < 30 }, "\(offsets)")
+    }
+
+    @Test func oneLabelIsAboveItsDot() {
+        var layout = TagLayout()
         #expect(layout.offsets(for: [.init(x: 0, y: 0, width: 10, height: 10)]).first?.x == 0)
     }
 }

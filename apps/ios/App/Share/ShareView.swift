@@ -25,7 +25,7 @@ struct ShareView: View {
     let loaded: RunModel.Loaded
     let format: RunFormat
     /// The route with the start and finish hidden.
-    @State private var route: RouteShape?
+    @State private var route: SharedOutline?
     @State private var isReady = false
     @State private var removed: Set<Part> = []
     @State private var picture: SharedPicture?
@@ -59,7 +59,7 @@ struct ShareView: View {
         .navigationBarTitleDisplayMode(.inline)
         .task {
             guard !isReady else { return }
-            route = await RouteShape.hiddenEnds(of: loaded.recording)
+            route = await SharedOutline.make(of: loaded.recording)
             isReady = true
             picture = SharedPicture(card)
         }
