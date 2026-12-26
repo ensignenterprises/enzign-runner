@@ -44,8 +44,9 @@ public struct RunHistory: Sendable {
         return climbs.isEmpty ? nil : climbs.reduce(0, +)
     }
 
-    public func records(_ choices: RunChoices) -> Records {
-        Records(runs.compactMap { run in
+    /// Runs and hikes each have their own.
+    public func records(_ choices: RunChoices, of activity: Activity = .run) -> Records {
+        Records(runs.filter { $0.activity == activity }.compactMap { run in
             guard let efforts = summaries[run.id]?.efforts else { return nil }
             return Records.Entry(
                 run: run.id, startedAt: run.startedAt,
@@ -55,22 +56,38 @@ public struct RunHistory: Sendable {
     }
 
     /// The efforts left out of the records, newest first, to bring them back.
-    public func rejected(_ choices: RunChoices) -> [Records.Record] {
-        runs.flatMap { run in
+    public func rejected(_ choices: RunChoices, of activity: Activity = .run) -> [Records.Record] {
+        runs.filter { $0.activity == activity }.flatMap { run in
             (summaries[run.id]?.efforts ?? []).filter { choices.isRejected(copies(of: run), over: $0.distance) }
                 .map { Records.Record(run: run.id, startedAt: run.startedAt, effort: $0) }
         }
     }
 
-    /// Hikes don't count here.
-    public var longestRun: HealthRun? {
-        runs.filter { $0.activity == .run && $0.distance ?? 0 > 0 }.max { $0.distance ?? 0 < $1.distance ?? 0 }
+    /// The run or hike that went the farthest.
+    public func longest(_ activity: Activity) -> (run: HealthRun, meters: Double)? {
+        most(activity) { $0.distance }.flatMap { $0.amount > 0 ? (run: $0.run, meters: $0.amount) : nil }
     }
 
-    /// The run or hike that climbed the most.
-    public var mostClimb: (run: HealthRun, meters: Double)? {
-        runs.compactMap { run in summaries[run.id]?.climb.map { (run: run, meters: $0) } }
-            .filter { $0.meters > 0 }.max { $0.meters < $1.meters }
+    /// The one that moved for the most seconds. A long lunch on a hike doesn't count.
+    public func longestTime(_ activity: Activity) -> (run: HealthRun, seconds: Double)? {
+        most(activity) { summaries[$0.id]?.movingTime }.flatMap { $0.amount > 0 ? (run: $0.run, seconds: $0.amount) : nil }
+    }
+
+    /// The one that climbed the most meters.
+    public func mostClimb(_ activity: Activity) -> (run: HealthRun, meters: Double)? {
+        most(activity) { summaries[$0.id]?.climb }.flatMap { $0.amount > 0 ? (run: $0.run, meters: $0.amount) : nil }
+    }
+
+    /// The one that got the highest above the sea, which can be below it.
+    public func highest(_ activity: Activity) -> (run: HealthRun, meters: Double)? {
+        most(activity) { summaries[$0.id]?.highest }.map { (run: $0.run, meters: $0.amount) }
+    }
+
+    /// The first of two equal ones holds it.
+    private func most(_ activity: Activity, _ amount: (HealthRun) -> Double?) -> (run: HealthRun, amount: Double)? {
+        runs.filter { $0.activity == activity }
+            .compactMap { run in amount(run).map { (run: run, amount: $0) } }
+            .max { ($0.amount, $1.run.startedAt) < ($1.amount, $0.run.startedAt) }
     }
 
     /// Runs and hikes together, as in the weekly goal.

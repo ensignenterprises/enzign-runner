@@ -13,7 +13,9 @@ final class HistoryModel {
     /// The best efforts without the rejected ones. Kept, because the home
     /// screen asks for them each time it draws.
     private(set) var records = Records([])
+    private(set) var hikeRecords = Records([])
     private(set) var rejected: [Records.Record] = []
+    private(set) var rejectedHikes: [Records.Record] = []
     /// What stands out about each run. Also kept, with the routes and hills.
     private(set) var findings = Findings(RunHistory(), places: MyPlaces(), records: Records([]), choices: RunChoices())
     /// When the app was opened or a run ended. The totals go by it.
@@ -229,7 +231,9 @@ final class HistoryModel {
     /// runs would hold up the screen.
     private func rank(comparing hasNewPlaces: Bool = true) {
         records = history.records(choices)
+        hikeRecords = history.records(choices, of: .hike)
         rejected = history.rejected(choices)
+        rejectedHikes = history.rejected(choices, of: .hike)
         findings = Findings(history, places: places, records: records, choices: choices)
         guard hasNewPlaces else { return }
         comparing?.cancel()

@@ -28,13 +28,15 @@ final class HomeTests: XCTestCase {
         markARace(records.element(boundBy: 4), in: app)
         rejectAndRestore(records, in: app)
 
-        records.element(boundBy: 3).tap()
+        app.buttons.matching(identifier: "record").matching(NSPredicate(format: "label == '5 km'")).firstMatch.tap()
         XCTAssertTrue(app.buttons["Share"].waitForExistence(timeout: 30))
         let record = app.buttons["Record over 5 km"]
         XCTAssertTrue(record.isSelected)
         saveMap("38-record-on-map")
         record.tap()
         XCTAssertFalse(record.isSelected)
+        app.navigationBars.buttons.element(boundBy: 0).tap()
+        seeHikeRecords(records, in: app)
     }
 
     @MainActor func testLargeTextStillFits() {
@@ -137,6 +139,43 @@ final class HomeTests: XCTestCase {
         sleep(1)
         XCTAssertFalse(wrong.exists)
         XCTAssertEqual(fastest.value as? String, before)
+    }
+
+    @MainActor private func seeHikeRecords(_ records: XCUIElementQuery, in app: XCUIApplication) {
+        let hikes = app.buttons["Hikes"], runs = app.buttons["Runs"]
+        XCTAssertTrue(hikes.waitForExistence(timeout: 10))
+        XCTAssertTrue(runs.isSelected)
+        XCTAssertTrue(app.buttons["Longest run"].exists)
+        hikes.tap()
+        XCTAssertTrue(hikes.isSelected)
+        XCTAssertFalse(runs.isSelected)
+        let first = records.element(boundBy: 0)
+        XCTAssertEqual(first.label, "1 km")
+        XCTAssertEqual((first.value as? String)?.hasPrefix("about "), true)
+        for name in ["Longest hike", "Longest moving time", "Most climbed", "Highest point"] {
+            XCTAssertTrue(app.buttons[name].exists, name)
+        }
+        save("39-hike-records")
+
+        // A hike is no race, but its record can be wrong.
+        first.press(forDuration: 1.2)
+        let wrong = app.buttons["Wrong"]
+        XCTAssertTrue(wrong.waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["Race"].exists)
+        wrong.tap()
+        sleep(1)
+        XCTAssertEqual(first.label, "1 mi")
+        // The list of wrong ones stays open from the runs.
+        let rejected = app.buttons.matching(identifier: "rejected").firstMatch
+        XCTAssertTrue(rejected.waitForExistence(timeout: 5))
+        rejected.tap()
+        sleep(1)
+        XCTAssertEqual(first.label, "1 km")
+
+        first.tap()
+        XCTAssertTrue(app.buttons["Share"].waitForExistence(timeout: 30))
+        XCTAssertTrue(app.buttons["Record over 1 km"].isSelected)
+        saveMap("39a-hike-record-on-map")
     }
 
     /// From the menu that a long press opens.

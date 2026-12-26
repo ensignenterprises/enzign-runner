@@ -1,8 +1,12 @@
-/// The fastest a run covered one distance.
+/// The fastest a run or hike covered one distance.
 public struct BestEffort: Codable, Hashable, Sendable {
-    /// The distances records are kept for: 400 m, 1 km, 1 mile, 5 km, 10 km,
-    /// half marathon and marathon.
-    public static let distances = [400, 1000, 1609.344, 5000, 10_000, 21_097.5, 42_195]
+    /// 400 m, 1 km, 1 mile, 5 km, 10 km, half marathon and marathon. Only these
+    /// make a run stand out. With more, nearly every run would hold a record.
+    public static let mainDistances = [400, 1000, 1609.344, 5000, 10_000, 21_097.5, 42_195]
+    /// The distances records are kept for.
+    public static let distances = (mainDistances + [500, 2000, 3000]).sorted()
+    /// Fewer for hikes, where a short stretch says little.
+    public static let hikeDistances = mainDistances.filter { $0 >= 1000 }
 
     /// Meters.
     public var distance: Double
@@ -16,15 +20,17 @@ public struct BestEffort: Codable, Hashable, Sendable {
 }
 
 extension RunAnalysis {
-    /// The best effort for each distance the run is long enough for. Leaves out
-    /// what can't be trusted, because one false record is worse than a missing
-    /// one: hikes, treadmills, stretched distances, drops that are steep or
-    /// unknown, and any part at a speed nobody runs.
-    public func bestEfforts(over distances: [Double] = BestEffort.distances) -> [BestEffort] {
-        guard activity == .run, !isIndoor, tracks.canPlaceDistance, let elevation = tracks.elevation,
+    /// The best effort for each distance the run or hike is long enough for.
+    /// Leaves out what can't be trusted, because one false record is worse than
+    /// a missing one: treadmills, stretched distances, drops that are steep or
+    /// unknown, and any part at a speed nobody runs or hikes.
+    ///
+    /// Without distances, it takes the ones records are kept for.
+    public func bestEfforts(over distances: [Double]? = nil) -> [BestEffort] {
+        guard !isIndoor, tracks.canPlaceDistance, let elevation = tracks.elevation,
               abs(tracks.distanceStretch - 1) <= 0.03 else { return [] }
-        let clock = RaceClock(tracks)
-        return distances.compactMap { distance in
+        let clock = RaceClock(tracks, activity: activity)
+        return (distances ?? (activity == .hike ? BestEffort.hikeDistances : BestEffort.distances)).compactMap { distance in
             // A run saved as 4.99 km isn't a 5 km.
             guard distance > 0, distance <= total.distance + 0.01 else { return nil }
             var best: BestEffort?
@@ -50,7 +56,7 @@ extension RunAnalysis {
 private struct RaceClock {
     private let times: [Double]
     private let meters: [Double]
-    /// Where a run moved faster than anyone can, such as in a car.
+    /// Where it moved faster than anyone can, such as in a car.
     private var tooFast: [Span] = []
 
     /// Just over the speed of the men's world record, in meters per second. The
@@ -60,7 +66,7 @@ private struct RaceClock {
         (5000, 6.65), (10_000, 6.4), (21_097, 6.2), (42_195, 5.9),
     ]
 
-    init(_ tracks: Tracks) {
+    init(_ tracks: Tracks, activity: Activity) {
         var times: [Double] = [], meters: [Double] = [], paused = 0.0
         var pauses = tracks.pauses[...]
         for (time, distance) in zip(tracks.distance.x, tracks.distance.y) {
@@ -78,8 +84,10 @@ private struct RaceClock {
         self.meters = meters
 
         // Each length has its own limit. A car in slow traffic is no faster
-        // than a sprinter, but nobody sprints for a kilometer.
-        for (length, speed) in Self.limits {
+        // than a sprinter, but nobody sprints for a kilometer. Half of a running
+        // record is still faster than any hike, and slower than most drives home.
+        for (length, record) in Self.limits {
+            let speed = activity == .hike ? record / 2 : record
             for start in stride(from: 0, through: (meters.last ?? 0) - length, by: min(20, length / 4)) where
                 time(from: start, to: start + length) * speed < length {
                 if let last = tooFast.last, last.start <= start, start <= last.end {

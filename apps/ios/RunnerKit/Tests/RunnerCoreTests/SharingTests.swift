@@ -62,7 +62,7 @@ import Testing
 
     @Test func namesRecordDistances() {
         let miles = RunFormat(units: .miles), kilometers = RunFormat(units: .kilometers)
-        let short = ["400 m", "1 km", "1 mi", "5 km", "10 km"]
+        let short = ["400 m", "500 m", "1 km", "1 mi", "2 km", "3 km", "5 km", "10 km"]
         #expect(BestEffort.distances.map(miles.recordDistance) == short + ["13.1 mi", "26.2 mi"])
         #expect(BestEffort.distances.map(kilometers.recordDistance) == short + ["21.1 km", "42.2 km"])
         let effort = BestEffort(distance: 5000, time: 1504, start: 0)

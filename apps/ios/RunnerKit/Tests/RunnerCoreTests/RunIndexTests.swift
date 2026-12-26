@@ -114,7 +114,7 @@ extension RunIndex {
         #expect(history.progress == .init(done: 3, total: 3))
         let run = RunAnalysis(recorded()), summary = try #require(history.summaries[health.list[0].id])
         #expect(summary.run == health.list[0] && summary.climb == run.total.gain && summary.hasRoute)
-        #expect(summary.movingTime == run.total.movingTime)
+        #expect(summary.movingTime == run.total.movingTime && summary.highest == run.highest && run.highest != nil)
         #expect(summary.efforts == run.bestEfforts() && !summary.efforts.isEmpty)
 
         await health.forgetReads()
@@ -140,7 +140,7 @@ extension RunIndex {
         await index.build(FakeHealth(0))
         let history = await index.history()
         #expect(history.progress.isFinished && history.records(RunChoices()).distances.isEmpty)
-        #expect(history.longestRun == nil && history.mostClimb == nil && history.oldest == nil)
+        #expect(history.longest(.run) == nil && history.mostClimb(.run) == nil && history.oldest == nil)
         #expect(history.biggestWeek() == nil && history.climb(in: DateInterval(start: today, duration: day)) == nil)
         #expect(await index.routes(of: [], hidingEnds: false).isEmpty)
     }
@@ -333,15 +333,15 @@ extension RunIndex {
             let data = try Data(contentsOf: folder.file(run))
             var entry = try #require(try JSONSerialization.jsonObject(with: data) as? [String: Any])
             var summary = try #require(entry["summary"] as? [String: Any])
-            for name in ["time", "heartRate", "hasTrace"] { summary[name] = nil }
+            for name in ["time", "heartRate", "hasTrace", "highest"] { summary[name] = nil }
             entry["summary"] = summary
             try JSONSerialization.data(withJSONObject: entry).write(to: folder.file(run))
         }
         let index = folder.index(version: 2), before = await index.history()
         #expect(before.summaries.count == 2 && !before.progress.isFinished)
-        #expect(before.summaries.values.allSatisfy { $0.hasTrace == nil && !$0.efforts.isEmpty })
+        #expect(before.summaries.values.allSatisfy { $0.hasTrace == nil && $0.highest == nil && !$0.efforts.isEmpty })
         await index.build(health)
-        #expect(await index.history().summaries.values.allSatisfy { $0.hasTrace == true && $0.time != nil })
+        #expect(await index.history().summaries.values.allSatisfy { $0.hasTrace == true && $0.time != nil && $0.highest != nil })
         #expect(try index.trace(of: health.list[0].id) != nil)
     }
 
@@ -616,7 +616,7 @@ extension RunIndex {
         for index in [index, folder.index()] {
             let history = await index.history()
             #expect(history.runs == Array(health.list.dropFirst()) && history.progress == .init(done: 2, total: 2))
-            #expect(history.records(RunChoices()).best(1000).count == 2 && history.mostClimb != nil)
+            #expect(history.records(RunChoices()).best(1000).count == 2 && history.mostClimb(.run) != nil)
             #expect(await index.routes(of: history.runs, hidingEnds: false).count == 2)
         }
         await health.forgetReads()
