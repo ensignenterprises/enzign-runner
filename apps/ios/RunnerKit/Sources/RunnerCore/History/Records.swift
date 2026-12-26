@@ -54,6 +54,9 @@ public struct Records: Equatable, Sendable {
         Array((records[distance] ?? []).prefix(count))
     }
 
+    /// Fastest first.
+    func all(_ distance: Double) -> [Record] { records[distance] ?? [] }
+
     /// 1 when a run holds the record. Nil when it has no effort there.
     public func rank(of run: UUID, over distance: Double) -> Int? {
         records[distance]?.firstIndex { $0.run == run }.map { $0 + 1 }

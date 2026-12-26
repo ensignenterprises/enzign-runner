@@ -1,8 +1,9 @@
 import Foundation
 
 /// What the owner decided about their runs: the weekly goal, which efforts were
-/// races and which records are wrong. Nothing here can be worked out again, so
-/// it is saved apart from the run index.
+/// races, which records are wrong, the names of routes and hills, and which
+/// runs aren't part of a route. Nothing here can be worked out again, so it is
+/// saved apart from the run index.
 ///
 /// Ask with every copy of a run, from `RunHistory.copies(of:)`. A choice made on
 /// one of them then still counts when another device's copy takes its place.
@@ -13,6 +14,8 @@ public struct RunChoices: Codable, Equatable, Sendable {
     /// still measured by GPS.
     private var races: Set<Records.Key> = []
     private var rejected: Set<Records.Key> = []
+    private var names: [PlaceName] = []
+    private var outOfRoute: Set<UUID> = []
 
     public init() {}
 
@@ -22,6 +25,8 @@ public struct RunChoices: Codable, Equatable, Sendable {
         goal = try? values.decode(WeeklyGoal.self, forKey: .goal)
         races = (try? values.decode(Set<Records.Key>.self, forKey: .races)) ?? []
         rejected = (try? values.decode(Set<Records.Key>.self, forKey: .rejected)) ?? []
+        names = (try? values.decode([PlaceName].self, forKey: .names)) ?? []
+        outOfRoute = (try? values.decode(Set<UUID>.self, forKey: .outOfRoute)) ?? []
     }
 
     public mutating func setGoal(meters: Double, on date: Date = .now) {
@@ -50,13 +55,97 @@ public struct RunChoices: Codable, Equatable, Sendable {
     public mutating func restore(_ copies: [HealthRun], over distance: Double) {
         rejected.subtract(copies.keys(over: distance))
     }
+
+    // MARK: Routes and hills
+
+    public func isOutOfRoute(_ copies: [HealthRun]) -> Bool {
+        !outOfRoute.isEmpty && !outOfRoute.isDisjoint(with: copies.everyID)
+    }
+
+    /// Takes a run out of its route, or puts it back. Always leave one in, or
+    /// the route is gone and nothing can be put back.
+    public mutating func take(_ copies: [HealthRun], outOfRoute isOut: Bool) {
+        if isOut { outOfRoute.formUnion(copies.everyID) } else { outOfRoute.subtract(copies.everyID) }
+    }
+
+    /// An empty name removes it.
+    public mutating func name(_ route: MyRoute, _ name: String) { set(name, for: route.naming) }
+    public mutating func name(_ hill: MyHill, _ name: String) { set(name, for: hill.naming) }
+
+    private mutating func set(_ name: String, for naming: Naming) {
+        names.removeAll { $0.id == naming.id }
+        let name = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !name.isEmpty else { return }
+        names.append(PlaceName(id: UUID(), name: name, spots: naming.spots.flatMap { spot in
+            spot.runs.map { PlaceName.Spot(run: $0, meters: spot.part.map { ($0.lowerBound + $0.upperBound) / 2 }) }
+        }))
+    }
+
+    /// The name of each place, given the runs that were there. A route or hill
+    /// can be found again from another run, so a name belongs to its runs and
+    /// goes to the place that has the most of them.
+    func names(for places: [[Spot]]) -> [Naming] {
+        var claims: [(votes: Int, name: Int, place: Int)] = []
+        for (index, name) in names.enumerated() {
+            let spots = Dictionary(grouping: name.spots, by: \.run)
+            for (place, all) in places.enumerated() {
+                let votes = all.count { spot in
+                    spot.runs.contains { run in (spots[run] ?? []).contains { $0.isAt(spot.part) } }
+                }
+                if votes > 0 { claims.append((votes, index, place)) }
+            }
+        }
+        // Of two names, the newer one.
+        claims.sort { ($0.votes, $0.name, $1.place) > ($1.votes, $1.name, $0.place) }
+        var naming = places.map { Naming(id: nil, name: nil, spots: $0) }, given: Set<Int> = []
+        for claim in claims where naming[claim.place].id == nil && !given.contains(claim.name) {
+            naming[claim.place].id = names[claim.name].id
+            naming[claim.place].name = names[claim.name].name
+            given.insert(claim.name)
+        }
+        return naming
+    }
+
+    /// One attempt on a route or hill, for finding its name.
+    struct Spot: Equatable, Sendable {
+        /// Every id the run has or had.
+        var runs: Set<UUID>
+        /// Meters from the start of the run. Nil for a route.
+        var part: ClosedRange<Double>?
+    }
+
+    /// What it takes to change the name of a place.
+    struct Naming: Equatable, Sendable {
+        var id: UUID?
+        var name: String?
+        var spots: [Spot]
+    }
+
+    private struct PlaceName: Codable, Equatable, Sendable {
+        struct Spot: Codable, Equatable, Sendable {
+            var run: UUID
+            /// The middle of a hill. Nil for a route.
+            var meters: Double?
+
+            func isAt(_ part: ClosedRange<Double>?) -> Bool {
+                guard let part, let meters else { return part == nil && meters == nil }
+                return part.contains(meters)
+            }
+        }
+
+        var id: UUID
+        var name: String
+        var spots: [Spot]
+    }
 }
 
 extension [HealthRun] {
-    /// A run recorded here gets a new id once Health has it. What was decided
-    /// about it before then still counts.
+    /// A run recorded here gets a new id once Health has it.
+    var everyID: Set<UUID> { Set(flatMap { [$0.id, $0.recordedID] }.compactMap { $0 }) }
+
+    /// What was decided about a run under its old id still counts.
     fileprivate func keys(over distance: Double) -> [Records.Key] {
-        flatMap { [$0.id, $0.recordedID] }.compactMap { $0 }.map { Records.Key(run: $0, distance: distance) }
+        everyID.map { Records.Key(run: $0, distance: distance) }
     }
 }
 

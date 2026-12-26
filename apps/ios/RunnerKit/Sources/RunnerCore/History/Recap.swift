@@ -1,0 +1,77 @@
+import Foundation
+
+/// One week, month or year to look back on.
+public struct Recap: Sendable {
+    public let period: Period
+    public let totals: PeriodTotals
+    /// The whole period before, not only up to the same day. Nil when there was
+    /// nothing then.
+    public let previousMeters: Double?
+    public let previousSpan: DateInterval?
+    /// Meters more than by the same point of the period before, or than all of
+    /// it once this one is over. Nil when there is nothing to compare with.
+    public let change: Double?
+    /// Meters. Nil when no run has a known climb.
+    public let climb: Double?
+    /// Nil when nothing stands out.
+    public let best: (run: HealthRun, finding: Finding)?
+    /// The run whose outline goes in the picture: the best one, or else the
+    /// longest with a route. Nil without routes.
+    public let outlineRun: HealthRun?
+    /// A day in the closest period before or after this one with runs, to move
+    /// there. Nil when there is none.
+    public let earlier: Date?
+    public let later: Date?
+
+    /// The week, month or year with a date in it.
+    public init(
+        _ period: Period, around date: Date, findings: Findings, now: Date = .now, calendar: Calendar = .current
+    ) {
+        let history = findings.history, runs = history.runs
+        self.period = period
+        let totals = PeriodTotals(period, of: runs, now: date, calendar: calendar), span = totals.span
+        self.totals = totals
+        func inside(_ span: DateInterval) -> [HealthRun] {
+            runs.filter { span.start <= $0.startedAt && $0.startedAt < span.end }
+        }
+        previousSpan = period.component.flatMap { calendar.dateInterval(of: $0, for: span.start.addingTimeInterval(-1)) }
+        let before = previousSpan.map(inside) ?? []
+        let previousMeters = PeriodTotals.distance(of: before).flatMap { $0 > 0 ? $0 : nil }
+        self.previousMeters = previousMeters
+        if now < span.end {
+            change = PeriodTotals(period, of: runs, now: now, calendar: calendar).change
+        } else {
+            change = totals.meters.flatMap { meters in previousMeters.map { meters - $0 } }
+        }
+        climb = history.climb(in: span)
+        let own = inside(span)
+        best = findings.best(of: own)
+        func hasRoute(_ run: HealthRun) -> Bool { history.summaries[run.id]?.hasRoute == true }
+        outlineRun = best.flatMap { hasRoute($0.run) ? $0.run : nil }
+            ?? own.filter(hasRoute).max { $0.distance ?? 0 < $1.distance ?? 0 }
+        earlier = period == .all ? nil : runs.first { $0.startedAt < span.start }?.startedAt
+        later = period == .all ? nil : runs.last { $0.startedAt >= span.end }?.startedAt ?? (now >= span.end ? now : nil)
+    }
+
+    /// What the shared picture shows: only numbers, and at most one outline with
+    /// its ends hidden.
+    public func picture(outline: RouteShape?) -> RecapPicture {
+        RecapPicture(
+            period: period, span: totals.span, meters: totals.meters, previousMeters: previousMeters, change: change,
+            bars: totals.bars.map { $0.meters ?? 0 }, count: totals.count, time: totals.time, climb: climb,
+            best: best.map { RecapPicture.Best($0.finding) }, outline: outline
+        )
+    }
+}
+
+extension RecapPicture.Best {
+    /// Leaves out which route or hill it was.
+    fileprivate init(_ finding: Finding) {
+        switch finding {
+        case .record(let record, let isRace): self = .record(record.effort, isRace: isRace)
+        case .route(_, let rank, let count): self = .route(rank: rank, count: count)
+        case .hill(_, let rank, let count): self = .hill(rank: rank, count: count)
+        case .calmerHeart(_, let lower): self = .calmerHeart(lower: lower)
+        }
+    }
+}

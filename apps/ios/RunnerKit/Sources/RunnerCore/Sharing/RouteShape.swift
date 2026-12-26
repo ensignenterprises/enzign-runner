@@ -34,6 +34,15 @@ public struct RouteShape: Equatable, Sendable {
         return RouteShape(drawing: lines.filter { $0.count >= 2 })
     }
 
+    /// The same for a route that is already on a map.
+    static func whole(_ lines: [[RouteTrack.Place]]) -> RouteShape? {
+        RouteShape(drawing: lines.map { line in
+            line.map {
+                RoutePoint(time: $0.time, latitude: $0.latitude, longitude: $0.longitude, altitude: 0, accuracy: 0, altitudeAccuracy: 0)
+            }
+        })
+    }
+
     private init?(drawing visible: [[RoutePoint]]) {
         let all = visible.flatMap { $0 }
         guard let west = all.map(\.longitude).min(), let east = all.map(\.longitude).max(),

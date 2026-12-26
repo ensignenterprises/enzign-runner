@@ -9,11 +9,7 @@ struct LightRoute: Codable, Equatable, Sendable {
     /// Each line as packed places, because there can be a million of them.
     private let lines: [Data]
 
-    /// Nil when there is no route to draw.
-    init?(_ recording: RunRecording, _ run: RunAnalysis) {
-        guard let track = RouteTrack(recording, run) else { return nil }
-        lines = Self.packed(track)
-    }
+    init(_ track: RouteTrack) { lines = Self.packed(track) }
 
     /// Nil when nothing is left to draw.
     var track: RouteTrack? { RouteTrack(lines: lines.map(Self.unpacked)) }

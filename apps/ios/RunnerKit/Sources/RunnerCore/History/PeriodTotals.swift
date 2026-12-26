@@ -82,7 +82,7 @@ public struct PeriodTotals: Equatable, Sendable {
 }
 
 extension Period {
-    fileprivate var component: Calendar.Component? {
+    var component: Calendar.Component? {
         switch self {
         case .week: .weekOfYear
         case .month: .month
