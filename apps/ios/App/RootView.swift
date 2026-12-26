@@ -75,6 +75,9 @@ struct RootView: View {
             // Stays, so it keeps its place in the list.
             ActivityView(model: activity, history: history)
                 .opacity(tab == .activity ? 1 : 0)
+                // Hiding alone leaves the parts that describe themselves to
+                // VoiceOver as one element, such as the bars.
+                .accessibilityElement(children: tab == .activity ? .contain : .ignore)
                 .accessibilityHidden(tab != .activity)
             // Apple sees which area a map shows, so it loads only when it's open.
             if tab == .map { VisitsView(model: map, history: history, activity: activity) }

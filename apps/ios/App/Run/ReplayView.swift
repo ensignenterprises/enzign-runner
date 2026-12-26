@@ -168,13 +168,17 @@ struct ReplayView: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
             if !rivals.isEmpty {
                 VStack(alignment: .trailing, spacing: 2) {
-                    ForEach(rivals) { rival in RivalGap(date: dates[rival.id] ?? "", gap: rival.gap, format: format) }
+                    ForEach(rivals) { rival in
+                        if showsRivals {
+                            RivalGap(date: dates[rival.id] ?? "", gap: rival.gap, format: format)
+                        } else {
+                            // Keeps its place, so the map doesn't jump.
+                            Text(verbatim: " ").font(.subheadline).accessibilityHidden(true)
+                        }
+                    }
                 }
                 // Four larger lines would leave no room for the map.
                 .dynamicTypeSize(...DynamicTypeSize.accessibility1)
-                // Keeps its place, so the map doesn't jump.
-                .opacity(showsRivals ? 1 : 0)
-                .accessibilityHidden(!showsRivals)
             }
         }
     }

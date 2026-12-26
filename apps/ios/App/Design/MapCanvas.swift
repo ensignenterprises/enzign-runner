@@ -186,9 +186,15 @@ struct MapCanvas: UIViewRepresentable {
                 guard share != overlay.share else { continue }
                 overlay.share = share
                 guard let renderer = map.renderer(for: overlay) as? MKPolylineRenderer else { continue }
-                renderer.strokeEnd = share
+                Self.draw(upTo: share, with: renderer)
                 renderer.setNeedsDisplay()
             }
+        }
+
+        private static func draw(upTo share: CGFloat, with renderer: MKPolylineRenderer) {
+            renderer.strokeEnd = share
+            // Even none of a line still leaves its round end.
+            renderer.alpha = share > 0 ? 1 : 0
         }
 
         private static func overlay(for line: Line) -> any MKOverlay {
@@ -208,7 +214,7 @@ struct MapCanvas: UIViewRepresentable {
             let renderer: MKOverlayPathRenderer
             if let one = overlay as? RouteLine {
                 let part = MKPolylineRenderer(polyline: one)
-                part.strokeEnd = one.share
+                Self.draw(upTo: one.share, with: part)
                 renderer = part
             } else if let many = overlay as? MKMultiPolyline {
                 renderer = MKMultiPolylineRenderer(multiPolyline: many)
