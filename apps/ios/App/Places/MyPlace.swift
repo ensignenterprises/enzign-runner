@@ -56,6 +56,16 @@ enum MyPlace: Identifiable, Equatable {
         }
     }
 
+    /// GPS decides where a hill's lines are crossed, which can be a few seconds
+    /// off. A route's time is the one on the run page.
+    func time(_ seconds: Double, _ format: RunFormat) -> String {
+        (isHill ? "~" : "") + format.duration(seconds)
+    }
+
+    func spokenTime(_ seconds: Double, _ format: RunFormat) -> String {
+        (isHill ? "about " : "") + format.spokenDuration(seconds)
+    }
+
     /// The name, or else the distance.
     func title(_ format: RunFormat) -> String { name ?? distance(format) }
 }

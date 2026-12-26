@@ -29,7 +29,7 @@ struct AttemptList: View {
     }
 
     private func row(_ attempt: Attempt, of run: HealthRun) -> some View {
-        let line = AttemptLine(attempt: attempt, rank: place.attempts.rank(of: attempt), format: format)
+        let line = AttemptLine(place: place, attempt: attempt, rank: place.attempts.rank(of: attempt), format: format)
         return NavigationLink(value: Page.run(run, hidesEnds: hidesEnds)) { line }
             .buttonStyle(.plain)
             .accessibilityLabel(line.name)
@@ -44,7 +44,7 @@ struct AttemptList: View {
     }
 
     private func removedRow(_ attempt: Attempt, of run: HealthRun) -> some View {
-        let line = AttemptLine(attempt: attempt, rank: nil, format: format)
+        let line = AttemptLine(place: place, attempt: attempt, rank: nil, format: format)
         return Button { history.take(run, outOfRoute: false) } label: { line.opacity(0.7) }
             .buttonStyle(.plain)
             .accessibilityLabel("Put back \(line.name)")
@@ -54,6 +54,7 @@ struct AttemptList: View {
 }
 
 private struct AttemptLine: View {
+    let place: MyPlace
     let attempt: Attempt
     /// Nil for one that was taken out, which can be put back.
     let rank: Int?
@@ -77,7 +78,7 @@ private struct AttemptLine: View {
                 if !readings.isEmpty {
                     Text(readings.joined(separator: "  ")).font(.footnote).foregroundStyle(Theme.muted)
                 }
-                Text(format.duration(attempt.time))
+                Text(place.time(attempt.time, format))
             }
         }
         .font(.subheadline)
@@ -98,6 +99,6 @@ private struct AttemptLine: View {
 
     /// Everything but the date, to read aloud.
     var details: String {
-        ([rank.map { "Rank \($0)" }, format.spokenDuration(attempt.time)].compactMap { $0 } + readings).joined(separator: ", ")
+        ([rank.map { "Rank \($0)" }, place.spokenTime(attempt.time, format)].compactMap { $0 } + readings).joined(separator: ", ")
     }
 }

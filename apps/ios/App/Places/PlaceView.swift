@@ -49,7 +49,7 @@ struct PlaceView: View {
         } content: {
             VStack(alignment: .leading, spacing: 20) {
                 PlaceHeader(place: place, format: format)
-                AttemptChart(attempts: place.attempts, format: format)
+                AttemptChart(place: place, format: format)
                 AttemptList(place: place, history: history, hidesEnds: hidesEnds, format: format)
             }
             .padding(.horizontal, 20)
@@ -110,9 +110,9 @@ private struct PlaceHeader: View {
                 row { details }.foregroundStyle(Theme.muted)
             }
             row {
-                figure("trophy", "Best", format.duration(attempts.best.time))
-                figure("repeat", "Usual", format.duration(attempts.usual))
-                figure("history", "Latest", format.duration(attempts.latest.time))
+                figure("trophy", "Best", place.time(attempts.best.time, format))
+                figure("repeat", "Usual", place.time(attempts.usual, format))
+                figure("history", "Latest", place.time(attempts.latest.time, format))
             }
             .foregroundStyle(Theme.ink)
         }

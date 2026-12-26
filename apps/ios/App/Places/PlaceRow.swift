@@ -32,7 +32,7 @@ struct PlaceRow: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
                 VStack(alignment: isStacked ? .leading : .trailing, spacing: 2) {
                     Figure(icon: "hash", label: "Attempts", value: "\(place.attempts.count)")
-                    Figure(icon: "trophy", label: "Best", value: format.duration(place.attempts.best.time))
+                    Figure(icon: "trophy", label: "Best", value: place.time(place.attempts.best.time, format))
                 }
             }
         }
@@ -56,7 +56,7 @@ struct PlaceRow: View {
     }
 
     private var spoken: String {
-        let best = "best \(format.spokenDuration(place.attempts.best.time))"
+        let best = "best \(place.spokenTime(place.attempts.best.time, format))"
         return ([details, "attempts: \(place.attempts.count)", best]).filter { !$0.isEmpty }.joined(separator: ", ")
     }
 }

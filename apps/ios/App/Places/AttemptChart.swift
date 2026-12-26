@@ -4,9 +4,11 @@ import SwiftUI
 /// A dot for every attempt over time. A ring is the best one, and the bright
 /// dot the latest.
 struct AttemptChart: View {
-    let attempts: Attempts
+    let place: MyPlace
     let format: RunFormat
     @State private var value = AttemptDots.Value.time
+
+    private var attempts: Attempts { place.attempts }
 
     var body: some View {
         let hasHeart = AttemptDots(attempts, by: .heartRate) != nil
@@ -59,13 +61,13 @@ struct AttemptChart: View {
             }
             Path { path in
                 for dot in dots.dots {
-                    let middle = place(of: dot, in: size)
+                    let middle = position(of: dot, in: size)
                     path.addEllipse(in: CGRect(x: middle.x - 4, y: middle.y - 4, width: 8, height: 8))
                 }
             }
             .fill(Theme.lineStrong)
             ForEach(dots.dots.filter { $0.id == attempts.best.run || $0.id == attempts.latest.run }) { dot in
-                let middle = place(of: dot, in: size)
+                let middle = position(of: dot, in: size)
                 Circle()
                     .fill(dot.id == attempts.latest.run ? Theme.ink : Theme.paper)
                     .overlay { Circle().stroke(Theme.ink, lineWidth: 2) }
@@ -79,7 +81,7 @@ struct AttemptChart: View {
     /// Room for half a dot.
     private static let edge: CGFloat = 7
 
-    private func place(of dot: AttemptDots.Dot, in size: CGSize) -> CGPoint {
+    private func position(of dot: AttemptDots.Dot, in size: CGSize) -> CGPoint {
         CGPoint(
             x: Self.edge + CGFloat(dot.x) * (size.width - 2 * Self.edge),
             y: Self.edge + CGFloat(dot.y) * (size.height - 2 * Self.edge)
@@ -87,11 +89,11 @@ struct AttemptChart: View {
     }
 
     private func text(_ number: Double, _ value: AttemptDots.Value) -> String {
-        value == .time ? format.duration(number) : format.heartRate(number)
+        value == .time ? place.time(number, format) : format.heartRate(number)
     }
 
     private func spoken(_ dots: AttemptDots) -> String {
-        let ends = [dots.top, dots.bottom].map { dots.value == .time ? format.spokenDuration($0) : format.heartRate($0) }
+        let ends = [dots.top, dots.bottom].map { dots.value == .time ? place.spokenTime($0, format) : format.heartRate($0) }
         return "\(dots.dots.count) from \(dots.from.label) to \(dots.to.label), between \(ends[0]) and \(ends[1])"
     }
 }
