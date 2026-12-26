@@ -333,7 +333,7 @@ extension RunIndex {
             let data = try Data(contentsOf: folder.file(run))
             var entry = try #require(try JSONSerialization.jsonObject(with: data) as? [String: Any])
             var summary = try #require(entry["summary"] as? [String: Any])
-            for name in ["time", "heartRate", "hasTrace", "highest"] { summary[name] = nil }
+            for name in ["time", "heartRate", "hasTrace", "highest", "hasRide"] { summary[name] = nil }
             entry["summary"] = summary
             try JSONSerialization.data(withJSONObject: entry).write(to: folder.file(run))
         }
@@ -341,7 +341,7 @@ extension RunIndex {
         #expect(before.summaries.count == 2 && !before.progress.isFinished)
         #expect(before.summaries.values.allSatisfy { $0.hasTrace == nil && $0.highest == nil && !$0.efforts.isEmpty })
         await index.build(health)
-        #expect(await index.history().summaries.values.allSatisfy { $0.hasTrace == true && $0.time != nil && $0.highest != nil })
+        #expect(await index.history().summaries.values.allSatisfy { $0.hasTrace == true && $0.time != nil && $0.highest != nil && $0.hasRide == false })
         #expect(try index.trace(of: health.list[0].id) != nil)
     }
 

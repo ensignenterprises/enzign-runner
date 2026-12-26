@@ -15,7 +15,7 @@ private func date(_ month: Int, _ day: Int) -> Date {
 
 @Suite struct RunHistoryTests {
     /// Runs with a distance and a climb, newest first.
-    private func history(_ parts: [(Activity, Date, meters: Double?, climb: Double?)]) -> RunHistory {
+    private func history(_ parts: [(Activity, Date, meters: Double?, climb: Double?)], hasRide: Bool? = false) -> RunHistory {
         var history = RunHistory()
         for (activity, startedAt, meters, climb) in parts {
             let run = HealthRun(id: UUID(), activity: activity, startedAt: startedAt, time: 1800, distance: meters, weather: nil)
@@ -23,7 +23,7 @@ private func date(_ month: Int, _ day: Int) -> Date {
             history.summaries[run.id] = RunSummary(
                 run: run, climb: climb, highest: climb.map { $0 + 200 }, movingTime: 1800 - (climb ?? 0),
                 efforts: [BestEffort(distance: 400, time: 100 + (meters ?? 0) / 1000, start: 0)],
-                hasRoute: false, time: 1800, heartRate: nil, hasTrace: false, version: 1,
+                hasRoute: false, time: 1800, heartRate: nil, hasTrace: false, hasRide: hasRide, version: 1,
                 ends: nil, isIndoor: false, readAt: startedAt
             )
         }
@@ -83,6 +83,20 @@ private func date(_ month: Int, _ day: Int) -> Date {
         let history = history([(.run, date(12, 23), nil, nil)])
         #expect(history.longest(.run) == nil && history.mostClimb(.run) == nil && history.highest(.run) == nil)
         #expect(history.longest(.hike) == nil && history.longestTime(.hike) == nil)
+    }
+
+    @Test func aDriveHomeIsNotTheBiggest() {
+        for activity in Activity.allCases {
+            let history = history([(activity, date(12, 23), 36_000, 700)], hasRide: true)
+            #expect(history.longest(activity) == nil && history.longestTime(activity) == nil)
+            #expect(history.mostClimb(activity) == nil && history.highest(activity) == nil)
+        }
+    }
+
+    @Test func unknownRestsAreNoMovingTime() {
+        let history = history([(.run, date(12, 23), 5000, 40), (.hike, date(12, 21), 9000, 400)], hasRide: nil)
+        #expect(history.longestTime(.run) != nil && history.longestTime(.hike) == nil)
+        #expect(history.longest(.hike)?.meters == 9000)
     }
 
     @Test func aPlaceBelowTheSeaCanBeTheHighest() {

@@ -139,6 +139,20 @@ import Testing
         ])
         #expect(efforts(hike, over: [5000]).isEmpty)
         #expect(abs((efforts(hike, over: [1000]).first?.speed ?? 0) - 1.2) < 0.1)
+        #expect(RunAnalysis(hike.recording()).hasRide == true)
+    }
+
+    @Test func aJogOrAJumpIsNoRide() {
+        var hike = SyntheticRun(activity: .hike, legs: [
+            .init(meters: 3000, grade: 0, speed: 1.2), .init(meters: 300, grade: 0, speed: 4.2), .init(meters: 3000, grade: 0, speed: 1.2),
+        ]).recording()
+        #expect(RunAnalysis(hike).hasRide == false)
+        hike.distance[300].amount += 57
+        hike.totalDistance = 6357
+        #expect(RunAnalysis(hike).hasRide == false)
+        // Only the total is known.
+        (hike.distance, hike.route) = ([], [])
+        #expect(RunAnalysis(hike).hasRide == nil)
     }
 
     @Test func wobblyGPSAloneStillHasHikeRecords() {

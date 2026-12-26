@@ -46,6 +46,12 @@ extension RunAnalysis {
         }
     }
 
+    /// Whether a kilometer or more was faster than anyone runs or hikes, such as
+    /// the drive home. Nil when only the total distance is known.
+    var hasRide: Bool? {
+        tracks.canPlaceDistance ? RaceClock(tracks, activity: activity).hasRide : nil
+    }
+
     /// The part of the run where an effort was.
     public func stretch(of effort: BestEffort) -> Stretch {
         tracks.stretch(from: effort.start, to: min(effort.end, total.end))
@@ -111,6 +117,8 @@ private struct RaceClock {
     func time(from start: Double, to end: Double) -> Double {
         reached(end) - left(start)
     }
+
+    var hasRide: Bool { tooFast.contains { $0.end - $0.start >= 1000 } }
 
     func isTooFast(from start: Double, to end: Double) -> Bool {
         tooFast.contains { $0.start < end && $0.end > start }

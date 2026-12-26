@@ -121,6 +121,15 @@ import Testing
         #expect(RunAnalysis(flat).highest == nil)
     }
 
+    @Test func oneBadReadingAtAnEndIsNotTheHighest() throws {
+        let level = SyntheticRun(legs: [.init(meters: 3000, grade: 0, speed: 3)]).recording()
+        for index in [level.route.startIndex, level.route.endIndex - 1] {
+            var recording = level
+            recording.route[index].altitude += 28
+            #expect(abs(try #require(RunAnalysis(recording).highest) - 100) < 2)
+        }
+    }
+
     @Test func hikingUsesTheWalkingCost() throws {
         var hike = mountain.recording()
         hike.energy = []

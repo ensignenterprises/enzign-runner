@@ -68,9 +68,12 @@ public struct RunHistory: Sendable {
         most(activity) { $0.distance }.flatMap { $0.amount > 0 ? (run: $0.run, meters: $0.amount) : nil }
     }
 
-    /// The one that moved for the most seconds. A long lunch on a hike doesn't count.
+    /// The one that moved for the most seconds. A long lunch on a hike doesn't
+    /// count, so this leaves out hikes that don't tell when they rested.
     public func longestTime(_ activity: Activity) -> (run: HealthRun, seconds: Double)? {
-        most(activity) { summaries[$0.id]?.movingTime }.flatMap { $0.amount > 0 ? (run: $0.run, seconds: $0.amount) : nil }
+        most(activity) { run in
+            summaries[run.id].flatMap { activity == .hike && $0.hasRide == nil ? nil : $0.movingTime }
+        }.flatMap { $0.amount > 0 ? (run: $0.run, seconds: $0.amount) : nil }
     }
 
     /// The one that climbed the most meters.
@@ -83,9 +86,10 @@ public struct RunHistory: Sendable {
         most(activity) { summaries[$0.id]?.highest }.map { (run: $0.run, meters: $0.amount) }
     }
 
-    /// The first of two equal ones holds it.
+    /// The first of two equal ones holds it. One with a drive home in it would
+    /// win everything, so it doesn't count.
     private func most(_ activity: Activity, _ amount: (HealthRun) -> Double?) -> (run: HealthRun, amount: Double)? {
-        runs.filter { $0.activity == activity }
+        runs.filter { $0.activity == activity && summaries[$0.id]?.hasRide != true }
             .compactMap { run in amount(run).map { (run: run, amount: $0) } }
             .max { ($0.amount, $1.run.startedAt) < ($1.amount, $0.run.startedAt) }
     }

@@ -32,6 +32,9 @@ public struct RunSummary: Codable, Equatable, Sendable {
     let heartRate: Double?
     /// Whether there is a `RunTrace` to compare with other runs.
     let hasTrace: Bool?
+    /// Whether a part of it was in a car or the like. Nil when nothing says how
+    /// it moved, and in a summary from before version 3.
+    let hasRide: Bool?
 
     var version: Int
     /// Nil when the phone's privacy key couldn't be read.
@@ -57,7 +60,7 @@ public struct RunSummary: Codable, Equatable, Sendable {
         let summary = RunSummary(
             run: run, climb: analysis.total.gain, highest: analysis.highest, movingTime: analysis.total.movingTime,
             efforts: analysis.bestEfforts(), hasRoute: route != nil, time: analysis.total.time,
-            heartRate: analysis.total.averageHeartRate, hasTrace: trace != nil, version: version,
+            heartRate: analysis.total.averageHeartRate, hasTrace: trace != nil, hasRide: analysis.hasRide, version: version,
             ends: route == nil ? Ends() : key.map { Ends(recording, key: $0) }, isIndoor: recording.isIndoor, readAt: now
         )
         return Parts(summary: summary, route: route, trace: trace)

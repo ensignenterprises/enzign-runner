@@ -104,7 +104,8 @@ private struct RecordStrip: View {
     @Environment(\.dynamicTypeSize) private var textSize
 
     var body: some View {
-        let records = model.records.distances.isEmpty ? model.hikeRecords : model.records
+        let hasRuns = model.history.runs.contains { $0.activity == .run }
+        let records = hasRuns ? model.records : model.hikeRecords
         let shown = records.distances.filter { BestEffort.mainDistances.contains($0) }.suffix(4)
             .compactMap { records.best($0, count: 1).first }
         // Without any, this is still the way to the longest and highest, and to
