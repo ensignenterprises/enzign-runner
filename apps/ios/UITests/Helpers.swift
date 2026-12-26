@@ -17,6 +17,12 @@ extension XCTestCase {
         XCTAssertFalse(reading.exists)
     }
 
+    /// While a replay plays, a tap can take a moment to show.
+    @MainActor func waitUntil(_ what: String, _ isTrue: () -> Bool) {
+        for _ in 0..<20 where !isTrue() { usleep(500_000) }
+        XCTAssertTrue(isTrue(), what)
+    }
+
     /// Saves to the folder CI uploads, when there is one.
     @MainActor func save(_ name: String) {
         guard let folder = ProcessInfo.processInfo.environment["SCREENSHOTS"] else { return }

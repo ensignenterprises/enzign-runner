@@ -119,6 +119,20 @@ public struct RouteTrack: Equatable, Sendable {
         }
     }
 
+    /// A line in pieces that meet, each about `meters` long. A replay changes
+    /// only the piece the runner is on, because a map that has to redraw the
+    /// whole route for every frame falls behind.
+    public static func pieces(_ line: [Place], every meters: Double) -> [[Place]] {
+        guard let first = line.first, line.count > 1 else { return [] }
+        var pieces = [[first]]
+        for (index, place) in line.enumerated().dropFirst() {
+            pieces[pieces.count - 1].append(place)
+            let isFull = place.distance - (pieces[pieces.count - 1].first?.distance ?? 0) >= meters
+            if isFull, index < line.count - 1 { pieces.append([place]) }
+        }
+        return pieces
+    }
+
     /// Fewer points for drawing: none is further than `tolerance` meters from
     /// the line that is left.
     public static func simplified(_ line: [Place], tolerance: Double = 3) -> [Place] {

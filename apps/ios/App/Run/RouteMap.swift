@@ -18,6 +18,8 @@ struct RouteMap: Sendable {
     let replay: RunReplay?
     /// The route with fewer points, for drawing.
     private let outline: [[RouteTrack.Place]]
+    /// The same in short pieces, for the line that grows during a replay.
+    private let pieces: [[RouteTrack.Place]]
     private let activity: Activity
 
     /// Nil without a route. With a key, the area around the start and finish
@@ -29,7 +31,11 @@ struct RouteMap: Sendable {
             RouteShading(track, points: run.points) { metric.value(at: $0) }.map { Shading(metric: metric, route: $0) }
         }
         replay = RunReplay(track, run)
-        outline = track.lines.map { RouteTrack.simplified($0) }
+        let outline = track.lines.map { RouteTrack.simplified($0) }
+        self.outline = outline
+        // At most about 60, so an all-day hike doesn't become hundreds of lines.
+        let length = max(200, run.total.distance / 60)
+        pieces = outline.flatMap { RouteTrack.pieces($0, every: length) }
         activity = recording.activity
     }
 
@@ -62,7 +68,7 @@ struct RouteMap: Sendable {
     /// such as one hill, only of that.
     func lines(upTo distance: Double, along part: [[RouteTrack.Place]]?) -> [MapCanvas.Line] {
         [casing, whole(Theme.lineStrong)]
-            + (part ?? outline).map { MapCanvas.Line(places: $0, color: Theme.ink, end: distance) }
+            + (part ?? pieces).map { MapCanvas.Line(places: $0, color: Theme.ink, end: distance) }
     }
 
     /// The start, a hike's rests and highest point, and where the runner is.

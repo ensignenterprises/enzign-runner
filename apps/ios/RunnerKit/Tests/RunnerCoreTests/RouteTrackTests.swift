@@ -115,6 +115,17 @@ private func draw(_ recording: RunRecording) -> RouteTrack? { RouteTrack(recordi
         }
     }
 
+    @Test func cutsALineIntoPiecesThatMeet() throws {
+        let line = RouteTrack.simplified(try #require(draw(bend.recording())).lines[0])
+        let pieces = RouteTrack.pieces(line, every: 200)
+        #expect(pieces.count > 8 && pieces.count <= 15)
+        #expect(pieces.allSatisfy { $0.count > 1 })
+        for (a, b) in zip(pieces, pieces.dropFirst()) { #expect(a.last == b.first) }
+        #expect(pieces[0] + pieces.dropFirst().flatMap { $0.dropFirst() } == line)
+        #expect(RouteTrack.pieces(line, every: .infinity) == [line])
+        #expect(RouteTrack.pieces([line[0]], every: 200).isEmpty)
+    }
+
     @Test func marksRestsAndTheTopOfAHike() throws {
         let recording = SyntheticRun(
             activity: .hike,

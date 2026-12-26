@@ -21,8 +21,8 @@ final class PlaceTests: XCTestCase {
         race("61-race", in: app)
         let rivals = app.buttons["Past runs"]
         rivals.tap()
-        XCTAssertFalse(rivals.isSelected)
-        XCTAssertFalse(gaps(in: app).firstMatch.exists)
+        waitUntil("Past runs is off") { !rivals.isSelected }
+        waitUntil("No gaps are left") { !gaps(in: app).firstMatch.exists }
         save("62-race-alone")
         app.buttons["Close"].tap()
         XCTAssertTrue(findings.element(boundBy: 0).waitForExistence(timeout: 10))
