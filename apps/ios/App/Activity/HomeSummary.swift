@@ -13,8 +13,8 @@ struct HomeSummary: View {
         let week = sums(.week), totals = period == .week ? week : sums(period)
         VStack(alignment: .leading, spacing: 16) {
             header(totals)
-            PeriodBars(period: period, totals: totals, now: model.now, format: format)
-            figures(totals)
+            PeriodBars(period: period, bars: totals.bars, current: totals.current(at: model.now), format: format)
+            PeriodFigures(count: totals.count, climb: model.history.climb(in: totals.span), time: totals.time, format: format)
             goal(week)
             RecordStrip(model: model, format: format)
         }
@@ -36,59 +36,32 @@ struct HomeSummary: View {
             ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8)) : AnyLayout(HStackLayout(spacing: 8))
         return layout {
             VStack(alignment: .leading, spacing: 0) {
-                BigDistance(meters: totals.meters, format: format, sum: period.spoken)
+                // Everything together has no recap, so that opens the year.
+                NavigationLink(value: Page.recap(period == .all ? .year : period)) {
+                    BigDistance(meters: totals.meters, format: format, sum: period.spoken).contentShape(.rect)
+                }
+                .buttonStyle(.plain)
+                .accessibilityHint("Opens the recap")
+                .accessibilityIdentifier("recap")
                 change(totals.change)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-            HStack(spacing: 4) {
-                ForEach(Period.allCases, id: \.self) { choice in periodButton(choice) }
-            }
+            PeriodSwitch(choices: Period.allCases, period: $period)
         }
-    }
-
-    private func periodButton(_ choice: Period) -> some View {
-        let isOn = choice == period
-        return Button { period = choice } label: {
-            Text(choice.letter)
-                .foregroundStyle(isOn ? Theme.ink : Theme.muted)
-                .frame(minWidth: 40, minHeight: 44)
-                .background(isOn ? Theme.surface : .clear, in: .rect(cornerRadius: 8))
-                .contentShape(.rect)
-        }
-        .buttonStyle(.plain)
-        .accessibilityLabel(choice.name)
-        .accessibilityAddTraits(isOn ? .isSelected : [])
     }
 
     /// Against the same point of the period before. Keeps its place while
     /// there is nothing to compare with, so the bars don't jump.
     private func change(_ meters: Double?) -> some View {
-        let change = meters ?? 0, isEven = abs(change) < format.units.length / 20
+        let change = meters ?? 0
         return Figure(
-            icon: isEven ? "move-right" : change > 0 ? "trending-up" : "trending-down",
+            icon: format.trendIcon(change),
             label: "\(change < 0 ? "Less" : "More") than by this point of the \(period.name.lowercased()) before",
             value: format.total(abs(change))
         )
         .font(.subheadline)
         .foregroundStyle(Theme.muted)
         .opacity(meters == nil ? 0 : 1)
-    }
-
-    private func figures(_ totals: PeriodTotals) -> some View {
-        let layout = textSize.isAccessibilitySize
-            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4)) : AnyLayout(HStackLayout(spacing: 8))
-        return layout {
-            Figure(icon: "hash", label: "Runs and hikes", value: "\(totals.count)")
-                .frame(maxWidth: .infinity, alignment: .leading)
-            if let climb = model.history.climb(in: totals.span) {
-                Figure(icon: "mountain", label: "Climbed", value: format.height(climb))
-                    .frame(maxWidth: .infinity, alignment: .leading)
-            }
-            Figure(icon: "clock", label: "Time", value: format.totalDuration(totals.time))
-                .frame(maxWidth: .infinity, alignment: .leading)
-        }
-        .font(.subheadline)
-        .foregroundStyle(Theme.ink)
     }
 
     // MARK: The goal
@@ -120,39 +93,6 @@ struct HomeSummary: View {
         } else {
             IconToggle(icon: "target", label: "Set a weekly goal", isOn: false) { isSettingGoal = true }
         }
-    }
-}
-
-private struct PeriodBars: View {
-    let period: Period
-    let totals: PeriodTotals
-    let now: Date
-    let format: RunFormat
-
-    var body: some View {
-        let longest = max(totals.bars.compactMap(\.meters).max() ?? 0, 1)
-        let current = totals.bars.last { $0.id <= now }?.id
-        HStack(alignment: .bottom, spacing: 8) {
-            ForEach(totals.bars) { bar in
-                UnevenRoundedRectangle(topLeadingRadius: 4, topTrailingRadius: 4)
-                    .fill(bar.id == current ? Theme.ink : Theme.lineStrong)
-                    // A single year would be one huge block.
-                    .frame(maxWidth: 64)
-                    .frame(height: max(2, 84 * (bar.meters ?? 0) / longest))
-            }
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .frame(height: 84, alignment: .bottom)
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel("Distance over time")
-        .accessibilityValue(spoken)
-    }
-
-    private var spoken: String {
-        totals.bars.compactMap { bar in
-            guard let meters = bar.meters, meters > 0 else { return nil }
-            return "\(bar.id.formatted(period.barName)) \(format.total(meters))"
-        }.joined(separator: ", ")
     }
 }
 
@@ -207,30 +147,5 @@ private struct RecordStrip: View {
 
     private func spoken(_ record: Records.Record) -> String {
         "\(format.recordDistance(record.effort.distance)) \(format.spokenRecordTime(record.effort, isRace: isRace(record)))"
-    }
-}
-
-extension Period {
-    fileprivate var letter: String { String(name.prefix(1)) }
-
-    fileprivate var name: String {
-        switch self {
-        case .week: "Week"
-        case .month: "Month"
-        case .year: "Year"
-        case .all: "All"
-        }
-    }
-
-    fileprivate var spoken: String { self == .all ? "Everything" : "This \(name.lowercased())" }
-
-    /// What tells one bar from the next.
-    fileprivate var barName: Date.FormatStyle {
-        switch self {
-        case .week: Date.FormatStyle().weekday(.wide)
-        case .month: Date.FormatStyle().month(.wide).day()
-        case .year: Date.FormatStyle().month(.wide)
-        case .all: Date.FormatStyle().year()
-        }
     }
 }

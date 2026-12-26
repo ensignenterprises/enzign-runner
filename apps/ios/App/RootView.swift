@@ -8,6 +8,8 @@ enum Page: Hashable {
     case run(HealthRun, effort: BestEffort? = nil, hidesEnds: Bool = false)
     case records
     case place(PlaceID, hidesEnds: Bool)
+    /// It opens on the current week, month or year.
+    case recap(Period)
 }
 
 private enum RootTab { case activity, map }
@@ -35,6 +37,8 @@ struct RootView: View {
                         RecordsView(model: history)
                     case .place(let id, let hidesEnds):
                         PlaceView(id: id, history: history, source: activity.source, hidesEnds: hidesEnds)
+                    case .recap(let period):
+                        RecapView(period, history: history, source: activity.source)
                     }
                 }
         }

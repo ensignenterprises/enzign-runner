@@ -18,6 +18,7 @@ final class HomeTests: XCTestCase {
             XCTAssertTrue(period.isSelected)
             save("32-home-\(name.lowercased())")
         }
+        lookBack(in: app)
         app.buttons["Week"].tap()
         setGoal(in: app)
 
@@ -52,6 +53,49 @@ final class HomeTests: XCTestCase {
         records.tap()
         XCTAssertTrue(app.buttons.matching(identifier: "record").firstMatch.waitForExistence(timeout: 10))
         save("43-records-large-text")
+
+        app.navigationBars.buttons.element(boundBy: 0).tap()
+        let recap = app.buttons["recap"]
+        XCTAssertTrue(recap.waitForExistence(timeout: 10))
+        for _ in 0..<4 where !recap.isHittable { app.swipeDown() }
+        recap.tap()
+        let send = app.buttons["Send"]
+        XCTAssertTrue(send.waitForExistence(timeout: 30))
+        save("78-recap-large-text")
+        XCTAssertTrue(app.descendants(matching: .any)["best"].exists)
+        send.tap()
+        sleep(2)
+        save("79-recap-send")
+    }
+
+    /// From the sum of everything, which opens this year.
+    @MainActor private func lookBack(in app: XCUIApplication) {
+        app.buttons["recap"].tap()
+        let send = app.buttons["Send"], earlier = app.buttons["Earlier"], later = app.buttons["Later"]
+        XCTAssertTrue(send.waitForExistence(timeout: 30))
+        XCTAssertTrue(app.buttons["Year"].isSelected)
+        XCTAssertFalse(app.maps.firstMatch.exists)
+        let before = NSPredicate(format: "label CONTAINS 'the year before'")
+        XCTAssertTrue(app.descendants(matching: .any).matching(before).firstMatch.exists)
+        // The best of the year is a record from training, so its time is an estimate.
+        let best = app.descendants(matching: .any)["best"].firstMatch
+        XCTAssertEqual((best.value as? String)?.hasPrefix("about "), true)
+        save("74-recap-year")
+
+        XCTAssertFalse(later.isEnabled)
+        earlier.tap()
+        XCTAssertTrue(send.waitForExistence(timeout: 10))
+        XCTAssertTrue(later.isEnabled)
+        save("75-recap-year-before")
+        later.tap()
+        for name in ["Month", "Week"] {
+            app.buttons[name].tap()
+            XCTAssertTrue(app.buttons[name].isSelected)
+            XCTAssertTrue(send.waitForExistence(timeout: 10))
+            save("\(name == "Month" ? 76 : 77)-recap-\(name.lowercased())")
+        }
+        app.navigationBars.buttons.element(boundBy: 0).tap()
+        XCTAssertTrue(app.buttons["Records"].waitForExistence(timeout: 10))
     }
 
     @MainActor private func setGoal(in app: XCUIApplication) {

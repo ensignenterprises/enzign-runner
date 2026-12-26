@@ -176,12 +176,14 @@ private func date(_ year: Int, _ month: Int, _ day: Int) -> Date {
         #expect(year.totals.meters == 15_000 && year.totals.count == 2 && year.totals.time == 3600 && year.totals.bars.count == 12)
         // All of last year is shown, but the year isn't over yet.
         #expect(year.previousMeters == 9000 && year.change == 10_000)
-        #expect(year.previousSpan?.start == calendar.date(from: DateComponents(year: 2025)))
         #expect(year.climb == nil && year.best == nil && year.outlineRun == nil)
         #expect(year.earlier == date(2025, 12, 28) && year.later == nil)
+        // The bar of this month is lit, and in a year that is over none is.
+        #expect(year.picture(outline: nil).current == calendar.date(from: DateComponents(year: 2026, month: 12)))
 
         let last = Recap(.year, around: date(2025, 2, 1), findings: findings, now: date(2026, 12, 25), calendar: calendar)
         #expect(last.totals.meters == 9000 && last.previousMeters == nil && last.change == nil)
+        #expect(last.picture(outline: nil).current == nil)
         #expect(last.earlier == date(2023, 5, 1) && last.later == date(2026, 3, 5))
         let first = Recap(.year, around: date(2023, 2, 1), findings: findings, now: date(2026, 12, 25), calendar: calendar)
         #expect(first.earlier == nil && first.later == date(2025, 6, 1))
@@ -202,27 +204,90 @@ private func date(_ year: Int, _ month: Int, _ day: Int) -> Date {
             #expect(recap.picture(outline: nil).best == nil)
         }
         let unknown = Recap(.week, around: date(2026, 12, 25), findings: findings([(date(2026, 12, 24), nil)]), now: date(2026, 12, 25), calendar: calendar)
-        #expect(unknown.totals.meters == nil && unknown.picture(outline: nil).bars.reduce(0, +) == 0)
+        #expect(unknown.totals.meters == nil && unknown.picture(outline: nil).bars.compactMap(\.meters).allSatisfy { $0 == 0 })
+    }
+}
+
+/// Nothing in the picture may tell where someone runs, or lives.
+@Suite struct RecapPrivacyTests {
+    /// Five runs of the same loop and its hill, so all kinds of findings have a
+    /// name and a place to give away.
+    private func runs(name: String, east: Double = 0) throws -> CourseHistory {
+        let loop = SyntheticCourse.loop
+        let course = SyntheticCourse(corners: loop.corners.map { ($0.east + east, $0.north) }, hills: loop.hills)
+        var runs = try CourseHistory((0..<5).map { CourseRun(course: course, speed: 2.8 + 0.1 * Double($0), seed: UInt64($0)) })
+        let places = try runs.places()
+        runs.choices.name(places.routes[0], name)
+        runs.choices.name(places.hills[0], name)
+        return runs
     }
 
-    /// Goes through everything in the picture and finds no name, id or place.
-    @Test func thePictureTellsNoPlaces() throws {
-        var runs = try CourseHistory((0..<5).map { CourseRun(course: .loop, speed: 2.8 + 0.1 * Double($0), seed: UInt64($0)) })
-        let places = try runs.places()
-        runs.choices.name(places.routes[0], "Secret loop")
-        runs.choices.name(places.hills[0], "Secret hill")
-        for run in runs.history.runs { for distance in BestEffort.distances { runs.choices.reject([run], over: distance) } }
-        let findings = try runs.findings()
-        let recap = Recap(.year, around: runs.history.runs[0].startedAt, findings: findings, now: runs.history.runs[0].startedAt, calendar: calendar)
-        #expect(recap.best?.run == runs.history.runs[0] && recap.outlineRun == runs.history.runs[0] && recap.climb != nil)
+    /// Its best finding is a record, a rank on the route or a rank on the hill.
+    private func recap(_ runs: CourseHistory, without rejected: Int) throws -> Recap {
+        var runs = runs
+        let newest = runs.history.runs[0]
+        for run in runs.history.runs {
+            if rejected > 0 { for distance in BestEffort.distances { runs.choices.reject([run], over: distance) } }
+            if rejected > 1 { runs.choices.take([run], outOfRoute: true) }
+        }
+        return Recap(.year, around: newest.startedAt, findings: try runs.findings(), now: newest.startedAt, calendar: calendar)
+    }
+
+    private func outline(_ recap: Recap, _ runs: CourseHistory) throws -> (recording: RunRecording, shape: RouteShape) {
         let recording = try #require(recap.outlineRun.flatMap { runs.recordings[$0.id] })
-        let outline = try #require(RouteShape(recording, key: PrivacyKey(value: 7)))
-        let picture = recap.picture(outline: outline)
-        #expect(picture.best == .route(rank: 1, count: 5) && picture.outline == outline)
+        return (recording, try #require(RouteShape(recording, key: PrivacyKey(value: 7))))
+    }
+
+    @Test(arguments: 0...2) func thePictureTellsNoPlaces(rejected: Int) throws {
+        let runs = try runs(name: "Secret loop"), recap = try recap(runs, without: rejected)
+        #expect(recap.best?.run == runs.history.runs[0] && recap.outlineRun == runs.history.runs[0] && recap.climb != nil)
+        let (recording, shape) = try outline(recap, runs), picture = recap.picture(outline: shape)
+        switch picture.best {
+        case .record: #expect(rejected == 0)
+        case .route(let rank, let count): #expect(rejected == 1 && rank == 1 && count == 5)
+        case .hill(let rank, let count): #expect(rejected == 2 && rank == 1 && count == 5)
+        case .calmerHeart, nil: Issue.record("\(picture)")
+        }
+
+        var numbers: [Double] = []
         func check(_ value: Any) {
             #expect(!(value is String) && !(value is UUID) && !(value is RouteTrack.Place) && !(value is RoutePoint))
+            if let number = value as? Double { numbers.append(number) }
             for child in Mirror(reflecting: value).children { check(child.value) }
         }
         check(picture)
+        #expect(numbers.count > 100)
+        let latitudes = recording.route.map(\.latitude), longitudes = recording.route.map(\.longitude)
+        for (low, high) in [(latitudes.min(), latitudes.max()), (longitudes.min(), longitudes.max())] {
+            let area = (try #require(low))...(try #require(high))
+            #expect(!numbers.contains { area.contains($0) })
+        }
+    }
+
+    /// Whatever the picture shows can't depend on where the runs were.
+    @Test(arguments: 0...2) func theSameRunsInAnotherTownGiveTheSamePicture(rejected: Int) throws {
+        let here = try recap(runs(name: "Home"), without: rejected).picture(outline: nil)
+        let there = try recap(runs(name: "Away", east: 300_000), without: rejected).picture(outline: nil)
+        #expect(here.best != nil && here == there)
+    }
+
+    @Test func theOutlineHidesTheEndsLikeOtherPictures() throws {
+        let runs = try runs(name: "Home"), recap = try recap(runs, without: 0), (recording, shape) = try outline(recap, runs)
+        #expect(recap.picture(outline: shape).outline == shape && shape != RouteShape.whole(recording))
+        let home = try #require(recording.route.first)
+        let drawn = RouteShape.visible(recording, key: PrivacyKey(value: 7)).joined()
+        #expect(try #require(drawn.map { $0.distance(to: home) }.min()) >= 200)
+        // Nothing is drawn unless someone asks for it with a key.
+        #expect(recap.picture(outline: nil).outline == nil)
+    }
+
+    /// Half a climb would look like all of it.
+    @Test func waitsUntilEveryRunWasRead() throws {
+        var history = try runs(name: "Home").history
+        history.progress = RunHistory.Progress(done: 4, total: 5)
+        let findings = Findings(history, places: MyPlaces(), records: history.records(RunChoices()), choices: RunChoices())
+        let newest = history.runs[0].startedAt
+        let picture = Recap(.year, around: newest, findings: findings, now: newest, calendar: calendar).picture(outline: nil)
+        #expect(picture.count == 5 && picture.meters != nil && picture.climb == nil && picture.best == nil)
     }
 }

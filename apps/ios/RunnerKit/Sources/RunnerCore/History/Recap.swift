@@ -7,13 +7,13 @@ public struct Recap: Sendable {
     /// The whole period before, not only up to the same day. Nil when there was
     /// nothing then.
     public let previousMeters: Double?
-    public let previousSpan: DateInterval?
     /// Meters more than by the same point of the period before, or than all of
     /// it once this one is over. Nil when there is nothing to compare with.
     public let change: Double?
-    /// Meters. Nil when no run has a known climb.
+    /// Meters. Nil when no run has a known climb, and until every run was read,
+    /// because a part of it would look like all of it.
     public let climb: Double?
-    /// Nil when nothing stands out.
+    /// Nil when nothing stands out, and until every run was read.
     public let best: (run: HealthRun, finding: Finding)?
     /// The run whose outline goes in the picture: the best one, or else the
     /// longest with a route. Nil without routes.
@@ -22,6 +22,7 @@ public struct Recap: Sendable {
     /// there. Nil when there is none.
     public let earlier: Date?
     public let later: Date?
+    private let current: Date?
 
     /// The week, month or year with a date in it.
     public init(
@@ -34,7 +35,7 @@ public struct Recap: Sendable {
         func inside(_ span: DateInterval) -> [HealthRun] {
             runs.filter { span.start <= $0.startedAt && $0.startedAt < span.end }
         }
-        previousSpan = period.component.flatMap { calendar.dateInterval(of: $0, for: span.start.addingTimeInterval(-1)) }
+        let previousSpan = period.component.flatMap { calendar.dateInterval(of: $0, for: span.start.addingTimeInterval(-1)) }
         let before = previousSpan.map(inside) ?? []
         let previousMeters = PeriodTotals.distance(of: before).flatMap { $0 > 0 ? $0 : nil }
         self.previousMeters = previousMeters
@@ -43,9 +44,10 @@ public struct Recap: Sendable {
         } else {
             change = totals.meters.flatMap { meters in previousMeters.map { meters - $0 } }
         }
-        climb = history.climb(in: span)
-        let own = inside(span)
-        best = findings.best(of: own)
+        current = totals.current(at: now)
+        let own = inside(span), isRead = history.progress.isFinished
+        climb = isRead ? history.climb(in: span) : nil
+        best = isRead ? findings.best(of: own) : nil
         func hasRoute(_ run: HealthRun) -> Bool { history.summaries[run.id]?.hasRoute == true }
         outlineRun = best.flatMap { hasRoute($0.run) ? $0.run : nil }
             ?? own.filter(hasRoute).max { $0.distance ?? 0 < $1.distance ?? 0 }
@@ -58,15 +60,15 @@ public struct Recap: Sendable {
     public func picture(outline: RouteShape?) -> RecapPicture {
         RecapPicture(
             period: period, span: totals.span, meters: totals.meters, previousMeters: previousMeters, change: change,
-            bars: totals.bars.map { $0.meters ?? 0 }, count: totals.count, time: totals.time, climb: climb,
+            bars: totals.bars, current: current, count: totals.count, time: totals.time, climb: climb,
             best: best.map { RecapPicture.Best($0.finding) }, outline: outline
         )
     }
 }
 
 extension RecapPicture.Best {
-    /// Leaves out which route or hill it was.
-    fileprivate init(_ finding: Finding) {
+    /// Leaves out which run, route or hill it was.
+    public init(_ finding: Finding) {
         switch finding {
         case .record(let record, let isRace): self = .record(record.effort, isRace: isRace)
         case .route(_, let rank, let count): self = .route(rank: rank, count: count)

@@ -39,11 +39,12 @@ struct BigDistance: View {
     let format: RunFormat
     /// What several runs add up to, such as "This week". Only read aloud.
     var sum: String?
+    var size: CGFloat = 54
 
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: 6) {
             Text(meters.map(sum == nil ? format.distanceNumber : format.totalNumber) ?? "–")
-                .font(.system(size: 54, weight: .medium, design: .serif))
+                .font(.system(size: size, weight: .medium, design: .serif))
                 .monospacedDigit()
             Text(format.units.symbol).font(Theme.serif(.title3)).foregroundStyle(Theme.muted)
         }

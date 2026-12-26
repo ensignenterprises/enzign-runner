@@ -18,8 +18,10 @@ public struct RecapPicture: Equatable, Sendable {
     /// All of the period before.
     public let previousMeters: Double?
     public let change: Double?
-    /// Meters for each day, week or month.
-    public let bars: [Double]
+    /// The distance of each day, week or month.
+    public let bars: [PeriodTotals.Bar]
+    /// The bar of today. Nil when the period is over.
+    public let current: Date?
     public let count: Int
     /// Running seconds.
     public let time: Double
