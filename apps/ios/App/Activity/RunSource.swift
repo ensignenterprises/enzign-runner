@@ -11,7 +11,7 @@ protocol RunSource: Sendable {
     /// list isn't complete while nobody was asked for Health access yet.
     func everyRun() async throws -> (runs: [HealthRun], isComplete: Bool)
     func recording(of id: UUID) async throws -> RunRecording
-    /// Where and how far, for the run index.
+    /// Where, how far and the heart rate, for the run index.
     func movement(of id: UUID) async throws -> RunRecording
     func routeOnly(of id: UUID) async throws -> RunRecording
 }

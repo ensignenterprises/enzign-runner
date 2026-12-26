@@ -31,6 +31,14 @@ private func between(_ a: Double, _ b: Double) -> Double {
         #expect(between(camera.heading, 0) < 1)
     }
 
+    /// A hill is played as slowly as a whole run, so it is seen from as close,
+    /// however long the run around it was.
+    @Test func seesAShortPartFromCloseBy() throws {
+        let replay = try replay(CourseRun(course: .loop.laps(4)).recording())
+        #expect(abs(ChaseCamera(replay).meters - 4 * SyntheticCourse.loop.length / 6) < 10)
+        #expect(ChaseCamera(replay, over: 400).meters == 600)
+    }
+
     @Test func turnsTheShortWayAroundNorth() throws {
         let replay = try replay(straight.recording())
         var camera = ChaseCamera(replay)
@@ -126,6 +134,15 @@ private func between(_ a: Double, _ b: Double) -> Double {
         #expect(try #require(ElevationStrip(RunAnalysis(recording))).lines.count == 2)
         for index in recording.route.indices { recording.route[index].altitudeAccuracy = -1 }
         #expect(ElevationStrip(RunAnalysis(recording)) == nil)
+    }
+
+    @Test func showsOnlyOneHill() throws {
+        let run = RunAnalysis(straight.recording()), middle = run.total.time / 2
+        let line = try #require(ElevationStrip(run, from: middle, to: middle + 200)?.lines.first)
+        // It fills the whole width and height again.
+        #expect(line.first?.y == 1 && line.last?.y == 0)
+        #expect((line.first?.x ?? 1) < 0.05 && (line.last?.x ?? 0) > 0.95 && line.allSatisfy { 0...1 ~= $0.x })
+        #expect(ElevationStrip(run, from: middle, to: middle) == nil)
     }
 }
 

@@ -12,7 +12,7 @@ public actor RunIndex {
         public init() {}
     }
 
-    /// What is saved for each run, apart from its route.
+    /// What is saved for each run, apart from where it went.
     private struct Entry: Codable {
         var summary: RunSummary?
         /// Failed reads since the last good one, with this version.
@@ -87,8 +87,10 @@ public actor RunIndex {
         guard entries[run.id] == nil, let old = run.recordedID, !ids.contains(old), var entry = entries[old] else { return }
         entry.summary?.run = run
         // The old files stay until the new ones are complete.
-        try? FileManager.default.removeItem(at: file(run.id, Self.route))
-        try? FileManager.default.copyItem(at: file(old, Self.route), to: file(run.id, Self.route))
+        for type in [Self.route, Self.trace] {
+            try? FileManager.default.removeItem(at: file(run.id, type))
+            try? FileManager.default.copyItem(at: file(old, type), to: file(run.id, type))
+        }
         entries[run.id] = entry
         try? entryFile(run.id).write(entry)
         remove(old)
@@ -127,7 +129,7 @@ public actor RunIndex {
 
     private func remove(_ id: UUID) {
         entries[id] = nil
-        for type in [Self.entry, Self.route] { try? FileManager.default.removeItem(at: file(id, type)) }
+        for type in [Self.entry, Self.route, Self.trace] { try? FileManager.default.removeItem(at: file(id, type)) }
     }
 
     /// Goes by the files, so it also finds damaged ones.
@@ -175,7 +177,7 @@ public actor RunIndex {
                 // A cancelled read can end early without an error.
                 try Task.checkCancellation()
                 let made = await Self.summary(of: run, from: recording, key: key, version: version, at: start)
-                if keep(made.summary, made.route) {
+                if keep(made) {
                     readAgain(entries.filter { $0.value.summary?.lacksRoute == true && !tried.contains($0.key) }.map(\.key))
                 }
                 failuresInARow = 0
@@ -199,7 +201,7 @@ public actor RunIndex {
     /// Off the actor, because an all-day hike takes a while.
     private nonisolated static func summary(
         of run: HealthRun, from recording: RunRecording, key: PrivacyKey?, version: Int, at now: Date
-    ) async -> (summary: RunSummary, route: LightRoute?) {
+    ) async -> RunSummary.Parts {
         RunSummary.make(run, from: recording, key: key, version: version, at: now)
     }
 
@@ -258,19 +260,20 @@ public actor RunIndex {
 
     /// Whether a route turned up so late that a watch can't be the reason, but
     /// only that Health may show routes now.
-    private func keep(_ summary: RunSummary, _ route: LightRoute?) -> Bool {
+    private func keep(_ parts: RunSummary.Parts) -> Bool {
+        var summary = parts.summary
         // It can get a new id or disappear while it is being read.
         guard let run = current(summary.run) else {
             remove(summary.run.id)
             return false
         }
-        var summary = summary
         if run.id != summary.run.id { summary.run = run }
         let old = entries[run.id]
         if old?.summary?.saysTheSame(as: summary) != true { revision += 1 }
         let entry = Entry(summary: summary, firstSeen: old?.firstSeen ?? summary.readAt, version: version)
         entries[run.id] = entry
-        if let route { try? routeFile(run.id).write(route) }
+        if let route = parts.route { try? routeFile(run.id).write(route) }
+        if let trace = parts.trace { try? traceFile(run.id).write(trace) }
         try? entryFile(run.id).write(entry)
         choose()
         // One that is read again for this very reason has no version.
@@ -284,7 +287,7 @@ public actor RunIndex {
 
     // MARK: Routes
 
-    /// The routes of some runs for a `VisitMap`, in the same order. Leaves out
+    /// The routes of some runs, for a `VisitMap` or a route or hill, in the same order. Leaves out
     /// runs without one, and with `hidingEnds` also what is near the start and
     /// finish of any run, whether it is one of these or not.
     public nonisolated func routes(of runs: [HealthRun], hidingEnds: Bool) async -> [(id: UUID, track: RouteTrack)] {
@@ -319,8 +322,14 @@ public actor RunIndex {
         return entries.values.flatMap { $0.summary?.ends?.areas ?? [] }
     }
 
+    /// The way a run went, to compare it with others. Nil when the file is lost;
+    /// then ask to read the run again. Throws when it can't be read right now.
+    nonisolated func trace(of id: UUID) throws -> RunTrace? {
+        if case .value(let trace) = try traceFile(id).read() { trace } else { nil }
+    }
+
     /// The summary is still shown until then.
-    private func readAgain(_ ids: [UUID]) {
+    func readAgain(_ ids: [UUID]) {
         for id in ids {
             guard var entry = entries[id] else { continue }
             entry.summary?.version = 0
@@ -333,6 +342,7 @@ public actor RunIndex {
 
     private static let entry = "json"
     private static let route = "route"
+    private static let trace = "trace"
 
     /// Damaged files are the same as missing ones: the run is read again.
     private func load() {
@@ -371,6 +381,7 @@ public actor RunIndex {
     }
 
     private nonisolated func routeFile(_ id: UUID) -> SavedFile<LightRoute> { SavedFile(url: file(id, Self.route)) }
+    private nonisolated func traceFile(_ id: UUID) -> SavedFile<RunTrace> { SavedFile(url: file(id, Self.trace)) }
     private func entryFile(_ id: UUID) -> SavedFile<Entry> { SavedFile(url: file(id, Self.entry)) }
     private var listFile: SavedFile<[HealthRun]> {
         SavedFile(url: folder.appendingPathComponent(Self.list).appendingPathExtension(Self.entry))

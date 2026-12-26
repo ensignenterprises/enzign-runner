@@ -7,7 +7,7 @@ struct ShareCard: View {
 
     let run: RunAnalysis
     let startedAt: Date
-    let route: RouteShape?
+    let route: SharedOutline?
     let weather: Weather?
     let showsHills: Bool
     let format: RunFormat
@@ -20,7 +20,7 @@ struct ShareCard: View {
                 Text(startedAt, format: Theme.date).foregroundStyle(Theme.muted)
             }
             if let route {
-                RouteView(shape: route, lineWidth: 2.5).frame(height: 190).padding(.vertical, 8)
+                RouteView(shape: route.shape, lineWidth: 2.5).frame(height: 190).padding(.vertical, 8)
             }
             HStack {
                 Figure(icon: "clock", label: "Time", value: format.duration(run.total.time))

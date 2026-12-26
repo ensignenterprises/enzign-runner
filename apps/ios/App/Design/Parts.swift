@@ -39,11 +39,12 @@ struct BigDistance: View {
     let format: RunFormat
     /// What several runs add up to, such as "This week". Only read aloud.
     var sum: String?
+    var size: CGFloat = 54
 
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: 6) {
             Text(meters.map(sum == nil ? format.distanceNumber : format.totalNumber) ?? "–")
-                .font(.system(size: 54, weight: .medium, design: .serif))
+                .font(.system(size: size, weight: .medium, design: .serif))
                 .monospacedDigit()
             Text(format.units.symbol).font(Theme.serif(.title3)).foregroundStyle(Theme.muted)
         }
@@ -87,6 +88,8 @@ struct IconToggle: View {
     var body: some View {
         Button(action: action) {
             Icon(icon)
+                // A larger icon would leave its button.
+                .dynamicTypeSize(...DynamicTypeSize.accessibility1)
                 .foregroundStyle(isOn ? Theme.ink : Theme.muted)
                 .frame(width: 44, height: 44)
                 .background(isOn ? Theme.surface : .clear, in: .rect(cornerRadius: 8))
@@ -119,6 +122,40 @@ struct MapToggle: View {
         .buttonStyle(.plain)
         .accessibilityLabel(label)
         .accessibilityAddTraits(isOn == true ? .isSelected : [])
+    }
+}
+
+/// The look of a small button that says something about a run.
+struct Chip: View {
+    let icon: String
+    let text: String
+    var isOn = true
+
+    var body: some View {
+        HStack(spacing: 8) {
+            Icon(icon, size: 16)
+            Text(text).monospacedDigit()
+        }
+        .font(.subheadline)
+        .foregroundStyle(isOn ? Theme.ink : Theme.muted)
+        .padding(.horizontal, 12)
+        .frame(minHeight: 44)
+        .background(isOn ? Theme.surface : .clear, in: .rect(cornerRadius: 8))
+        .overlay { RoundedRectangle(cornerRadius: 8).stroke(isOn ? Theme.lineStrong : Theme.line) }
+    }
+}
+
+/// A round button at the right of the bar. iOS 26 puts toolbar buttons in a
+/// glass capsule, which cuts off the circle.
+struct RoundBarItem<Content: View>: ToolbarContent {
+    @ViewBuilder let content: Content
+
+    var body: some ToolbarContent {
+        if #available(iOS 26, *) {
+            ToolbarItem(placement: .topBarTrailing) { content }.sharedBackgroundVisibility(.hidden)
+        } else {
+            ToolbarItem(placement: .topBarTrailing) { content }
+        }
     }
 }
 

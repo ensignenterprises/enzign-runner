@@ -324,6 +324,27 @@ extension RunIndex {
         #expect(await health.reads.count == 3)
     }
 
+    /// Summaries from before routes and hills know less, but still show.
+    @Test func aSummaryFromTheFirstVersionStillShows() async throws {
+        let health = FakeHealth(2)
+        await folder.index().update(with: health.list, isComplete: true)
+        await folder.index().build(health)
+        for run in health.list {
+            let data = try Data(contentsOf: folder.file(run))
+            var entry = try #require(try JSONSerialization.jsonObject(with: data) as? [String: Any])
+            var summary = try #require(entry["summary"] as? [String: Any])
+            for name in ["time", "heartRate", "hasTrace"] { summary[name] = nil }
+            entry["summary"] = summary
+            try JSONSerialization.data(withJSONObject: entry).write(to: folder.file(run))
+        }
+        let index = folder.index(version: 2), before = await index.history()
+        #expect(before.summaries.count == 2 && !before.progress.isFinished)
+        #expect(before.summaries.values.allSatisfy { $0.hasTrace == nil && !$0.efforts.isEmpty })
+        await index.build(health)
+        #expect(await index.history().summaries.values.allSatisfy { $0.hasTrace == true && $0.time != nil })
+        #expect(try index.trace(of: health.list[0].id) != nil)
+    }
+
     @Test func aCrashWithANewVersionCountsToo() async {
         let health = FakeHealth(2)
         await folder.index().update(with: health.list, isComplete: true)
@@ -374,7 +395,7 @@ extension RunIndex {
         let rest = await index.update(with: [runs[0], runs[2]], isComplete: true)
         #expect(rest.all == [runs[0], runs[2]] && rest.summaries.count == 2)
         #expect(rest.revision > some.revision)
-        #expect(folder.files.count == 5)
+        #expect(folder.files.count == 7)
         #expect(await folder.index().history().all == rest.all)
     }
 
@@ -386,7 +407,7 @@ extension RunIndex {
             return try await health.read(run)
         }
         #expect(await index.history().summaries.keys.map { $0 } == [health.list[1].id])
-        #expect(folder.files.count == 3)
+        #expect(folder.files.count == 4)
     }
 
     @Test func aChangedRunIsReadAgain() async {
@@ -527,7 +548,7 @@ extension RunIndex {
             #expect(choices.isRace([saved], over: 1000))
         }
         #expect(await index.routes(of: [saved], hidingEnds: false).count == 1)
-        #expect(folder.files.count == 5)
+        #expect(folder.files.count == 7)
     }
 
     @Test func aRunCanMoveToHealthWhileItIsRead() async {
@@ -733,7 +754,7 @@ private final class Clock: @unchecked Sendable {
         // A tunnel.
         recording.route.removeAll { $0.time > 200 && $0.time < 260 }
         let run = RunAnalysis(recording), whole = try #require(RouteTrack(recording, run))
-        let light = try #require(LightRoute(recording, run)?.track)
+        let light = try #require(LightRoute(whole).track)
         #expect(whole.lines.count == 3 && light.lines.count == 3)
         for (line, full) in zip(light.lines, whole.lines) {
             #expect(line.count < full.count / 5)

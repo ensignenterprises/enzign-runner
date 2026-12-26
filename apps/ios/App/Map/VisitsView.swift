@@ -128,36 +128,63 @@ struct VisitsView: View {
     // MARK: List
 
     private var list: some View {
-        VStack(spacing: 0) {
-            HStack {
-                Figure(
-                    icon: "hash", label: model.spot == nil ? "On the map" : "Passed here", value: "\(model.runs.count)"
-                )
-                .foregroundStyle(Theme.ink)
+        let places = model.shelf == .runs ? [] : model.places(in: history.places)
+        return VStack(spacing: 0) {
+            HStack(spacing: 8) {
+                count(places.count).foregroundStyle(Theme.ink)
                 Spacer(minLength: 8)
                 if model.spot != nil { MapToggle(icon: "x", label: "Show all") { model.showAll() } }
+                // Without any, the list would be empty.
+                if !history.places.routes.isEmpty || model.shelf == .routes {
+                    IconToggle(icon: "route", label: "My routes", isOn: model.shelf == .routes) { model.toggle(.routes) }
+                }
+                if !history.places.hills.isEmpty || model.shelf == .hills {
+                    IconToggle(icon: "mountain", label: "My hills", isOn: model.shelf == .hills) { model.toggle(.hills) }
+                }
             }
             .frame(minHeight: 44)
             .padding(.horizontal, 20)
             .padding(.top, 8)
             ScrollView {
                 LazyVStack(spacing: 0) {
-                    ForEach(model.runs) { run in
-                        NavigationLink(value: Page.run(run, hidesEnds: model.filter.hidesEnds)) {
-                            // The outline would show the ends that are hidden above it.
-                            RunRow(
-                                run: run, outline: model.filter.hidesEnds ? nil : activity.outlines[run.id],
-                                format: format, date: Theme.fullDate
-                            )
-                        }
-                        .buttonStyle(.plain)
-                        .task { await activity.appeared(run) }
-                    }
+                    if model.shelf == .runs { runRows } else { placeRows(places) }
                 }
                 .padding(.horizontal, 20)
             }
-            // Another street starts at its newest run.
+            // Another street or another list starts at its top.
             .id(model.spot)
+            .id(model.shelf)
+        }
+    }
+
+    private func count(_ places: Int) -> Figure {
+        switch model.shelf {
+        case .runs: Figure(icon: "hash", label: model.spot == nil ? "On the map" : "Passed here", value: "\(model.runs.count)")
+        case .routes: Figure(icon: "hash", label: "Routes", value: "\(places)")
+        case .hills: Figure(icon: "hash", label: "Hills", value: "\(places)")
+        }
+    }
+
+    private var runRows: some View {
+        ForEach(model.runs) { run in
+            NavigationLink(value: Page.run(run, hidesEnds: model.filter.hidesEnds)) {
+                // The outline would show the ends that are hidden above it.
+                RunRow(
+                    run: run, outline: model.filter.hidesEnds ? nil : activity.outlines[run.id],
+                    format: format, date: Theme.fullDate
+                )
+            }
+            .buttonStyle(.plain)
+            .task { await activity.appeared(run) }
+        }
+    }
+
+    private func placeRows(_ places: [MyPlace]) -> some View {
+        ForEach(places) { place in
+            NavigationLink(value: Page.place(place.id, hidesEnds: model.filter.hidesEnds)) {
+                PlaceRow(place: place, hidesEnds: model.filter.hidesEnds, format: format)
+            }
+            .buttonStyle(.plain)
         }
     }
 }

@@ -1,16 +1,27 @@
 import RunnerCore
 import SwiftUI
 
-/// Plays the run back on the map. The time in the run is the only thing that
-/// moves; everything on screen follows from it.
+/// Plays the run back on the map, alone or next to earlier ones. The time in
+/// the run is the only thing that moves; everything on screen follows from it.
 struct ReplayView: View {
     let map: RouteMap
     let replay: RunReplay
     let strip: ElevationStrip?
     let format: RunFormat
+    let race: Race?
+    /// The part of the route to light, such as one hill. Nil for all of it.
+    let part: [[RouteTrack.Place]]?
+    /// Seconds and meters into the run where the replay begins, and the seconds
+    /// where it is over.
+    private let start: Double
+    private let startMeters: Double
+    private let end: Double
+    /// What the labels on the map say, by run.
+    private let dates: [UUID: String]
+    private let ownDate: String
 
     /// Seconds into the run.
-    @State private var time = 0.0
+    @State private var time: Double
     @State private var speed = 1.0
     @State private var isPlaying = false
     @State private var isScrubbing = false
@@ -20,27 +31,49 @@ struct ReplayView: View {
     @State private var wasMoved = false
     @State private var isTilted = true
     @State private var isSatellite = false
+    @State private var showsRivals = true
     @Environment(\.dismiss) private var dismiss
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.accessibilityReduceMotion) private var reducesMotion
     @Environment(\.dynamicTypeSize) private var textSize
 
-    init(map: RouteMap, replay: RunReplay, strip: ElevationStrip?, format: RunFormat) {
+    /// A race on one hill plays only the hill.
+    init(
+        map: RouteMap, replay: RunReplay, strip: ElevationStrip?, startedAt: Date, race: Race?,
+        part: [[RouteTrack.Place]]? = nil, format: RunFormat
+    ) {
         self.map = map
         self.replay = replay
         self.strip = strip
         self.format = format
-        _camera = State(initialValue: ChaseCamera(replay))
+        self.race = race
+        self.part = part
+        start = race?.start ?? 0
+        end = race?.end ?? replay.duration
+        let first = replay.moment(at: start)
+        startMeters = first.distance
+        let rivals = (race?.rivals ?? []).map(\.attempt), days = ([startedAt] + rivals.map(\.startedAt)).map(\.label)
+        /// With the time of day when two of them are from one day.
+        func label(_ date: Date, _ day: String) -> String {
+            guard days.count(where: { $0 == date.label }) > 1 else { return day }
+            return "\(day) \(date.formatted(date: .omitted, time: .shortened))"
+        }
+        dates = Dictionary(rivals.map { ($0.id, label($0.startedAt, $0.startedAt.label)) }) { first, _ in first }
+        ownDate = label(startedAt, Calendar.current.isDateInToday(startedAt) ? "Today" : startedAt.label)
+        var camera = ChaseCamera(replay, over: replay.moment(at: end).distance - startMeters)
+        if start > 0 { camera.jump(to: first) }
+        _camera = State(initialValue: camera)
+        _time = State(initialValue: start)
     }
 
     var body: some View {
-        let moment = replay.moment(at: time)
+        let moment = replay.moment(at: time), rivals = race?.positions(at: moment, on: map.track) ?? []
         VStack(spacing: 0) {
             ZStack(alignment: .top) {
-                canvas(moment).ignoresSafeArea(edges: .top)
+                canvas(moment, rivals).ignoresSafeArea(edges: .top)
                 mapButtons
             }
-            panel(moment)
+            panel(moment, rivals)
         }
         .background(Theme.paper)
         .background { ticker }
@@ -51,10 +84,10 @@ struct ReplayView: View {
 
     // MARK: Map
 
-    private func canvas(_ moment: RunReplay.Moment) -> some View {
+    private func canvas(_ moment: RunReplay.Moment, _ rivals: [Race.Position]) -> some View {
         MapCanvas(
-            lines: map.lines(upTo: moment.distance), markers: map.markers(runner: moment.place), camera: view,
-            isSatellite: isSatellite, isInteractive: !reducesMotion,
+            lines: map.lines(upTo: moment.distance, along: part), markers: markers(moment, rivals), camera: view,
+            focus: (part ?? []).flatMap { $0 }, isSatellite: isSatellite, isInteractive: !reducesMotion,
             // The status bar and the buttons below it.
             insets: EdgeInsets(top: 110, leading: 12, bottom: 8, trailing: 12),
             onMove: {
@@ -62,6 +95,14 @@ struct ReplayView: View {
                 wasMoved = true
             }
         )
+    }
+
+    /// Labels tell the runs apart, so a run alone has none.
+    private func markers(_ moment: RunReplay.Moment, _ rivals: [Race.Position]) -> [MapCanvas.Marker] {
+        guard showsRivals, race != nil else { return map.markers(runner: moment.place) }
+        return map.markers(runner: moment.place, label: ownDate) + rivals.compactMap { rival in
+            rival.place.map { MapCanvas.Marker(rival.id.uuidString, at: $0, .ring, label: dates[rival.id]) }
+        }
     }
 
     private var view: MapCanvas.Camera {
@@ -90,14 +131,17 @@ struct ReplayView: View {
 
     // MARK: Panel
 
-    private func panel(_ moment: RunReplay.Moment) -> some View {
-        VStack(alignment: .leading, spacing: 12) {
-            BigDistance(meters: moment.distance, format: format)
-            figures(moment)
+    private func panel(_ moment: RunReplay.Moment, _ rivals: [Race.Position]) -> some View {
+        // Counts from the foot of the hill in a race on one.
+        var shown = moment
+        shown.time -= start
+        shown.distance -= startMeters
+        return VStack(alignment: .leading, spacing: 12) {
+            header(shown, rivals)
+            figures(shown)
             Scrubber(
-                strip: strip, share: moment.time / replay.duration, spoken: moment.spoken(format),
-                isScrubbing: $isScrubbing
-            ) { jump(to: $0 * replay.duration) }
+                strip: strip, share: shown.time / (end - start), spoken: shown.spoken(format), isScrubbing: $isScrubbing
+            ) { jump(to: start + $0 * (end - start)) }
             ZStack {
                 Button { togglePlaying() } label: { GoldCircle(icon: isPlaying ? "pause" : "play", size: 60) }
                     .buttonStyle(.plain)
@@ -106,11 +150,37 @@ struct ReplayView: View {
                 HStack {
                     speedButton
                     Spacer()
+                    if race != nil {
+                        IconToggle(icon: "users", label: "Past runs", isOn: showsRivals) { showsRivals.toggle() }
+                    }
                 }
             }
         }
         .padding(.horizontal, 20)
         .padding(.vertical, 12)
+    }
+
+    private func header(_ moment: RunReplay.Moment, _ rivals: [Race.Position]) -> some View {
+        let layout = textSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4)) : AnyLayout(HStackLayout(alignment: .top, spacing: 16))
+        return layout {
+            BigDistance(meters: moment.distance, format: format)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            if !rivals.isEmpty {
+                VStack(alignment: .trailing, spacing: 2) {
+                    ForEach(rivals) { rival in
+                        if showsRivals {
+                            RivalGap(date: dates[rival.id] ?? "", gap: rival.gap, format: format)
+                        } else {
+                            // Keeps its place, so the map doesn't jump.
+                            Text(verbatim: " ").font(.subheadline).accessibilityHidden(true)
+                        }
+                    }
+                }
+                // Four larger lines would leave no room for the map.
+                .dynamicTypeSize(...DynamicTypeSize.accessibility1)
+            }
+        }
     }
 
     private func figures(_ moment: RunReplay.Moment) -> some View {
@@ -159,9 +229,10 @@ struct ReplayView: View {
         guard isPlaying, !isScrubbing else { return }
         // The first tick after a pause covers the whole pause.
         let seconds = min(max(seconds, 0), 0.1)
-        time = replay.time(after: seconds, from: time, speed: speed)
+        // One hill takes as long to play as a whole run.
+        time = min(end, replay.time(after: seconds, from: time, speed: speed * (end - start) / replay.duration))
         if follows { camera.follow(replay.moment(at: time), seconds: seconds) }
-        if time >= replay.duration { isPlaying = false }
+        if time >= end { isPlaying = false }
     }
 
     private func jump(to newTime: Double) {
@@ -170,7 +241,7 @@ struct ReplayView: View {
     }
 
     private func togglePlaying() {
-        if !isPlaying, time >= replay.duration { jump(to: 0) }
+        if !isPlaying, time >= end { jump(to: start) }
         isPlaying.toggle()
     }
 
@@ -178,5 +249,39 @@ struct ReplayView: View {
         follows.toggle()
         wasMoved = false
         if follows { camera.jump(to: replay.moment(at: time)) }
+    }
+}
+
+/// How far ahead of or behind an earlier run the runner is.
+private struct RivalGap: View {
+    let date: String
+    /// Seconds ahead, or behind when it is less than zero. Nil where one of the
+    /// two went another way, or had no GPS.
+    let gap: Double?
+    let format: RunFormat
+
+    var body: some View {
+        let seconds = (gap ?? 0).rounded()
+        HStack(spacing: 6) {
+            Text(date).foregroundStyle(Theme.muted)
+            HStack(spacing: 6) {
+                Icon(seconds == 0 ? "move-right" : seconds > 0 ? "chevrons-up" : "chevrons-down", size: 16)
+                Text(format.duration(abs(seconds)))
+            }
+            // Keeps its place, so the dates don't jump.
+            .opacity(gap == nil ? 0 : 1)
+        }
+        .font(.subheadline)
+        .monospacedDigit()
+        .lineLimit(1)
+        .foregroundStyle(Theme.ink)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("Against \(date)")
+        .accessibilityValue(spoken(seconds))
+    }
+
+    private func spoken(_ seconds: Double) -> String {
+        guard gap != nil else { return "Not known here" }
+        return seconds == 0 ? "Even" : "\(format.spokenDuration(abs(seconds))) \(seconds > 0 ? "ahead" : "behind")"
     }
 }

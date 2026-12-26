@@ -22,6 +22,7 @@ enum Theme {
     static let date = Date.FormatStyle().weekday(.abbreviated).month(.abbreviated).day()
     /// For lists that go back years.
     static let fullDate = Date.FormatStyle().month(.abbreviated).day().year()
+    fileprivate static let shortDate = Date.FormatStyle().month(.abbreviated).day()
 
     static func serif(_ style: Font.TextStyle) -> Font { .system(style, design: .serif, weight: .medium) }
 
@@ -36,6 +37,14 @@ extension RunFormat {
     /// Miles where road signs use them.
     static var current: RunFormat {
         RunFormat(units: Locale.current.measurementSystem == .metric ? .kilometers : .miles)
+    }
+}
+
+extension Date {
+    /// Short enough for a label, with the year only when it isn't this one.
+    var label: String {
+        let isThisYear = Calendar.current.isDate(self, equalTo: .now, toGranularity: .year)
+        return formatted(isThisYear ? Theme.shortDate : Theme.fullDate)
     }
 }
 

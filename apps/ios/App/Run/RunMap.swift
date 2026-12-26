@@ -49,7 +49,7 @@ struct RunMap: View {
     }
 
     private func light() {
-        lit = selected.map { (parts: shown?.part(of: $0) ?? [], hidesEnds: hidesEnds) }
+        lit = selected.map { (parts: shown?.part(from: $0.start, to: $0.end) ?? [], hidesEnds: hidesEnds) }
     }
 
     private var buttons: some View {

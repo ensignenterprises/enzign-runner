@@ -7,6 +7,9 @@ enum Page: Hashable {
     /// and finishes opens the run without them too.
     case run(HealthRun, effort: BestEffort? = nil, hidesEnds: Bool = false)
     case records
+    case place(PlaceID, hidesEnds: Bool)
+    /// It opens on the current week, month or year.
+    case recap(Period)
 }
 
 private enum RootTab { case activity, map }
@@ -16,6 +19,8 @@ struct RootView: View {
     let history: HistoryModel
     let record: RecordModel
     @State private var tab = RootTab.activity
+    /// Kept here, because the home screen goes away while the map is open.
+    @State private var period = Period.week
     @State private var map = MapModel()
     @State private var path: [Page] = []
     @Environment(\.scenePhase) private var scenePhase
@@ -29,12 +34,13 @@ struct RootView: View {
                 .navigationDestination(for: Page.self) { page in
                     switch page {
                     case .run(let run, let effort, let hidesEnds):
-                        RunView(
-                            run: run, source: activity.source, effort: effort,
-                            isRace: effort.map { history.isRace(run, over: $0.distance) } ?? false, hidesEnds: hidesEnds
-                        )
+                        RunView(run: run, source: activity.source, history: history, effort: effort, hidesEnds: hidesEnds)
                     case .records:
                         RecordsView(model: history)
+                    case .place(let id, let hidesEnds):
+                        PlaceView(id: id, history: history, source: activity.source, hidesEnds: hidesEnds)
+                    case .recap(let period):
+                        RecapView(period, history: history, source: activity.source)
                     }
                 }
         }
@@ -66,14 +72,12 @@ struct RootView: View {
         }
     }
 
-    private var tabs: some View {
-        ZStack {
-            // Stays, so it keeps its place in the list.
-            ActivityView(model: activity, history: history)
-                .opacity(tab == .activity ? 1 : 0)
-                .accessibilityHidden(tab != .activity)
-            // Apple sees which area a map shows, so it loads only when it's open.
-            if tab == .map { VisitsView(model: map, history: history, activity: activity) }
+    /// Only the open one exists. Apple sees which area a map shows, and VoiceOver
+    /// can still reach a screen that is only hidden.
+    @ViewBuilder private var tabs: some View {
+        switch tab {
+        case .activity: ActivityView(model: activity, history: history, period: $period)
+        case .map: VisitsView(model: map, history: history, activity: activity)
         }
     }
 }

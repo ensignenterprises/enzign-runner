@@ -5,7 +5,7 @@ import Foundation
 public struct RunSummary: Codable, Equatable, Sendable {
     /// Goes up with every change to the analysis or to what is saved. Older
     /// summaries are then made again.
-    public static let currentVersion = 1
+    public static let currentVersion = 2
 
     /// What a map that hides starts and finishes leaves out, of this run and of
     /// any other that passes there. Real coordinates, so never share them.
@@ -23,6 +23,12 @@ public struct RunSummary: Codable, Equatable, Sendable {
     public let movingTime: Double
     public let efforts: [BestEffort]
     public let hasRoute: Bool
+    /// Running seconds, exactly as the run's own page shows them. Nil in a
+    /// summary from before version 2.
+    let time: Double?
+    let heartRate: Double?
+    /// Whether there is a `RunTrace` to compare with other runs.
+    let hasTrace: Bool?
 
     var version: Int
     /// Nil when the phone's privacy key couldn't be read.
@@ -30,18 +36,28 @@ public struct RunSummary: Codable, Equatable, Sendable {
     let isIndoor: Bool
     var readAt: Date
 
-    /// The route comes apart from the rest, because only the map needs it.
+    /// What is saved for a run, in three files, because most screens need only
+    /// the summary.
+    struct Parts: Sendable {
+        var summary: RunSummary
+        /// For the map of every run.
+        var route: LightRoute?
+        /// For finding routes and hills.
+        var trace: RunTrace?
+    }
+
     static func make(
         _ run: HealthRun, from recording: RunRecording, key: PrivacyKey?, version: Int, at now: Date
-    ) -> (summary: RunSummary, route: LightRoute?) {
-        let analysis = RunAnalysis(recording)
-        let route = LightRoute(recording, analysis)
+    ) -> Parts {
+        let analysis = RunAnalysis(recording), track = RouteTrack(recording, analysis)
+        let route = track.map(LightRoute.init), trace = track.flatMap { RunTrace($0, analysis) }
         let summary = RunSummary(
             run: run, climb: analysis.total.gain, movingTime: analysis.total.movingTime,
-            efforts: analysis.bestEfforts(), hasRoute: route != nil, version: version,
+            efforts: analysis.bestEfforts(), hasRoute: route != nil, time: analysis.total.time,
+            heartRate: analysis.total.averageHeartRate, hasTrace: trace != nil, version: version,
             ends: route == nil ? Ends() : key.map { Ends(recording, key: $0) }, isIndoor: recording.isIndoor, readAt: now
         )
-        return (summary, route)
+        return Parts(summary: summary, route: route, trace: trace)
     }
 
     /// Whether another app or the watch changed the run since. Sums from Health

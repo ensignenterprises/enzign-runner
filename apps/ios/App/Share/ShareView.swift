@@ -1,4 +1,3 @@
-import CoreTransferable
 import RunnerCore
 import SwiftUI
 
@@ -26,7 +25,7 @@ struct ShareView: View {
     let loaded: RunModel.Loaded
     let format: RunFormat
     /// The route with the start and finish hidden.
-    @State private var route: RouteShape?
+    @State private var route: SharedOutline?
     @State private var isReady = false
     @State private var removed: Set<Part> = []
     @State private var picture: SharedPicture?
@@ -60,7 +59,7 @@ struct ShareView: View {
         .navigationBarTitleDisplayMode(.inline)
         .task {
             guard !isReady else { return }
-            route = await Self.hiddenEnds(of: loaded.recording)
+            route = await SharedOutline.make(of: loaded.recording)
             isReady = true
             picture = SharedPicture(card)
         }
@@ -81,23 +80,10 @@ struct ShareView: View {
             }
             // Moves the row as one when the card changes height.
             .geometryGroup()
-            if let picture {
-                ShareLink(
-                    item: picture, message: Text(message),
-                    preview: SharePreview("Enzign Runner", image: picture.image)
-                ) {
-                    GoldCircle(icon: "send")
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel("Send")
-            }
+            if let picture { SendButton(picture: picture, message: message) }
         }
         .frame(maxWidth: .infinity)
         .padding(.vertical, 12)
-    }
-
-    private nonisolated static func hiddenEnds(of recording: RunRecording) async -> RouteShape? {
-        PrivacyKeyStore.load().flatMap { RouteShape(recording, key: $0) }
     }
 
     private var message: String {
@@ -105,25 +91,5 @@ struct ShareView: View {
             for: loaded.analysis, weather: shows(.weather) ? loaded.recording.weather : nil,
             hills: shows(.hills), format: format
         )
-    }
-}
-
-/// The card as a PNG, which opens on any phone.
-struct SharedPicture: Transferable {
-    let png: Data
-    let image: Image
-
-    @MainActor init?(_ card: ShareCard) {
-        let renderer = ImageRenderer(content: card.environment(\.colorScheme, .dark))
-        renderer.scale = 3
-        renderer.isOpaque = true
-        guard let picture = renderer.uiImage, let png = picture.pngData() else { return nil }
-        self.png = png
-        image = Image(uiImage: picture)
-    }
-
-    static var transferRepresentation: some TransferRepresentation {
-        DataRepresentation(exportedContentType: .png) { $0.png }
-            .suggestedFileName("Enzign Runner.png")
     }
 }

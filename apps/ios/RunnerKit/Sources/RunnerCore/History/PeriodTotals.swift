@@ -31,6 +31,12 @@ public struct PeriodTotals: Equatable, Sendable {
         return meters - previousMeters
     }
 
+    /// The bar that a moment is in. Nil when the period is over by then.
+    public func current(at now: Date) -> Date? {
+        guard now < span.end else { return nil }
+        return bars.last { $0.id <= now }?.id
+    }
+
     /// The current period. Leave duplicates out of `runs` first.
     public init(_ period: Period, of runs: [HealthRun], now: Date = .now, calendar: Calendar = .current) {
         let whole = Self.span(period, of: runs, now: now, calendar: calendar)
@@ -82,7 +88,7 @@ public struct PeriodTotals: Equatable, Sendable {
 }
 
 extension Period {
-    fileprivate var component: Calendar.Component? {
+    var component: Calendar.Component? {
         switch self {
         case .week: .weekOfYear
         case .month: .month

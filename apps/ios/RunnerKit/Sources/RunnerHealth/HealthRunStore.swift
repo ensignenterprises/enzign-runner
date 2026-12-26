@@ -74,7 +74,7 @@ public struct HealthRunStore: Sendable {
         async let route = route(of: workout)
         async let distance = amounts(.distanceWalkingRunning, in: .meter(), during: workout)
         async let energy = amounts(.activeEnergyBurned, in: .kilocalorie(), during: workout)
-        async let pulse = amounts(.heartRate, in: .count().unitDivided(by: .minute()), during: workout)
+        async let heartRate = heartRate(during: workout)
         return try await RunRecording(
             activity: workout.activity,
             isIndoor: workout.isIndoor,
@@ -82,25 +82,26 @@ public struct HealthRunStore: Sendable {
             elapsed: workout.endDate.timeIntervalSince(workout.startDate),
             totalDistance: workout.runningDistance,
             route: route, distance: distance, energy: energy,
-            heartRate: pulse.map { HeartRateSample(time: ($0.span.start + $0.span.end) / 2, bpm: $0.amount) },
+            heartRate: heartRate,
             pauses: workout.pauses,
             weather: workout.weather
         )
     }
 
-    /// Without heart rate and calories, which take the longest to load and
-    /// which the run index has no use for.
+    /// Without calories, which take long to load and which the run index has no
+    /// use for.
     public func movement(of id: UUID) async throws -> RunRecording {
         let workout = try await workout(id)
         async let route = route(of: workout)
         async let distance = amounts(.distanceWalkingRunning, in: .meter(), during: workout)
+        async let heartRate = heartRate(during: workout)
         return try await RunRecording(
             activity: workout.activity,
             isIndoor: workout.isIndoor,
             startedAt: workout.startDate,
             elapsed: workout.endDate.timeIntervalSince(workout.startDate),
             totalDistance: workout.runningDistance,
-            route: route, distance: distance, pauses: workout.pauses
+            route: route, distance: distance, heartRate: heartRate, pauses: workout.pauses
         )
     }
 
@@ -161,6 +162,11 @@ public struct HealthRunStore: Sendable {
             }
         }
         return points
+    }
+
+    private func heartRate(during workout: HKWorkout) async throws -> [HeartRateSample] {
+        try await amounts(.heartRate, in: .count().unitDivided(by: .minute()), during: workout)
+            .map { HeartRateSample(time: ($0.span.start + $0.span.end) / 2, bpm: $0.amount) }
     }
 
     /// Health can pack a whole run into one sample, so this reads the

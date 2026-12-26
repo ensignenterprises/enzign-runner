@@ -5,6 +5,7 @@ import SwiftUI
 struct ActivityView: View {
     let model: ActivityModel
     let history: HistoryModel
+    @Binding var period: Period
     private let format = RunFormat.current
 
     var body: some View {
@@ -37,13 +38,13 @@ struct ActivityView: View {
             VStack(alignment: .leading, spacing: 20) {
                 NavigationLink(value: Page.run(newest)) {
                     NewestRun(
-                        run: newest, outline: model.outlines[newest.id], record: history.recordDistance(of: newest),
+                        run: newest, outline: model.outlines[newest.id], finding: history.findings(of: newest).first,
                         format: format
                     )
                 }
                 .buttonStyle(.plain)
                 .task(id: newest.id) { await model.appeared(newest) }
-                HomeSummary(model: history, format: format)
+                HomeSummary(model: history, format: format, period: $period)
                 LazyVStack(spacing: 0) {
                     ForEach(model.runs.dropFirst()) { run in
                         NavigationLink(value: Page.run(run)) {
@@ -70,8 +71,8 @@ struct ActivityView: View {
 private struct NewestRun: View {
     let run: HealthRun
     let outline: RouteShape?
-    /// The distance it holds the record for.
-    let record: Double?
+    /// The best thing that stands out about it.
+    let finding: Finding?
     let format: RunFormat
 
     var body: some View {
@@ -83,7 +84,7 @@ private struct NewestRun: View {
                 Text(run.startedAt, format: Theme.date).foregroundStyle(Theme.muted)
             }
             Spacer(minLength: 0)
-            if let record { Figure(icon: "medal", label: "Record", value: format.recordDistance(record)) }
+            if let finding { Figure(icon: finding.icon, label: finding.name, value: finding.text(format)) }
         }
         .font(.subheadline)
         .monospacedDigit()
@@ -99,7 +100,7 @@ private struct NewestRun: View {
 
     private var spoken: String {
         let time = format.spokenDuration(run.time)
-        return record.map { "\(time), record over \(format.recordDistance($0))" } ?? time
+        return finding.map { "\(time), \($0.name.lowercased()): \($0.spoken(format))" } ?? time
     }
 }
 

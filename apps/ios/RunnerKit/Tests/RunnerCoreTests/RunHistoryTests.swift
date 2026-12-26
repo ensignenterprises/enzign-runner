@@ -23,7 +23,8 @@ private func date(_ month: Int, _ day: Int) -> Date {
             history.summaries[run.id] = RunSummary(
                 run: run, climb: climb, movingTime: 1800,
                 efforts: [BestEffort(distance: 400, time: 100 + (meters ?? 0) / 1000, start: 0)],
-                hasRoute: false, version: 1, ends: nil, isIndoor: false, readAt: startedAt
+                hasRoute: false, time: 1800, heartRate: nil, hasTrace: false, version: 1,
+                ends: nil, isIndoor: false, readAt: startedAt
             )
         }
         history.runs = history.all

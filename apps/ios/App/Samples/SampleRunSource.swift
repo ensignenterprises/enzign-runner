@@ -32,6 +32,9 @@ struct SampleRunSource: RunSource {
         let startedAt: Date
         /// How much longer it took than the outing it copies.
         let slowdown: Double
+        /// Beats a minute more than in the outing it copies.
+        let strain: Double
+        let weather: Weather?
 
         /// Made only when asked for, because months of them don't fit in memory.
         var recording: RunRecording {
@@ -39,7 +42,11 @@ struct SampleRunSource: RunSource {
             run.startedAt = startedAt
             run.elapsed *= slowdown
             for index in run.route.indices { run.route[index].time *= slowdown }
-            for index in run.heartRate.indices { run.heartRate[index].time *= slowdown }
+            for index in run.heartRate.indices {
+                run.heartRate[index].time *= slowdown
+                run.heartRate[index].bpm += strain
+            }
+            run.weather = weather
             run.distance = run.distance.map(slowed)
             run.energy = run.energy.map(slowed)
             return run
@@ -56,8 +63,13 @@ struct SampleRunSource: RunSource {
     /// Three outings, or months of them with the same few loops again and again.
     init(hasMany: Bool = false) {
         let now = Date.now
-        func sample(_ outing: RunRecording, daysAgo: Double, slowdown: Double = 1) -> Sample {
-            Sample(outing: outing, startedAt: now - 3600 - daysAgo * 86_400, slowdown: slowdown)
+        func sample(_ outing: RunRecording, daysAgo: Double, slowdown: Double = 1, strain: Double = 0) -> Sample {
+            // Warmest half a year ago.
+            var weather = outing.weather
+            weather?.temperature = 18 - 6 * cos(daysAgo / 58)
+            return Sample(
+                outing: outing, startedAt: now - 3600 - daysAgo * 86_400, slowdown: slowdown, strain: strain, weather: weather
+            )
         }
         let lap = Array(Self.hilly.prefix(4))
         let long = Self.record(.run, Self.hilly, along: .long), short = Self.record(.run, lap, along: .short)
@@ -75,13 +87,19 @@ struct SampleRunSource: RunSource {
             let trend = 1 + 0.003 * Double(index) + 0.04 * sin(Double(index) * 2.1)
             // One hike, and the reservoir is new, so the map shows some places once or twice.
             let outing = index == 9 ? hike : index > 16 && index % 7 == 2 ? short : usual[index % 7]
-            return sample(outing, daysAgo: 2.3 * Double(index), slowdown: trend)
+            let strain = 0.1 * Double(index) + 3 * sin(Double(index) * 1.3)
+            return sample(outing, daysAgo: 2.3 * Double(index), slowdown: trend, strain: strain)
         }
-        let old = [385.0, 392, 410].map { sample(short, daysAgo: $0, slowdown: 1.3) }
+        // Fewer in the months before, so every month of a year has some.
+        let earlier = (0..<19).map { index in
+            let trend = 1.2 + 0.03 * sin(Double(index) * 1.7), strain = 6 + 3 * sin(Double(index))
+            return sample(index % 3 == 1 ? long : short, daysAgo: 132 + 12 * Double(index), slowdown: trend, strain: strain)
+        }
+        let old = [385.0, 392, 410].map { sample(short, daysAgo: $0, slowdown: 1.3, strain: 8) }
         // Never far from its start, so a map that hides starts shows nothing of it.
         let easy = Leg(meters: 450, grade: 0, speed: 3, bpm: 140, burn: 11)
         let brief = sample(Self.record(.run, [easy], along: .short, laps: 0.1), daysAgo: 411)
-        samples = recent + old + [brief]
+        samples = recent + earlier + old + [brief]
     }
 
     func needsAccess() async throws -> Bool { false }
@@ -91,7 +109,7 @@ struct SampleRunSource: RunSource {
         samples.filter { sample in date.map { sample.startedAt < $0 } ?? true }.prefix(limit).map {
             HealthRun(
                 id: $0.id, activity: $0.outing.activity, startedAt: $0.startedAt,
-                time: $0.outing.elapsed * $0.slowdown, distance: $0.outing.totalDistance, weather: $0.outing.weather
+                time: $0.outing.elapsed * $0.slowdown, distance: $0.outing.totalDistance, weather: $0.weather
             )
         }
     }
