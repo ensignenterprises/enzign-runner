@@ -438,8 +438,8 @@ extension CourseHistory {
             )
             traces[run.id] = trace
             all.append((run, RunSummary(
-                run: run, climb: nil, movingTime: time, efforts: [], hasRoute: true, time: time, heartRate: 150,
-                hasTrace: true, version: 1, ends: nil, isIndoor: false, readAt: run.startedAt
+                run: run, climb: nil, highest: nil, movingTime: time, efforts: [], hasRoute: true, time: time, heartRate: 150,
+                hasTrace: true, hasRide: false, version: 1, ends: nil, isIndoor: false, readAt: run.startedAt
             )))
         }
         setRuns(all)

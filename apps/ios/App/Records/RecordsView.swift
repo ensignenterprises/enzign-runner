@@ -1,23 +1,31 @@
 import RunnerCore
 import SwiftUI
 
-/// The fastest time over each distance, and the longest and highest runs.
+/// The fastest time over each distance, and the longest and highest outings.
+/// Runs and hikes each have their own.
 struct RecordsView: View {
     let model: HistoryModel
+    /// Nil until one is tapped.
+    @State private var chosen: Activity?
     @State private var showsRejected = false
     private let format = RunFormat.current
 
     var body: some View {
+        let kinds = Activity.allCases.filter { kind in model.history.runs.contains { $0.activity == kind } }
+        let activity = kinds.first { $0 == chosen } ?? kinds.first ?? .run
+        let records = activity == .hike ? model.hikeRecords : model.records
         ScrollView {
             LazyVStack(alignment: .leading, spacing: 0) {
-                ForEach(model.records.distances, id: \.self) { distance in
-                    if let record = model.records.best(distance, count: 1).first, let run = model.history.run(record.run) {
+                if kinds.count > 1 { activitySwitch(activity) }
+                ForEach(records.distances, id: \.self) { distance in
+                    if let record = records.best(distance, count: 1).first, let run = model.history.run(record.run) {
                         row(record, of: run)
                     }
                 }
-                rejected
+                rejected(activity == .hike ? model.rejectedHikes : model.rejected)
                 Theme.line.frame(height: 1).padding(.vertical, 12)
-                biggest
+                biggest(activity)
+                overall
             }
             .padding(.horizontal, 20)
             .padding(.vertical, 12)
@@ -28,17 +36,27 @@ struct RecordsView: View {
         .navigationBarTitleDisplayMode(.inline)
     }
 
+    private func activitySwitch(_ activity: Activity) -> some View {
+        HStack(spacing: 8) {
+            IconToggle(icon: "route", label: "Runs", isOn: activity == .run) { chosen = .run }
+            IconToggle(icon: "footprints", label: "Hikes", isOn: activity == .hike) { chosen = .hike }
+        }
+        .padding(.bottom, 8)
+    }
+
     private func row(_ record: Records.Record, of run: HealthRun) -> some View {
         let effort = record.effort, isRace = model.isRace(run, over: effort.distance)
-        let line = RecordLine(record, isRace: isRace, format: format)
+        let line = RecordLine(record, of: run, isRace: isRace, format: format)
         return NavigationLink(value: Page.run(run, effort: effort)) { line }
             .buttonStyle(.plain)
             .accessibilityLabel(line.name)
-            .accessibilityValue("\(isRace ? "Race" : "Training"), \(line.details)")
+            .accessibilityValue(run.activity == .hike ? line.details : "\(isRace ? "Race" : "Training"), \(line.details)")
             .accessibilityIdentifier("record")
             .contextMenu {
-                Button { model.mark(run, over: effort.distance, asRace: !isRace) } label: {
-                    Label(isRace ? "Training" : "Race", image: isRace ? "Icons/timer" : "Icons/medal")
+                if run.activity == .run {
+                    Button { model.mark(run, over: effort.distance, asRace: !isRace) } label: {
+                        Label(isRace ? "Training" : "Race", image: isRace ? "Icons/timer" : "Icons/medal")
+                    }
                 }
                 Button(role: .destructive) { model.reject(run, over: effort.distance) } label: {
                     Label("Wrong", image: "Icons/x")
@@ -48,14 +66,14 @@ struct RecordsView: View {
 
     // MARK: Rejected
 
-    @ViewBuilder private var rejected: some View {
-        if !model.rejected.isEmpty {
+    @ViewBuilder private func rejected(_ records: [Records.Record]) -> some View {
+        if !records.isEmpty {
             IconToggle(icon: showsRejected ? "eye" : "eye-off", label: "Wrong records", isOn: showsRejected) {
                 showsRejected.toggle()
             }
             .padding(.vertical, 8)
             if showsRejected {
-                ForEach(model.rejected, id: \.self) { record in
+                ForEach(records, id: \.self) { record in
                     if let run = model.history.run(record.run) { rejectedRow(record, of: run) }
                 }
             }
@@ -63,7 +81,7 @@ struct RecordsView: View {
     }
 
     private func rejectedRow(_ record: Records.Record, of run: HealthRun) -> some View {
-        var line = RecordLine(record, isRace: model.isRace(run, over: record.effort.distance), format: format)
+        var line = RecordLine(record, of: run, isRace: model.isRace(run, over: record.effort.distance), format: format)
         line.icon = "rotate-ccw"
         return Button { model.restore(run, over: record.effort.distance) } label: { line.opacity(0.7) }
             .buttonStyle(.plain)
@@ -74,17 +92,35 @@ struct RecordsView: View {
 
     // MARK: Biggest
 
-    @ViewBuilder private var biggest: some View {
-        if let run = model.history.longestRun, let distance = run.distance {
+    @ViewBuilder private func biggest(_ activity: Activity) -> some View {
+        if let (run, meters) = model.history.longest(activity) {
             link(to: run, RecordLine(
-                icon: "route", name: "Longest run", showsName: false, value: format.distance(distance), date: run.startedAt
+                icon: "route", name: activity == .hike ? "Longest hike" : "Longest run", showsName: false,
+                value: format.distance(meters), date: run.startedAt
             ))
         }
-        if let (run, meters) = model.history.mostClimb {
+        if let (run, seconds) = model.history.longestTime(activity) {
+            // A hike's page shows its moving time with the same icon.
+            link(to: run, RecordLine(
+                icon: activity == .hike ? "footprints" : "clock",
+                name: activity == .hike ? "Longest moving time" : "Longest time", showsName: false,
+                value: format.duration(seconds), date: run.startedAt, spokenValue: format.spokenDuration(seconds)
+            ))
+        }
+        if let (run, meters) = model.history.mostClimb(activity) {
             link(to: run, RecordLine(
                 icon: "mountain", name: "Most climbed", showsName: false, value: format.height(meters), date: run.startedAt
             ))
         }
+        if let (run, meters) = model.history.highest(activity) {
+            link(to: run, RecordLine(
+                icon: "mountain-snow", name: "Highest point", showsName: false, value: format.height(meters), date: run.startedAt
+            ))
+        }
+    }
+
+    /// Runs and hikes together, as in the weekly goal.
+    @ViewBuilder private var overall: some View {
         if let (week, meters) = model.biggestWeek {
             let line = RecordLine(
                 icon: "calendar-check", name: "Biggest week", showsName: false, value: format.total(meters), date: week.start
@@ -108,6 +144,7 @@ struct RecordsView: View {
             .buttonStyle(.plain)
             .accessibilityLabel(line.name)
             .accessibilityValue(line.details)
+            .accessibilityIdentifier("biggest")
     }
 }
 
@@ -162,11 +199,13 @@ private struct RecordLine: View {
 }
 
 extension RecordLine {
-    fileprivate init(_ record: Records.Record, isRace: Bool, format: RunFormat) {
+    fileprivate init(_ record: Records.Record, of run: HealthRun, isRace: Bool, format: RunFormat) {
         let effort = record.effort
         self.init(
             icon: isRace ? "medal" : "timer", isBright: isRace, name: format.recordDistance(effort.distance),
-            value: format.recordTime(effort, isRace: isRace), pace: format.pace(effort.speed), date: record.startedAt,
+            value: format.recordTime(effort, isRace: isRace),
+            // A hike's time includes rests here, so its pace would be wrong.
+            pace: run.activity == .hike ? nil : format.pace(effort.speed), date: record.startedAt,
             spokenValue: format.spokenRecordTime(effort, isRace: isRace)
         )
     }

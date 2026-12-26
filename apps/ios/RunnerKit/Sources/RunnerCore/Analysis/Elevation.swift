@@ -34,6 +34,10 @@ struct Elevation: Sendable {
         }
     }
 
+    /// The highest point. Leaves out the first and last 40 m, where there is too
+    /// little to smooth: one bad reading while GPS settles would be the highest.
+    var highest: Double? { heights.dropFirst(4).dropLast(4).max() }
+
     func isMeasured(at distance: Double) -> Bool {
         !gaps.contains { $0.start < distance && distance < $0.end }
     }

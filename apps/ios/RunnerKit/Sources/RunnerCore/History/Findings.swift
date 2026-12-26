@@ -46,9 +46,9 @@ public struct Findings: Sendable {
             }
     }
 
-    /// The longest one it holds. The first run over a distance beat nobody.
+    /// The longest main one it holds. The first run over a distance beat nobody.
     private func record(_ run: HealthRun) -> Finding? {
-        for distance in records.held(by: run.id).reversed() {
+        for distance in records.held(by: run.id).reversed() where BestEffort.mainDistances.contains(distance) {
             let all = records.all(distance)
             guard let own = all.first, all.contains(where: { $0.startedAt < own.startedAt }) else { continue }
             return .record(own, isRace: choices.isRace(history.copies(of: run), over: distance))

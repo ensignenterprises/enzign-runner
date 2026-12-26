@@ -22,6 +22,9 @@ public struct RunAnalysis: Equatable, Sendable {
     /// Nil when nothing measured the distance, such as some treadmill runs.
     public var knownDistance: Double? { total.distance > 0 ? total.distance : nil }
 
+    /// Meters above the sea at the highest point. Nil when the height isn't known.
+    public var highest: Double? { tracks.elevation?.highest }
+
     public static func == (a: Self, b: Self) -> Bool {
         a.activity == b.activity && a.isIndoor == b.isIndoor && a.total == b.total && a.sections == b.sections && a.terrain == b.terrain
             && a.points == b.points && a.energySource == b.energySource

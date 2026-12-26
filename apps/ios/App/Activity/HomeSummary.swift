@@ -96,16 +96,21 @@ struct HomeSummary: View {
     }
 }
 
-/// Up to four records. The longer ones say more about a runner.
+/// Up to four records. The longer ones say more about a runner. Someone who only
+/// hikes sees those of their hikes.
 private struct RecordStrip: View {
     let model: HistoryModel
     let format: RunFormat
     @Environment(\.dynamicTypeSize) private var textSize
 
     var body: some View {
-        let shown = model.records.distances.suffix(4).compactMap { model.records.best($0, count: 1).first }
-        // After rejecting every record, this is still the way to get them back.
-        if !shown.isEmpty || !model.rejected.isEmpty {
+        let hasRuns = model.history.runs.contains { $0.activity == .run }
+        let records = hasRuns ? model.records : model.hikeRecords
+        let shown = records.distances.filter { BestEffort.mainDistances.contains($0) }.suffix(4)
+            .compactMap { records.best($0, count: 1).first }
+        // Without any, this is still the way to the longest and highest, and to
+        // bring back rejected ones.
+        if !model.history.summaries.isEmpty {
             NavigationLink(value: Page.records) {
                 Group {
                     if shown.isEmpty { Icon("medal").foregroundStyle(Theme.muted) } else { grid(shown) }

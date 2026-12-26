@@ -72,10 +72,6 @@ import Testing
         #expect(efforts(steady, over: [1000]).count == 1)
         #expect(efforts(steady, over: [5000]).isEmpty)
 
-        var hike = steady
-        hike.activity = .hike
-        #expect(efforts(hike, over: [1000]).isEmpty)
-
         var indoor = steady.recording()
         indoor.isIndoor = true
         #expect(RunAnalysis(indoor).bestEfforts(over: [1000]).isEmpty)
@@ -106,6 +102,68 @@ import Testing
         ])
         #expect(efforts(run, over: [5000]).isEmpty)
         #expect(abs((efforts(run, over: [1000]).first?.speed ?? 0) - 3) < 0.2)
+    }
+
+    @Test func hikesHaveTheirOwnDistances() {
+        var outing = SyntheticRun(legs: [.init(meters: 5200, grade: 0, speed: 1.3)])
+        #expect(RunAnalysis(outing.recording()).bestEfforts().map(\.distance) == [400, 500, 1000, 1609.344, 2000, 3000, 5000])
+        outing.activity = .hike
+        let efforts = RunAnalysis(outing.recording()).bestEfforts()
+        #expect(efforts.map(\.distance) == [1000, 1609.344, 5000])
+        #expect(efforts.allSatisfy { abs($0.speed - 1.3) < 0.01 })
+    }
+
+    @Test func aRestOnTheWayCountsInAHike() throws {
+        let hike = SyntheticRun(
+            activity: .hike, legs: [.init(meters: 2500, grade: 0, speed: 1.25), .init(meters: 2500, grade: 0, speed: 1.25)],
+            restAfterLeg: [0: 600]
+        )
+        #expect(abs(try #require(efforts(hike, over: [5000]).first).time - 4600) < 2)
+        #expect(abs(try #require(efforts(hike, over: [1000]).first).time - 800) < 2)
+    }
+
+    /// Going up counts, and so does as much of the way down as was climbed.
+    @Test func theWayDownIsNoHikeRecord() throws {
+        let hike = SyntheticRun(activity: .hike, legs: [
+            .init(meters: 3000, grade: 0.1, speed: 0.8), .init(meters: 3000, grade: -0.1, speed: 1.4),
+        ])
+        let best = try #require(efforts(hike, over: [1000]).first)
+        #expect(best.start < 3000 && best.end > 3000 && best.end < 3600)
+    }
+
+    /// Forgetting to stop the watch at the trailhead. Every one of these is slow
+    /// enough for a run.
+    @Test(arguments: [4.5, 5.5, 11]) func aDriveHomeIsNoHikeRecord(speed: Double) {
+        let hike = SyntheticRun(activity: .hike, legs: [
+            .init(meters: 4000, grade: 0, speed: 1.2), .init(meters: 3000, grade: 0, speed: speed),
+        ])
+        #expect(efforts(hike, over: [5000]).isEmpty)
+        #expect(abs((efforts(hike, over: [1000]).first?.speed ?? 0) - 1.2) < 0.1)
+        #expect(RunAnalysis(hike.recording()).hasRide == true)
+    }
+
+    @Test func aJogOrAJumpIsNoRide() {
+        var hike = SyntheticRun(activity: .hike, legs: [
+            .init(meters: 3000, grade: 0, speed: 1.2), .init(meters: 300, grade: 0, speed: 4.2), .init(meters: 3000, grade: 0, speed: 1.2),
+        ]).recording()
+        #expect(RunAnalysis(hike).hasRide == false)
+        hike.distance[300].amount += 57
+        hike.totalDistance = 6357
+        #expect(RunAnalysis(hike).hasRide == false)
+        // Only the total is known.
+        (hike.distance, hike.route) = ([], [])
+        #expect(RunAnalysis(hike).hasRide == nil)
+    }
+
+    @Test func wobblyGPSAloneStillHasHikeRecords() {
+        var hike = SyntheticRun(activity: .hike, legs: [.init(meters: 3000, grade: 0, speed: 1.2)])
+        hike.positionNoise = 3
+        hike.altitudeNoise = 2
+        var recording = hike.recording()
+        recording.distance = []
+        recording.totalDistance = nil
+        let efforts = RunAnalysis(recording).bestEfforts(over: [1000])
+        #expect(efforts.count == 1 && efforts.allSatisfy { abs($0.speed - 1.2) < 0.15 })
     }
 
     @Test func wobblyGPSAloneStillHasRecords() throws {

@@ -5,7 +5,7 @@ import Foundation
 public struct RunSummary: Codable, Equatable, Sendable {
     /// Goes up with every change to the analysis or to what is saved. Older
     /// summaries are then made again.
-    public static let currentVersion = 2
+    public static let currentVersion = 3
 
     /// What a map that hides starts and finishes leaves out, of this run and of
     /// any other that passes there. Real coordinates, so never share them.
@@ -19,6 +19,9 @@ public struct RunSummary: Codable, Equatable, Sendable {
     public internal(set) var run: HealthRun
     /// Meters. Nil when the height isn't known.
     public let climb: Double?
+    /// Meters above the sea at the highest point. Nil when the height isn't
+    /// known, and in a summary from before version 3.
+    public let highest: Double?
     /// Seconds, without pauses and a hike's rests.
     public let movingTime: Double
     public let efforts: [BestEffort]
@@ -29,6 +32,9 @@ public struct RunSummary: Codable, Equatable, Sendable {
     let heartRate: Double?
     /// Whether there is a `RunTrace` to compare with other runs.
     let hasTrace: Bool?
+    /// Whether a part of it was in a car or the like. Nil when nothing says how
+    /// it moved, and in a summary from before version 3.
+    let hasRide: Bool?
 
     var version: Int
     /// Nil when the phone's privacy key couldn't be read.
@@ -52,9 +58,9 @@ public struct RunSummary: Codable, Equatable, Sendable {
         let analysis = RunAnalysis(recording), track = RouteTrack(recording, analysis)
         let route = track.map(LightRoute.init), trace = track.flatMap { RunTrace($0, analysis) }
         let summary = RunSummary(
-            run: run, climb: analysis.total.gain, movingTime: analysis.total.movingTime,
+            run: run, climb: analysis.total.gain, highest: analysis.highest, movingTime: analysis.total.movingTime,
             efforts: analysis.bestEfforts(), hasRoute: route != nil, time: analysis.total.time,
-            heartRate: analysis.total.averageHeartRate, hasTrace: trace != nil, version: version,
+            heartRate: analysis.total.averageHeartRate, hasTrace: trace != nil, hasRide: analysis.hasRide, version: version,
             ends: route == nil ? Ends() : key.map { Ends(recording, key: $0) }, isIndoor: recording.isIndoor, readAt: now
         )
         return Parts(summary: summary, route: route, trace: trace)

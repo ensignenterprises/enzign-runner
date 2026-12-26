@@ -113,6 +113,23 @@ import Testing
         #expect(hike.sections.map(\.terrain) == [.flat])
     }
 
+    @Test func knowsTheHighestPoint() throws {
+        // It starts at 100 m and climbs 480.
+        #expect(abs(try #require(RunAnalysis(mountain.recording()).highest) - 580) < 5)
+        var flat = mountain.recording()
+        for index in flat.route.indices { flat.route[index].altitudeAccuracy = -1 }
+        #expect(RunAnalysis(flat).highest == nil)
+    }
+
+    @Test func oneBadReadingAtAnEndIsNotTheHighest() throws {
+        let level = SyntheticRun(legs: [.init(meters: 3000, grade: 0, speed: 3)]).recording()
+        for index in [level.route.startIndex, level.route.endIndex - 1] {
+            var recording = level
+            recording.route[index].altitude += 28
+            #expect(abs(try #require(RunAnalysis(recording).highest) - 100) < 2)
+        }
+    }
+
     @Test func hikingUsesTheWalkingCost() throws {
         var hike = mountain.recording()
         hike.energy = []
@@ -144,5 +161,7 @@ import Testing
         let took = clock.measure { hike = RunAnalysis(recording) }
         #expect(hike?.sections.count == 12)
         #expect(took < .seconds(10), "took \(took)")
+        let ranking = clock.measure { #expect(hike?.bestEfforts().map(\.distance) == BestEffort.hikeDistances) }
+        #expect(ranking < .seconds(10), "took \(ranking)")
     }
 }
