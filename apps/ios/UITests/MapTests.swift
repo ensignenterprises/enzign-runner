@@ -9,10 +9,10 @@ final class MapTests: XCTestCase {
     @MainActor func testMonthsOfRuns() {
         let app = launch(["-many-sample-runs"])
         waitUntilRead(app)
+        app.buttons["Month"].tap()
         let bars = app.descendants(matching: .any)["Distance over time"].firstMatch
         XCTAssertTrue(bars.exists)
         openMap(in: app)
-        // The home screen stays loaded under the map.
         waitUntil("VoiceOver can't reach the home screen") { !bars.exists }
         XCTAssertTrue(count("On the map: 79", in: app).waitForExistence(timeout: 30))
         saveMap("50-map")
@@ -31,6 +31,7 @@ final class MapTests: XCTestCase {
         filter(in: app)
         app.buttons["Activity"].tap()
         XCTAssertTrue(app.buttons["Records"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["Month"].isSelected, "The home screen forgot its period")
         XCTAssertFalse(app.maps.firstMatch.exists, "The map stayed loaded")
     }
 

@@ -5,7 +5,7 @@ import SwiftUI
 struct HomeSummary: View {
     let model: HistoryModel
     let format: RunFormat
-    @State private var period = Period.week
+    @Binding var period: Period
     @State private var isSettingGoal = false
     @Environment(\.dynamicTypeSize) private var textSize
 

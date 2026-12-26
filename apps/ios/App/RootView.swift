@@ -19,6 +19,8 @@ struct RootView: View {
     let history: HistoryModel
     let record: RecordModel
     @State private var tab = RootTab.activity
+    /// Kept here, because the home screen goes away while the map is open.
+    @State private var period = Period.week
     @State private var map = MapModel()
     @State private var path: [Page] = []
     @Environment(\.scenePhase) private var scenePhase
@@ -70,17 +72,12 @@ struct RootView: View {
         }
     }
 
-    private var tabs: some View {
-        ZStack {
-            // Stays, so it keeps its place in the list.
-            ActivityView(model: activity, history: history)
-                .opacity(tab == .activity ? 1 : 0)
-                // Hiding alone leaves the parts that describe themselves to
-                // VoiceOver as one element, such as the bars.
-                .accessibilityElement(children: tab == .activity ? .contain : .ignore)
-                .accessibilityHidden(tab != .activity)
-            // Apple sees which area a map shows, so it loads only when it's open.
-            if tab == .map { VisitsView(model: map, history: history, activity: activity) }
+    /// Only the open one exists. Apple sees which area a map shows, and VoiceOver
+    /// can still reach a screen that is only hidden.
+    @ViewBuilder private var tabs: some View {
+        switch tab {
+        case .activity: ActivityView(model: activity, history: history, period: $period)
+        case .map: VisitsView(model: map, history: history, activity: activity)
         }
     }
 }

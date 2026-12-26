@@ -5,6 +5,7 @@ import SwiftUI
 struct ActivityView: View {
     let model: ActivityModel
     let history: HistoryModel
+    @Binding var period: Period
     private let format = RunFormat.current
 
     var body: some View {
@@ -43,7 +44,7 @@ struct ActivityView: View {
                 }
                 .buttonStyle(.plain)
                 .task(id: newest.id) { await model.appeared(newest) }
-                HomeSummary(model: history, format: format)
+                HomeSummary(model: history, format: format, period: $period)
                 LazyVStack(spacing: 0) {
                     ForEach(model.runs.dropFirst()) { run in
                         NavigationLink(value: Page.run(run)) {
