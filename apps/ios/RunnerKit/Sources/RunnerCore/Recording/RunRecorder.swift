@@ -27,7 +27,7 @@ public struct RunRecorder: Sendable {
     public private(set) var distance = 0.0
     /// Meters climbed so far. Nil without a barometer: GPS height jumps around
     /// too much to count while running.
-    public private(set) var climb: Double?
+    public var climb: Double? { climbs?.meters }
     /// The way so far, for the map. Full pieces never change again, so a map
     /// only has to redraw the last one.
     public private(set) var trail: [[RouteTrack.Place]] = []
@@ -47,8 +47,7 @@ public struct RunRecorder: Sendable {
     private var stillUntil = 0.0
     /// Points too far away to have been reached.
     private var strays: [RoutePoint] = []
-    /// The lowest height since the last meter climbed.
-    private var low: Double?
+    private var climbs: ClimbCounter?
 
     public init(_ activity: Activity, startedAt: Date) {
         self.activity = activity
@@ -81,11 +80,12 @@ public struct RunRecorder: Sendable {
             guard time >= 0, meters.isFinite else { return }
             lastTime = max(lastTime, time)
             sessions[session, default: Curve()].append(time, meters)
-            if state == .recording { climb(to: meters) }
+            if state == .recording { climbs = climbs ?? ClimbCounter(); climbs?.add(meters, at: time) }
         case .paused(let time):
             guard state == .recording else { return }
             lastTime = max(lastTime, time)
             countRest()
+            climbs?.stop()
             state = .paused
             pausedAt = lastTime
         case .resumed(let time):
@@ -95,10 +95,10 @@ public struct RunRecorder: Sendable {
             self.pausedAt = nil
             state = .recording
             // Whatever happened during the pause isn't part of the run.
-            (newest, counted, low, strays) = (nil, nil, nil, [])
+            (newest, counted, strays) = (nil, nil, [])
         case .finished(let time):
             lastTime = max(lastTime, time)
-            if let pausedAt { pauses.append(Span(start: pausedAt, end: lastTime)) } else { countRest() }
+            if let pausedAt { pauses.append(Span(start: pausedAt, end: lastTime)) } else { countRest(); climbs?.stop() }
             pausedAt = nil
             state = .finished
         }
@@ -140,7 +140,7 @@ public struct RunRecorder: Sendable {
         RunRecording(
             activity: activity, startedAt: startedAt, elapsed: lastTime,
             totalDistance: distance > 0 ? distance : nil,
-            route: withBarometer(route), distance: pieces,
+            route: withBarometer(route), barometerAccuracy: Self.barometerAccuracy, distance: pieces,
             pauses: pauses + (pausedAt.map { [Span(start: $0, end: lastTime)] } ?? [])
         )
     }
@@ -227,21 +227,17 @@ public struct RunRecorder: Sendable {
 
     // MARK: Height
 
-    /// Counts a climb once it is 2 m, so a gust of wind on the sensor isn't one.
-    private mutating func climb(to meters: Double) {
-        let climbed = climb ?? 0
-        climb = climbed
-        guard let low, meters >= low else { return self.low = meters }
-        guard meters - low >= 2 else { return }
-        climb = climbed + meters - low
-        self.low = meters
-    }
+    /// Marks a height as coming from the barometer, also in Apple Health.
+    public static let barometerAccuracy = 3.0
 
     /// The barometer knows small changes in height well and GPS knows the
     /// height itself roughly, so this moves each session's line to where GPS
     /// puts it on average.
     private func withBarometer(_ route: [RoutePoint]) -> [RoutePoint] {
         var route = route
+        for index in route.indices where route[index].altitudeAccuracy > 0 {
+            route[index].altitudeAccuracy = max(route[index].altitudeAccuracy, Self.barometerAccuracy + 1)
+        }
         for line in sessions.values {
             guard let first = line.x.first, let last = line.x.last else { continue }
             let covered = route.indices.filter { first - 5 <= route[$0].time && route[$0].time <= last + 5 }
@@ -251,7 +247,7 @@ public struct RunRecorder: Sendable {
             let offset = offsets[offsets.count / 2]
             for index in covered {
                 route[index].altitude = line.value(at: route[index].time) + offset
-                route[index].altitudeAccuracy = 3
+                route[index].altitudeAccuracy = Self.barometerAccuracy
             }
         }
         return route

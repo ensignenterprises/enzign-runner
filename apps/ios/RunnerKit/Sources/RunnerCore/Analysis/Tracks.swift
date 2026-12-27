@@ -45,7 +45,9 @@ struct Tracks: Sendable {
             duration: duration
         )
 
-        let elevation = track.isMeasured ? Self.elevation(of: route, distance: distance, clock: clock) : nil
+        let elevation = track.isMeasured ? Self.elevation(
+            of: route, distance: distance, clock: clock, barometerAccuracy: recording.barometerAccuracy
+        ) : nil
         self.elevation = elevation
 
         let burned = clock.active(recording.energy.filter { $0.amount > 0 })
@@ -98,7 +100,7 @@ struct Tracks: Sendable {
         return ChartPoint(
             distance: position, time: time,
             speed: rate(of: distance, around: time, reach: 10),
-            altitude: elevation?.height(at: position),
+            altitude: elevation?.altitude(at: position),
             grade: elevation.map { $0.grades[min(max(Int(position / Elevation.step), 0), $0.grades.count - 1)] },
             heartRate: heartRate.stats(from: time, to: time)?.average,
             energyRate: energyCoverage.covers(from: time, to: time, share: 1)
@@ -111,12 +113,38 @@ struct Tracks: Sendable {
         return to > from ? (curve.value(at: to) - curve.value(at: from)) / (to - from) : 0
     }
 
+    /// Uses the barometer alone when it covers the run. Going from one source to
+    /// the other in the middle would look like a hill.
+    private static func elevation(
+        of route: [RoutePoint], distance: Curve, clock: ActiveClock, barometerAccuracy: Double?
+    ) -> Elevation? {
+        let points = route.filter(\.hasAltitude)
+        func isFromBarometer(_ point: RoutePoint) -> Bool { barometerAccuracy.map { point.altitudeAccuracy <= $0 } ?? false }
+        if let elevation = elevation(
+            of: points.filter(isFromBarometer), distance: distance, clock: clock, noise: Elevation.barometerNoise
+        ) { return elevation }
+        let accuracies = points.filter { !isFromBarometer($0) }.map(\.altitudeAccuracy).sorted()
+        guard !accuracies.isEmpty else { return nil }
+        let noise = Elevation.gpsNoise(accuracy: accuracies[accuracies.count / 2])
+        return elevation(of: points, distance: distance, clock: clock, noise: noise)
+    }
+
     /// Nil when a long part of the run has no altitude. Filling it in would
     /// turn unknown hills into flat ground.
-    private static func elevation(of route: [RoutePoint], distance: Curve, clock: ActiveClock) -> Elevation? {
-        var height = Curve()
-        for point in route where point.hasAltitude {
-            height.append(clock.active(point.time), point.altitude)
+    private static func elevation(
+        of points: [RoutePoint], distance: Curve, clock: ActiveClock, noise: Double
+    ) -> Elevation? {
+        var height = Curve(), lifts: [(at: Double, meters: Double)] = [], lift = 0.0, last: RoutePoint?
+        for point in points {
+            let time = clock.active(point.time)
+            // Taking a cable car during a pause isn't climbing. With readings
+            // missing around the pause, nobody can say what happened during it.
+            if let last, clock.hasPause(from: last.time, to: point.time), time - clock.active(last.time) <= 10 {
+                lift += point.altitude - last.altitude
+                lifts.append((distance.value(at: time), lift))
+            }
+            height.append(time, point.altitude - lift)
+            last = point
         }
         let total = distance.last
         let places = height.x.map(distance.value(at:))
@@ -124,7 +152,7 @@ struct Tracks: Sendable {
               max(first, total - last) <= min(200, total * 0.1) else { return nil }
         let gaps = zip(places, places.dropFirst()).filter { $1 - $0 > 50 }.map { Span(start: $0, end: $1) }
         guard gaps.allSatisfy({ $0.end - $0.start <= min(500, total * 0.1) }) else { return nil }
-        return Elevation(totalDistance: total, gaps: gaps) { height.value(at: distance.position(of: $0)) }
+        return Elevation(totalDistance: total, noise: noise, gaps: gaps, lifts: lifts) { height.value(at: distance.position(of: $0)) }
     }
 
     /// A minute, less the seconds at each end that are partly moving.

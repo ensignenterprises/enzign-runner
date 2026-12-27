@@ -2,18 +2,34 @@
 struct Elevation: Sendable {
     static let step = 10.0
 
+    /// A barometer feels small changes well, but wind moves it by a meter or so.
+    static let barometerNoise = 2.0
+
+    /// How far GPS height wanders on flat ground, which goes on for minutes and
+    /// so can't be averaged out. `accuracy` is what the device says, in meters.
+    static func gpsNoise(accuracy: Double) -> Double { max(10, 3 * accuracy) }
+
     /// Smoothed heights; index 0 is the start and the last one is the finish.
+    /// Changes in height during a pause are left out.
     let heights: [Double]
     let positions: [Double]
     /// Slope of each step between two positions.
     let grades: [Double]
     /// Stretches with no altitude readings, filled in with a straight line.
     private let gaps: [Span]
+    /// Rises and falls smaller than this may not be real.
+    let noise: Double
+    /// Meters the height changed during all pauses so far, from a distance on.
+    private let lifts: [(at: Double, meters: Double)]
     private let gain: Curve
     private let loss: Curve
 
-    /// `heightAt` gives the recorded height at a distance from the start.
-    init?(totalDistance: Double, gaps: [Span] = [], heightAt: (Double) -> Double) {
+    /// `heightAt` gives the recorded height at a distance from the start,
+    /// without the `lifts`.
+    init?(
+        totalDistance: Double, noise: Double, gaps: [Span] = [], lifts: [(at: Double, meters: Double)] = [],
+        heightAt: (Double) -> Double
+    ) {
         guard totalDistance >= Self.step * 2 else { return nil }
         let count = Int((totalDistance / Self.step).rounded(.down))
         var positions = (0...count).map { Double($0) * Self.step }
@@ -21,12 +37,14 @@ struct Elevation: Sendable {
         positions[count] = totalDistance
         self.positions = positions
         self.gaps = gaps
+        self.noise = noise
+        self.lifts = lifts
 
         // Two passes over about 50 m each remove sensor noise and keep hills.
         let raw = positions.map(heightAt)
         let smooth = Self.average(Self.average(raw, reach: 2), reach: 2)
         heights = smooth
-        (gain, loss) = Self.climbs(smooth, at: positions, noise: 2)
+        (gain, loss) = Self.climbs(smooth, at: positions, noise: noise)
 
         grades = (0..<count).map { index in
             let from = max(0, index - 2), to = min(count, index + 3)
@@ -36,12 +54,18 @@ struct Elevation: Sendable {
 
     /// The highest point. Leaves out the first and last 40 m, where there is too
     /// little to smooth: one bad reading while GPS settles would be the highest.
-    var highest: Double? { heights.dropFirst(4).dropLast(4).max() }
+    var highest: Double? { zip(positions, heights).dropFirst(4).dropLast(4).map { $1 + lift(at: $0) }.max() }
+
+    /// Meters above the sea.
+    func altitude(at distance: Double) -> Double { height(at: distance) + lift(at: distance) }
+
+    private func lift(at distance: Double) -> Double { lifts.last { $0.at < distance }?.meters ?? 0 }
 
     func isMeasured(at distance: Double) -> Bool {
         !gaps.contains { $0.start < distance && distance < $0.end }
     }
 
+    /// Only for comparing two places on the run. See `altitude`.
     func height(at distance: Double) -> Double {
         let index = min(max(Int(distance / Self.step), 0), heights.count - 2)
         let width = positions[index + 1] - positions[index]

@@ -15,6 +15,9 @@ public struct RunRecording: Codable, Equatable, Sendable {
     /// The total the device reported, in meters.
     public var totalDistance: Double?
     public var route: [RoutePoint]
+    /// Heights in `route` with this vertical accuracy or better come from a
+    /// barometer. Nil when none are known to.
+    public var barometerAccuracy: Double?
     public var distance: [Measured]
     /// Active energy, in kilocalories.
     public var energy: [Measured]
@@ -29,6 +32,7 @@ public struct RunRecording: Codable, Equatable, Sendable {
         elapsed: Double,
         totalDistance: Double? = nil,
         route: [RoutePoint] = [],
+        barometerAccuracy: Double? = nil,
         distance: [Measured] = [],
         energy: [Measured] = [],
         heartRate: [HeartRateSample] = [],
@@ -41,6 +45,7 @@ public struct RunRecording: Codable, Equatable, Sendable {
         self.elapsed = elapsed
         self.totalDistance = totalDistance
         self.route = route
+        self.barometerAccuracy = barometerAccuracy
         self.distance = distance
         self.energy = energy
         self.heartRate = heartRate
@@ -73,7 +78,9 @@ public struct RoutePoint: Codable, Equatable, Sendable {
 
     /// Good enough to measure distance with.
     var isUsable: Bool { accuracy >= 0 && accuracy <= 50 }
-    var hasAltitude: Bool { altitudeAccuracy > 0 && altitudeAccuracy <= 30 }
+    var hasAltitude: Bool { altitudeAccuracy > 0 && altitudeAccuracy <= Self.worstAltitude }
+    /// Meters. Anything less accurate doesn't count as an altitude.
+    public static let worstAltitude = 30.0
 
     /// Meters to the nearest point of a straight line, for lines of a few kilometers.
     func distance(toLineFrom a: RoutePoint, to b: RoutePoint) -> Double {
