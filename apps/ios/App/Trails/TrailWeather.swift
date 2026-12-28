@@ -63,7 +63,7 @@ struct TrailWeather: View {
                     let isOn = one.start == day.start
                     Button { chosen = one.start } label: {
                         VStack(spacing: 6) {
-                            Text(one.start, format: Self.style(.dateTime.weekday(.abbreviated), zone)).foregroundStyle(Theme.muted)
+                            Text(one.start.formatted(Self.style(.dateTime.weekday(.abbreviated), zone))).foregroundStyle(Theme.muted)
                             Icon(one.condition?.icon ?? "thermometer", size: 22)
                             Text(format.temperature(one.high))
                             Text(format.temperature(one.low)).foregroundStyle(Theme.muted)
@@ -95,7 +95,7 @@ struct TrailWeather: View {
             HStack(spacing: 20) {
                 ForEach(day.hours, id: \.start) { hour in
                     VStack(spacing: 6) {
-                        Text(hour.start, format: Self.style(.dateTime.hour(), zone)).foregroundStyle(Theme.muted)
+                        Text(hour.start.formatted(Self.style(.dateTime.hour(), zone))).foregroundStyle(Theme.muted)
                         Icon(hour.icon, size: 18)
                         Text(format.temperature(hour.temperature))
                         chance(hour.chance)
@@ -175,7 +175,8 @@ struct TrailWeather: View {
         [chance.flatMap { $0 < 0.05 ? nil : "\(format.percent($0)) chance of rain or snow" }, wind.map { "wind \(format.wind($0))" }]
     }
 
-    /// In the trail's time, which may not be the phone's.
+    /// In the trail's time, which may not be the phone's. Only for `formatted`:
+    /// a `Text` with a format goes back to the phone's.
     private static func style(_ style: Date.FormatStyle, _ zone: TimeZone) -> Date.FormatStyle {
         var style = style
         style.timeZone = zone
