@@ -48,6 +48,8 @@ def read(file):
             raise ValueError("each point needs a longitude and a latitude, and nothing else")
         if abs(point[0]) > 180 or abs(point[1]) > 85:
             raise ValueError("has a point that is not on the map")
+    if trails.length(line) > trails.LONGEST:
+        raise ValueError(f"is longer than {trails.LONGEST // 1000} km, so a point may be wrong")
     return {"name": name.strip(), "notes": notes.strip(), "line": [tuple(point) for point in line]}
 
 
@@ -98,22 +100,22 @@ class Near:
         return away, min(((size, node) for node, size in along.items() if node >= 0), default=(0, stop))[1]
 
 
-def around(network, lines, size=0.02):
+def around(network, lines):
     """The part of a network that hikes along these lines can use. Cutting up
     a whole state such as Montana takes more memory than most computers have."""
-    cells = set()
+    boxes = []
     for line in lines:
-        # As far as `matched` searches between two points, and a cell more.
-        reach = max(300, 3 * max(trails.meters(a, b) for a, b in zip(line, line[1:])))
-        for x, y in line:
-            high = reach / 111_195
-            wide = high / max(0.05, math.cos(math.radians(y)))
-            cells.update((column, row) for column in range(math.floor((x - wide) / size) - 1, math.floor((x + wide) / size) + 2)
-                         for row in range(math.floor((y - high) / size) - 1, math.floor((y + high) / size) + 2))
+        # As far as `matched` searches between two points.
+        high = max(300, 3 * max(trails.meters(a, b) for a, b in zip(line, line[1:]))) / 111_195 + 0.01
+        xs, ys = [x for x, _ in line], [y for _, y in line]
+        wide = high / max(0.05, math.cos(math.radians(max(map(abs, ys)))))
+        boxes.append((min(xs) - wide, min(ys) - high, max(xs) + wide, max(ys) + high))
     part = trails.Graph([])
     for _, _, piece, _ in network.edges:
         places = [network.places[node] for node in piece]
-        if any((math.floor(x / size), math.floor(y / size)) in cells for x, y in places):
+        xs, ys = [x for x, _ in places], [y for _, y in places]
+        west, south, east, north = min(xs), min(ys), max(xs), max(ys)
+        if any(west <= box[2] and east >= box[0] and south <= box[3] and north >= box[1] for box in boxes):
             part.places.update(zip(piece, places))
             part.add(piece)
     return part

@@ -239,8 +239,8 @@ class Hikes(unittest.TestCase):
 
     def test_cuts_up_only_the_paths_around_a_hike(self):
         ways = {1: way(10, (0, 0, 1), (1000, 0, 2)), 2: way(20, (90_000, 0), (99_000, 0)),
-                # Passes by with its ends far away.
-                3: way(30, (500, -60_000), (500, 100), (500, 60_000))}
+                # Passes by, with no point close to the hike.
+                3: way(30, (500, -60_000), (500, 60_000))}
         network = trails.network(ways)
         self.assertEqual({edge[2][0] for edge in hikes.around(network, [[place(0, 0), place(1000, 0)]]).edges}, {1, 30})
 
@@ -267,7 +267,8 @@ class Hikes(unittest.TestCase):
             {"properties": {"name": "x"}}, {"properties": {"name": "See www.example.com"}}, {"properties": {"name": "Loop", "notes": "a" * 501}},
             {"geometry": {"type": "LineString", "coordinates": [[0, 0, 120], [0.01, 0, 121]]}},
             {"geometry": {"type": "LineString", "coordinates": [[0, 0], [0, float("nan")]]}},
-            {"geometry": {"type": "LineString", "coordinates": [[0, 0], [500, 0]]}}, {"geometry": {"type": "Point", "coordinates": [0, 0]}},
+            {"geometry": {"type": "LineString", "coordinates": [[0, 0], [500, 0]]}}, {"geometry": {"type": "LineString", "coordinates": [[0, 0], [100, 0]]}},
+            {"geometry": {"type": "Point", "coordinates": [0, 0]}},
         ]:
             self.write(line, **change)
             with self.assertRaises(ValueError, msg=str(change)):
