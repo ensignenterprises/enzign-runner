@@ -65,6 +65,9 @@ final class TrailTests: XCTestCase {
         old.tap()
         let own = app.buttons.matching(identifier: "own hike")
         XCTAssertTrue(app.buttons["Start"].waitForExistence(timeout: 10))
+        // The row can be behind the bar with the button, where it still counts as
+        // one that takes taps.
+        app.swipeUp()
         for _ in 0..<4 where !(own.firstMatch.exists && own.firstMatch.isHittable) { app.swipeUp() }
         XCTAssertEqual(own.count, 2)
         save("96-your-hikes")
