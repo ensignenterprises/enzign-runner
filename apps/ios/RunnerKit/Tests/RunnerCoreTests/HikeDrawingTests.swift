@@ -219,6 +219,24 @@ private let road = ["kind": "minor_road", "kind_detail": "residential"]
         #expect(nothing.isEmpty && wild.count == 1 && empty.isEmpty)
     }
 
+    // MARK: The board
+
+    @Test func drawsOnASavedMap() async throws {
+        let board = Trail.board(aroundLatitude: 44, longitude: -71)
+        #expect(TrailPacker.tiles(for: board).isSuperset(of: MapMaker.tiles(Self.ways).keys))
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        let shelf = TrailShelf(folder: folder), map = try TileArchive.file(MapMaker.tiles(Self.ways), kind: .vector, compression: .none)
+        let saved = try shelf.add(board, region: "us/x", files: [TrailShelf.map: map])
+        var draft = try await saved.draft { _ in nil }
+        let isDone = draft.add(latitude: 44, longitude: -71)
+        #expect(isDone && board.id != Trail.board(aroundLatitude: 44, longitude: -71).id)
+        // Goes on somewhere else without losing the first area.
+        let wider = board.board(withLatitude: 44.1, longitude: -71)
+        #expect(TrailPacker.tiles(for: wider).isSuperset(of: TrailPacker.tiles(for: board)))
+        shelf.clear()
+        #expect(shelf.saved().isEmpty)
+    }
+
     // MARK: Heights
 
     @Test func measuresTheClimb() throws {

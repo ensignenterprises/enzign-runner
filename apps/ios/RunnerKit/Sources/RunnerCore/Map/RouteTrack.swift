@@ -11,6 +11,13 @@ public struct RouteTrack: Equatable, Sendable {
         public var distance: Double
         /// Running seconds, pauses left out.
         public var time: Double
+
+        init(latitude: Double, longitude: Double, distance: Double, time: Double) {
+            (self.latitude, self.longitude, self.distance, self.time) = (latitude, longitude, distance, time)
+        }
+
+        /// Only a place, on no line.
+        public init(latitude: Double, longitude: Double) { self.init(latitude: latitude, longitude: longitude, distance: 0, time: 0) }
     }
 
     /// A stop on a hike of a minute or more.

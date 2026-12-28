@@ -22,7 +22,7 @@
 - [x] Find trails by place, length, climb and difficulty
 - [x] Hikes that people add on GitHub
 - [x] A page about hiking: a search, past hikes with the names of their trails, favorites and what is nearby
-- [ ] Add a hike in the app, by tapping paths or from a recording
+- [x] Add a hike in the app, by tapping paths or from a recording, and send it to a friend or to everyone
 - [ ] More states than Montana and New Hampshire
 - [ ] Follow a trail, with the distance and climb left and an alert for a wrong turn
 - [ ] Plan a route, and import or export one as GPX

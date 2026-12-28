@@ -11,6 +11,8 @@ struct TrailView: View {
     let start: (TrailChoice) -> Void
     @State private var isAsking = false
     @State private var isMapOpen = false
+    @State private var isSharing = false
+    @State private var isPublishing = false
     private let format = RunFormat.current
 
     var body: some View {
@@ -36,7 +38,7 @@ struct TrailView: View {
     private func page(_ trail: Trail) -> some View {
         let saved = model.saved(trail.id)
         return MapPage(height: 320) {
-            map(trail, saved).overlay(alignment: .bottomTrailing) { MapCredit().padding(8) }
+            TrailPageMap(trail: trail, saved: saved, fix: model.whereabouts.fix) { isMapOpen = true }
         } content: {
             VStack(alignment: .leading, spacing: 20) {
                 VStack(alignment: .leading, spacing: 4) {
@@ -71,12 +73,24 @@ struct TrailView: View {
                 .background(Theme.paper)
         }
         .toolbar {
+            if model.own.hike(trail.id) != nil {
+                RoundBarItem {
+                    NavigationLink(value: Page.draw(.edit(trail.id))) { SquareIcon(icon: "pencil", isOn: true) }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel("Edit")
+                }
+                RoundBarItem { MapToggle(icon: "share", label: "Share") { isSharing = true } }
+            }
             RoundBarItem {
                 let isFavorite = model.favorites.contains(trail.id)
                 MapToggle(icon: isFavorite ? "heart-filled" : "heart", label: "Favorite", isOn: isFavorite) {
                     model.toggleFavorite(trail)
                 }
             }
+        }
+        .sheet(isPresented: $isSharing) { ShareHikeSheet(trail: trail) { isPublishing = true } }
+        .navigationDestination(isPresented: $isPublishing) {
+            PublishView(id: trail.id, trails: model) { isPublishing = false }
         }
         .fullScreenCover(isPresented: $isMapOpen) {
             if let saved { OfflineMapView(saved: saved, whereabouts: model.whereabouts) }
@@ -88,6 +102,7 @@ struct TrailView: View {
         ViewThatFits(in: .horizontal) {
             HStack(spacing: 16) {
                 level(trail)
+                reach(trail)
                 if let area = trail.area { Text(area).lineLimit(1) }
                 Spacer(minLength: 0)
                 away(trail)
@@ -95,6 +110,7 @@ struct TrailView: View {
             VStack(alignment: .leading, spacing: 4) {
                 HStack(spacing: 16) {
                     level(trail)
+                    reach(trail)
                     Spacer(minLength: 0)
                     away(trail)
                 }
@@ -110,6 +126,13 @@ struct TrailView: View {
                 Text(level.name)
             }
             .fixedSize()
+        }
+    }
+
+    /// Who has it, for a hike that someone added.
+    @ViewBuilder private func reach(_ trail: Trail) -> some View {
+        if let reach = model.reach(of: trail.id) {
+            Icon(reach.icon, size: 16).accessibilityElement(children: .ignore).accessibilityLabel(reach.name)
         }
     }
 
@@ -144,31 +167,50 @@ struct TrailView: View {
             }
         }
     }
+}
 
-    @ViewBuilder private func map(_ trail: Trail, _ saved: SavedTrail?) -> some View {
-        // The status bar, and the credit at the bottom.
-        let insets = EdgeInsets(top: 60, leading: 12, bottom: 24, trailing: 12)
-        if let saved {
-            TrailMap(saved: saved, fix: model.whereabouts.fix, isInteractive: false, insets: insets)
-                // Another download is another map.
-                .id(saved.folder)
-                .accessibilityHidden(true)
-                .overlay {
+/// Where a trail goes: on its offline map, or else on Apple's.
+struct TrailPageMap: View {
+    let trail: Trail
+    let saved: SavedTrail?
+    var fix: Fix?
+    /// Nil when the map doesn't open.
+    var onOpen: (() -> Void)?
+
+    // The status bar, and the credit at the bottom.
+    private let insets = EdgeInsets(top: 60, leading: 12, bottom: 24, trailing: 12)
+
+    var body: some View {
+        Group {
+            if let saved { offline(saved) } else { online }
+        }
+        .overlay(alignment: .bottomTrailing) { MapCredit().padding(8) }
+    }
+
+    private func offline(_ saved: SavedTrail) -> some View {
+        TrailMap(saved: saved, fix: fix, isInteractive: false, insets: insets)
+            // Another download is another map.
+            .id(saved.folder)
+            .accessibilityHidden(true)
+            .overlay {
+                if let onOpen {
                     // The map itself takes no touches, so the page scrolls.
-                    Color.clear.contentShape(.rect).onTapGesture { isMapOpen = true }
+                    Color.clear.contentShape(.rect).onTapGesture(perform: onOpen)
                         .accessibilityElement()
                         .accessibilityLabel("Open map")
                         .accessibilityAddTraits(.isButton)
                 }
-        } else {
-            let lines = [trail.places] + trail.sidePlaces
-            MapCanvas(
-                lines: [MapCanvas.Line(parts: lines, color: Theme.paper, width: 8), MapCanvas.Line(parts: lines, color: Theme.ink)],
-                markers: trail.places.first.map { [MapCanvas.Marker("start", at: $0, .ring)] } ?? [],
-                isInteractive: false, insets: insets
-            )
-            .accessibilityHidden(true)
-        }
+            }
+    }
+
+    private var online: some View {
+        let lines = [trail.places] + trail.sidePlaces
+        return MapCanvas(
+            lines: [MapCanvas.Line(parts: lines, color: Theme.paper, width: 8), MapCanvas.Line(parts: lines, color: Theme.ink)],
+            markers: trail.places.first.map { [MapCanvas.Marker("start", at: $0, .ring)] } ?? [],
+            isInteractive: false, insets: insets
+        )
+        .accessibilityHidden(true)
     }
 }
 

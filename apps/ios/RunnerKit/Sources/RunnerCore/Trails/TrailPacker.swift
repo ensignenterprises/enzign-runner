@@ -33,10 +33,14 @@ public struct TrailPacker: Sendable {
             .union(MapTile.around(lines, zooms: close.zooms, margin: close.margin))
     }
 
+    static func groundTiles(for trail: Trail) -> Set<MapTile> {
+        MapTile.around([trail.places], zooms: ground.zooms, margin: ground.margin)
+    }
+
     /// About what a saved trail will take up. A mountain near a town has fuller
     /// tiles than these averages from New Hampshire, so say that it's a guess.
     public static func expectedBytes(for trail: Trail) -> Int {
-        let ground = MapTile.around([trail.places], zooms: ground.zooms, margin: ground.margin)
+        let ground = groundTiles(for: trail)
         return tiles(for: trail).count * 2900 + ground.count * 122_000 + ground.count { $0.zoom == Self.ground.zooms.upperBound } * 103_000
     }
 
@@ -65,8 +69,7 @@ public struct TrailPacker: Sendable {
     }
 
     private func ground(around trail: Trail, onProgress: (Double) -> Void) async throws -> [MapTile: Data] {
-        let wanted = MapTile.around([trail.places], zooms: Self.ground.zooms, margin: Self.ground.margin)
-            .sorted { $0.number < $1.number }
+        let wanted = Self.groundTiles(for: trail).sorted { $0.number < $1.number }
         var found: [MapTile: Data] = [:], done = 0, bytes = 0
         try await withThrowingTaskGroup(of: (MapTile, Data?).self) { group in
             var waiting = wanted.makeIterator()

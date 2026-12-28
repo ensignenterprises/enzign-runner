@@ -20,6 +20,24 @@ extension Trail.Level {
     }
 }
 
+extension TrailsModel.Reach {
+    var icon: String {
+        switch self {
+        case .phone: "smartphone"
+        case .sent: "send"
+        case .everyone: "globe"
+        }
+    }
+
+    var name: String {
+        switch self {
+        case .phone: "Only on this phone"
+        case .sent: "Sent"
+        case .everyone: "For everyone"
+        }
+    }
+}
+
 /// Length, climb and time, all worked out from a map.
 struct TrailFigures: View {
     let trail: Trail
@@ -50,6 +68,8 @@ struct TrailRow: View {
     let found: TrailList.Found
     let saved: SavedTrail?
     let isFavorite: Bool
+    /// Nil for a trail from a list.
+    var reach: TrailsModel.Reach?
     let format: RunFormat
 
     var body: some View {
@@ -71,6 +91,7 @@ struct TrailRow: View {
                         VStack(alignment: .leading, spacing: 2) { figures(trail) }
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
+                    if let reach { Icon(reach.icon, size: 16) }
                     if isFavorite { Icon("heart-filled", size: 16) }
                     if saved != nil { Icon("download", size: 16) }
                 }
@@ -103,7 +124,7 @@ struct TrailRow: View {
         let trail = found.trail
         return [
             trail.area, trail.level?.name, format.spokenTrail(trail), found.away.map { "\(format.total($0)) away" },
-            isFavorite ? "favorite" : nil, saved != nil ? "downloaded" : nil,
+            reach?.name, isFavorite ? "favorite" : nil, saved != nil ? "downloaded" : nil,
         ].compactMap { $0 }.joined(separator: ", ")
     }
 }

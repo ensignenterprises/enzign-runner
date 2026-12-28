@@ -16,6 +16,7 @@ enum Page: Hashable {
     case hikes
     case trail(String)
     case trailMap
+    case draw(DrawModel.Start)
 }
 
 private enum RootTab { case running, hiking }
@@ -34,6 +35,8 @@ struct RootView: View {
     @State private var hikes = HikesModel()
     @State private var pictures = TrailPictures()
     @State private var path: [Page] = []
+    /// A file that is no hike was opened.
+    @State private var isUnreadable = false
     @Environment(\.scenePhase) private var scenePhase
 
     init(activity: ActivityModel, history: HistoryModel, record: RecordModel, trails: TrailsModel) {
@@ -65,6 +68,8 @@ struct RootView: View {
                         TrailView(id: id, model: trails, hikes: hikes, history: history) { record.open(.hike, along: $0) }
                     case .trailMap:
                         TrailMapView(model: trailMap, trails: trails)
+                    case .draw(let start):
+                        DrawView(start, trails: trails, history: history) { finishDrawing($0) }
                     }
                 }
         }
@@ -89,6 +94,8 @@ struct RootView: View {
         .fullScreenCover(isPresented: .constant(record.isOpen)) {
             RecordView(model: record)
         }
+        .onOpenURL { open($0) }
+        .alert("This isn't a hike", isPresented: $isUnreadable) {}
         .onChange(of: record.finished) { _, id in
             guard let id else { return }
             Task {
@@ -96,6 +103,32 @@ struct RootView: View {
                 if let run = activity.run(recordedAs: id) { path = [.run(run)] }
             }
         }
+    }
+
+    /// Opens the hike in the place of the drawing. Without one, it was deleted
+    /// from its own page, which goes away too.
+    private func finishDrawing(_ id: String?) {
+        guard !path.isEmpty else { return }
+        path.removeLast()
+        if let id {
+            if path.last != .trail(id) { path.append(.trail(id)) }
+        } else if case .trail = path.last {
+            path.removeLast()
+        }
+    }
+
+    /// A hike that a friend sent.
+    private func open(_ file: URL) {
+        guard file.isFileURL, !record.isOpen else { return }
+        let isScoped = file.startAccessingSecurityScopedResource()
+        defer { if isScoped { file.stopAccessingSecurityScopedResource() } }
+        let size = (try? file.resourceValues(forKeys: [.fileSizeKey]))?.fileSize ?? .max
+        guard size <= HikeFile.largest, let data = try? Data(contentsOf: file), let id = try? trails.open(data) else {
+            isUnreadable = true
+            return
+        }
+        tab = .hiking
+        path = [.trail(id)]
     }
 
     /// Only the open one exists. Apple sees which area a map shows, and VoiceOver

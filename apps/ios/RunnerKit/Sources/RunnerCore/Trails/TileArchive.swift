@@ -5,6 +5,20 @@ public protocol ByteSource: Sendable {
     func bytes(_ range: Range<Int>) async throws -> Data
 }
 
+/// A file on the phone.
+public struct FileBytes: ByteSource {
+    private let url: URL
+
+    public init(url: URL) { self.url = url }
+
+    public func bytes(_ range: Range<Int>) async throws -> Data {
+        let file = try FileHandle(forReadingFrom: url)
+        defer { try? file.close() }
+        try file.seek(toOffset: UInt64(range.lowerBound))
+        return try file.read(upToCount: range.count) ?? Data()
+    }
+}
+
 /// Reads single tiles out of a PMTiles archive without loading the rest, so a
 /// phone can take one trail out of the map of a whole state.
 /// https://github.com/protomaps/PMTiles/blob/main/spec/v3/spec.md

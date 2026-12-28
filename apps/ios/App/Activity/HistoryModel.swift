@@ -174,6 +174,11 @@ final class HistoryModel {
 
     // MARK: Hikes
 
+    /// Where a hike went, between its pauses. Empty when that isn't known yet.
+    func lines(of hike: HealthRun) async -> [[RouteTrack.Place]] {
+        await index.routes(of: [hike], hidingEnds: false).first?.track.lines ?? []
+    }
+
     /// The trail that each hike went along, if any. Leaves out hikes whose
     /// route can't be read right now.
     func trails(of hikes: [HealthRun], in list: TrailList) async -> [UUID: Trail?] {

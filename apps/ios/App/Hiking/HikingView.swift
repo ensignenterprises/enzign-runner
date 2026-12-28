@@ -220,6 +220,9 @@ struct HikingView: View {
             }
             Spacer(minLength: 0)
             if trails.list.count > 0 {
+                NavigationLink(value: Page.draw(.here)) { SquareIcon(icon: "map-plus") }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("Add a hike")
                 NavigationLink(value: Page.trailMap) { SquareIcon(icon: "map") }
                     .buttonStyle(.plain)
                     .accessibilityLabel("Trail map")
@@ -242,7 +245,10 @@ struct HikingView: View {
         } else {
             ForEach(trails.found) { found in
                 NavigationLink(value: Page.trail(found.id)) {
-                    TrailRow(found: found, saved: trails.saved(found.id), isFavorite: trails.favorites.contains(found.id), format: format)
+                    TrailRow(
+                    found: found, saved: trails.saved(found.id), isFavorite: trails.favorites.contains(found.id),
+                    reach: trails.reach(of: found.id), format: format
+                )
                 }
                 .buttonStyle(.plain)
             }

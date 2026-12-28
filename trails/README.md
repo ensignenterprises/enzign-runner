@@ -9,6 +9,12 @@ gets better, and this app gets it with the next update of its files.
 
 ## How
 
+**In the app:** open Hiking, tap the map with a plus, and tap along the paths. Give
+the hike a name, save it, then tap Share and Everyone. GitHub opens with all of it
+filled in.
+
+**By hand:**
+
 1. Draw the hike as one line on [geojson.io](https://geojson.io). A point at each
    turn and junction is enough. The tool follows the mapped paths between them.
 2. Save it as `trails/<country>/<state>/<name>.geojson`, such as

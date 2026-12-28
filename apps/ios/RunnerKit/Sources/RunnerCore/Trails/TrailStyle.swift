@@ -4,8 +4,11 @@ import Foundation
 /// from files on the phone and nothing from the network.
 public enum TrailStyle {
     /// `template` is TrailMap.json and `fonts` the folder with its letters.
-    /// `dimsTrail` leaves the brightest line to the way already walked.
-    public static func json(_ template: Data, for saved: SavedTrail, fonts: URL, dimsTrail: Bool = false) throws -> String {
+    /// `dimsTrail` leaves the brightest line to the way already walked, and
+    /// `hidesTrail` leaves the map to draw on.
+    public static func json(
+        _ template: Data, for saved: SavedTrail, fonts: URL, dimsTrail: Bool = false, hidesTrail: Bool = false
+    ) throws -> String {
         guard var style = try JSONSerialization.jsonObject(with: template) as? [String: Any],
               var layers = style["layers"] as? [[String: Any]] else { throw CocoaError(.fileReadCorruptFile) }
         func source(_ values: [String: Any]) -> [String: Any] { values }
@@ -16,7 +19,7 @@ public enum TrailStyle {
             ]
         }
         if let contours = saved.contours { sources["contours"] = ["type": "geojson", "data": contours.absoluteString] }
-        sources["trail"] = ["type": "geojson", "data": shape(saved.trail)]
+        if !hidesTrail { sources["trail"] = ["type": "geojson", "data": shape(saved.trail)] }
         // A layer without its source would make the whole style fail.
         layers.removeAll { layer in (layer["source"] as? String).map { sources[$0] == nil } ?? false }
         if dimsTrail, let index = layers.firstIndex(where: { $0["id"] as? String == "trail" }),

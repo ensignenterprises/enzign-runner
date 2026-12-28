@@ -60,10 +60,13 @@ struct TrailMapView: View {
 
     private func card(_ found: TrailList.Found) -> some View {
         NavigationLink(value: Page.trail(found.id)) {
-            TrailRow(found: found, saved: trails.saved(found.id), isFavorite: trails.favorites.contains(found.id), format: format)
-                .padding(.horizontal, 12)
-                .background(Theme.paper, in: .rect(cornerRadius: 16))
-                .overlay { RoundedRectangle(cornerRadius: 16).stroke(Theme.line) }
+            TrailRow(
+                found: found, saved: trails.saved(found.id), isFavorite: trails.favorites.contains(found.id),
+                reach: trails.reach(of: found.id), format: format
+            )
+            .padding(.horizontal, 12)
+            .background(Theme.paper, in: .rect(cornerRadius: 16))
+            .overlay { RoundedRectangle(cornerRadius: 16).stroke(Theme.line) }
         }
         .buttonStyle(.plain)
     }

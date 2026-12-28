@@ -26,7 +26,16 @@ struct RunView: View {
             case .ready(let loaded):
                 RunDetails(loaded: loaded, run: run, history: history, format: format, effort: effort, hidesEnds: hidesEnds)
                     .navigationDestination(isPresented: $isSharing) { ShareView(loaded: loaded, format: format) }
-                    .toolbar { RoundBarItem { shareButton } }
+                    .toolbar {
+                        if run.activity == .hike, loaded.map != nil {
+                            RoundBarItem {
+                                NavigationLink(value: Page.draw(.along(run))) { SquareIcon(icon: "map-plus", isOn: true) }
+                                    .buttonStyle(.plain)
+                                    .accessibilityLabel("Make a trail")
+                            }
+                        }
+                        RoundBarItem { shareButton }
+                    }
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)

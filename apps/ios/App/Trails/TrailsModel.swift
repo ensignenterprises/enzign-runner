@@ -9,14 +9,31 @@ import RunnerCore
 final class TrailsModel {
     enum Problem: Equatable {
         case offline, failed
+        /// In a state without a map, or in the sea.
+        case nowhere
 
         init(_ error: any Error) {
+            if error is Nowhere {
+                self = .nowhere
+                return
+            }
             let codes: [URLError.Code] = [.notConnectedToInternet, .networkConnectionLost, .timedOut, .cannotFindHost, .cannotConnectToHost, .dataNotAllowed]
             self = (error as? URLError).map { codes.contains($0.code) } == true ? .offline : .failed
         }
 
-        var text: String { self == .offline ? "No connection" : "Download failed" }
+        var text: String {
+            switch self {
+            case .offline: "No connection"
+            case .failed: "Download failed"
+            case .nowhere: "No map here"
+            }
+        }
     }
+
+    struct Nowhere: Error {}
+
+    /// Who has a hike that someone added.
+    enum Reach { case phone, sent, everyone }
 
     /// A list of trails on the phone.
     struct Region: Identifiable, Equatable, Sendable {
@@ -45,6 +62,10 @@ final class TrailsModel {
     private(set) var regions: [Region] = []
     private(set) var saved: [SavedTrail] = []
     private(set) var favorites = FavoriteTrails()
+    /// The hikes someone drew here or got from a friend.
+    private(set) var own = OwnHikes()
+    /// Those that are in a region's list by now.
+    private var listedOwn: Set<String> = []
     /// The trails for the text and the filter, the closest first.
     private(set) var found: [TrailList.Found] = []
     /// Every trail on the phone, also saved ones and favorites whose region was
@@ -62,8 +83,11 @@ final class TrailsModel {
     private let source: any TrailSource
     private let listFolder: URL
     private let shelf: TrailShelf
+    private let boards: TrailShelf
     private let favoritesFile: FavoriteTrailsFile
     private var hasFavorites = false
+    private let ownFile: OwnHikesFile
+    private var hasOwn = false
     /// Only what is in the regions.
     private var listed = TrailList(region: "", name: "", trails: [])
     private var regionOf: [String: String] = [:]
@@ -78,9 +102,13 @@ final class TrailsModel {
         listFolder = folder.appending(path: "Lists", directoryHint: .isDirectory)
         shelf = TrailShelf(folder: folder.appending(path: "Saved", directoryHint: .isDirectory))
         favoritesFile = FavoriteTrailsFile(url: folder.appending(path: "favorites.json", directoryHint: .notDirectory))
+        ownFile = OwnHikesFile(url: folder.appending(path: "own.json", directoryHint: .notDirectory))
+        boards = TrailShelf(folder: folder.appending(path: "Boards", directoryHint: .isDirectory))
         shelf.tidy()
+        boards.clear()
         saved = shelf.saved()
         loadFavorites()
+        loadOwn()
     }
 
     static func onThisPhone() -> TrailsModel {
@@ -117,18 +145,19 @@ final class TrailsModel {
         guard mine == reloads else { return }
         (self.regions, self.listed, self.regionOf) = (regions, listed, regionOf)
         loadFavorites()
+        loadOwn()
         // Not saved yet: that waits for the next change to the favorites.
         favorites.update(from: listed)
         isLoaded = true
-        revision += 1
-        combine()
+        combine(isNew: true)
     }
 
     /// Adds what isn't in a region on the phone.
-    private func combine() {
-        let new = listed.adding(saved.map(\.trail) + favorites.all.map(\.trail))
-        if new.count != list.count { revision += 1 }
+    private func combine(isNew: Bool = false) {
+        let new = listed.adding(own.all.map(\.trail) + saved.map(\.trail) + favorites.all.map(\.trail))
+        if isNew || new.count != list.count { revision += 1 }
         list = new
+        listedOwn = Set(own.all.filter { OwnHikes.isListed($0.trail, in: listed) }.map(\.id))
     }
 
     /// Cancel it when the query changes.
@@ -145,7 +174,7 @@ final class TrailsModel {
     // MARK: One trail
 
     /// The saved map goes with the trail as it was then.
-    func trail(_ id: String) -> Trail? { saved(id)?.trail ?? list.trail(id) }
+    func trail(_ id: String) -> Trail? { own.hike(id)?.trail ?? saved(id)?.trail ?? list.trail(id) }
     func saved(_ id: String) -> SavedTrail? { saved.first { $0.id == id } }
 
     // MARK: Favorites
@@ -153,9 +182,10 @@ final class TrailsModel {
     /// Adds a trail or takes it out. Nothing changes when it can't be saved.
     func toggleFavorite(_ trail: Trail) {
         loadFavorites()
-        guard hasFavorites, let region = region(of: trail) else { return }
+        guard hasFavorites else { return }
         var changed = favorites
-        changed.toggle(trail, region: region)
+        // A friend's hike can be in a state that isn't known yet.
+        changed.toggle(trail, region: region(of: trail) ?? "")
         do {
             try favoritesFile.save(changed)
             favorites = changed
@@ -176,7 +206,90 @@ final class TrailsModel {
     }
 
     private func region(of trail: Trail) -> String? {
-        regionOf[trail.id] ?? saved(trail.id)?.region ?? favorites.region(of: trail.id)
+        regionOf[trail.id] ?? own.hike(trail.id)?.region ?? saved(trail.id)?.region ?? favorites.region(of: trail.id)
+    }
+
+    // MARK: Own hikes
+
+    /// Nil for a trail from a list.
+    func reach(of id: String) -> Reach? {
+        own.hike(id).map { listedOwn.contains(id) ? .everyone : $0.isSent ? .sent : .phone }
+    }
+
+    /// Keeps a new hike, or a changed one. False when it can't be saved.
+    func keep(_ trail: Trail, region: String?, isMine: Bool) -> Bool {
+        // Its offline map shows the old line.
+        let old = saved(trail.id), isOutdated = old.map { $0.trail.places != trail.places } ?? false
+        guard change({ $0.keep(trail, region: region, isMine: isMine) }) else { return false }
+        if let old, isOutdated { remove(old) }
+        return true
+    }
+
+    func markSent(_ id: String) { _ = change { $0.markSent(id) } }
+
+    func removeOwn(_ id: String) {
+        guard change({ $0.remove(id) }) else { return }
+        if let saved = saved(id) { remove(saved) }
+        if let trail = favorites.all.first(where: { $0.trail.id == id })?.trail { toggleFavorite(trail) }
+    }
+
+    private func change(_ edit: (inout OwnHikes) -> Void) -> Bool {
+        loadOwn()
+        guard hasOwn else { return false }
+        var changed = own
+        edit(&changed)
+        do {
+            try ownFile.save(changed)
+            own = changed
+            combine(isNew: true)
+            return true
+        } catch {
+            log.error("Saving own hikes failed: \((error as NSError).code)")
+            return false
+        }
+    }
+
+    private func loadOwn() {
+        guard !hasOwn else { return }
+        do {
+            own = try ownFile.load()
+            hasOwn = true
+        } catch {
+            log.error("Loading own hikes failed: \((error as NSError).code)")
+        }
+    }
+
+    /// Adds a hike from a file that someone else sent, and returns its id. The
+    /// same file twice is the same hike.
+    func open(_ file: Data) throws -> String {
+        let hike = try HikeFile.trail(file, id: OwnHikes.newID())
+        if let known = own.all.first(where: { $0.trail.name == hike.name && $0.trail.places == hike.places }) { return known.id }
+        let region = hike.places.first.flatMap { catalog?.region(latitude: $0.latitude, longitude: $0.longitude)?.id }
+        guard keep(hike, region: region, isMine: false) else { throw CocoaError(.fileWriteUnknown) }
+        return hike.id
+    }
+
+    /// Gets the map around a place or a hike, to draw on. It takes a few
+    /// megabytes.
+    func board(_ area: Trail, onProgress: @escaping @MainActor (Double) -> Void) async throws -> SavedTrail {
+        if catalog == nil { catalog = try TrailCatalog(data: await source.catalog()) }
+        guard let region = region(around: area) else { throw Nowhere() }
+        return try await packer(for: region).pack(area, region: region.id, units: RunFormat.current.units, into: boards) { share in
+            Task { @MainActor in onProgress(share) }
+        }
+    }
+
+    func clearBoards() { boards.clear() }
+
+    /// Such as "us/new-hampshire". Nil before the catalog is there.
+    func regionName(of trail: Trail) -> String? { region(of: trail) ?? region(around: trail)?.id }
+
+    private func region(around trail: Trail) -> TrailCatalog.Region? {
+        trail.places.lazy.compactMap { self.catalog?.region(latitude: $0.latitude, longitude: $0.longitude) }.first
+    }
+
+    private func packer(for region: TrailCatalog.Region) -> TrailPacker {
+        TrailPacker(map: source.map(region.map), heights: { [source] in try await source.ground($0) }, read: { HeightPicture.colors($0) })
     }
 
     // MARK: Downloads
@@ -225,9 +338,8 @@ final class TrailsModel {
         let id = trail.id, region = region(of: trail)
         run(id, "Saving a trail") { [source, shelf] in
             if self.catalog == nil { self.catalog = try TrailCatalog(data: await source.catalog()) }
-            guard let region = region.flatMap({ self.catalog?.region($0) }) else { throw CocoaError(.fileNoSuchFile) }
-            let packer = TrailPacker(map: source.map(region.map), heights: { try await source.ground($0) }, read: { HeightPicture.colors($0) })
-            _ = try await packer.pack(trail, region: region.id, units: RunFormat.current.units, into: shelf) { share in
+            guard let region = region.flatMap({ self.catalog?.region($0) }) ?? self.region(around: trail) else { throw Nowhere() }
+            _ = try await self.packer(for: region).pack(trail, region: region.id, units: RunFormat.current.units, into: shelf) { share in
                 Task { @MainActor in
                     // The last ones can arrive after the end.
                     if self.downloads[id] != nil { self.downloads[id] = share }
@@ -250,8 +362,7 @@ final class TrailsModel {
 
     private func savedChanged() {
         saved = shelf.saved()
-        if showsSaved { revision += 1 }
-        combine()
+        combine(isNew: showsSaved)
     }
 
     private func run(_ id: String, _ what: String, _ work: @escaping @MainActor () async throws -> Void) {
