@@ -1,4 +1,5 @@
-/// The weather saved with a run. Nothing here is looked up online.
+/// The weather saved with a run. Nothing here is looked up online; what is to
+/// come at a trail is a `TrailForecast`.
 public struct Weather: Codable, Hashable, Sendable {
     public enum Condition: String, Codable, Sendable {
         case clear, cloudy, fog, rain, snow, storm, wind

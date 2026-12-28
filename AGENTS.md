@@ -11,7 +11,8 @@ for what's next.
    sees the area on screen, so load a map only on a screen that shows one, and
    never in a list. Trail downloads show GitHub and the elevation host which
    region or trail someone saves, so search on the phone and download only when
-   asked.
+   asked. The National Weather Service sees about where an opened trail is, so
+   ask it only on that trail's page, and never for where the phone is.
 2. **Shared runs never show where someone lives.** Shared output has no
    coordinates, and the route near the start and finish is removed.
 3. **Say what is estimated.** Never show an estimate as a measurement.

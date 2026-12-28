@@ -140,6 +140,9 @@ public struct RunFormat: Sendable {
         units == .miles ? "\(whole(celsius * 9 / 5 + 32))°F" : "\(whole(celsius))°C"
     }
 
+    /// Miles or kilometers an hour, from meters per second.
+    public func wind(_ speed: Double) -> String { "\(whole(speed * 3600 / units.length)) \(units == .miles ? "mph" : "km/h")" }
+
     public func percent(_ fraction: Double) -> String { "\(whole(fraction * 100))%" }
     public func heartRate(_ bpm: Double) -> String { "\(whole(bpm)) bpm" }
     public func energy(_ kilocalories: Double) -> String { "\(grouped(kilocalories)) cal" }

@@ -21,6 +21,7 @@
 - [x] Offline topo maps with trails, from OpenStreetMap and public elevation data
 - [x] Find trails by place, length, climb and difficulty
 - [x] Hikes that people add on GitHub
+- [x] The weather at a trail by day and hour, with storm warnings
 - [x] A page about hiking: a search, past hikes with the names of their trails, favorites and what is nearby
 - [x] Add a hike in the app, by tapping paths or from a recording, and send it to a friend or to everyone
 - [ ] More states than Montana and New Hampshire

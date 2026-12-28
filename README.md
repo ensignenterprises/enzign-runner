@@ -18,6 +18,9 @@ region or trail it was, but not who or where you are. A shared run contains no
 coordinates, and the route near your start and finish is left out. A hike you draw
 and share has only its line along mapped paths, its name and your notes.
 
+A trail's page asks the US National Weather Service for the weather there. It
+sees about where that trail is, but not where you are.
+
 ## Trails
 
 Trails come from [OpenStreetMap](https://www.openstreetmap.org/copyright). Their

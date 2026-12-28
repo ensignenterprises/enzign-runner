@@ -1,8 +1,8 @@
 import RunnerCore
 import SwiftUI
 
-/// One trail: where it goes, how hard it is, its map for offline, and your hikes
-/// along it.
+/// One trail: where it goes, how hard it is, its map for offline, the weather
+/// there, and your hikes along it.
 struct TrailView: View {
     let id: String
     let model: TrailsModel
@@ -57,6 +57,7 @@ struct TrailView: View {
                     Figure(icon: "triangle-alert", label: "Problem", value: problem.text)
                 }
                 TrailProfile(heights: trail.heights, format: format)
+                TrailWeather(trail: trail, format: format)
                 if let notes = trail.notes { Text(notes) }
                 yourHikes(trail)
             }
