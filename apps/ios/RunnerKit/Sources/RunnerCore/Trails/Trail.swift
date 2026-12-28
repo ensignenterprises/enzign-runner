@@ -60,10 +60,10 @@ public struct Trail: Codable, Equatable, Identifiable, Sendable {
         self.distance = distance ?? Polyline.places(self.line).last?.distance ?? 0
     }
 
-    /// The same trail with another name and other notes.
-    public func renamed(_ name: String, notes: String?) -> Trail {
+    /// The same trail with another name and other notes, and a new area if any.
+    public func renamed(_ name: String, notes: String?, area new: String? = nil) -> Trail {
         Trail(
-            id: id, name: name, area: area, isLoop: isLoop, climb: climb, descent: descent, level: level, heights: heights, notes: notes,
+            id: id, name: name, area: new ?? area, isLoop: isLoop, climb: climb, descent: descent, level: level, heights: heights, notes: notes,
             distance: distance, line: places
         )
     }

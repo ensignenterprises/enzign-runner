@@ -40,7 +40,8 @@ final class TrailMapModel {
         let new = await trails.results(of: query)
         guard !Task.isCancelled else { return }
         found = new
-        if let spot, !new.contains(where: { $0.id == spot.id }) { self.spot = nil }
+        // Its name or line may be another by now.
+        spot = spot.flatMap { old in new.first { $0.id == old.id } }
         // The saved ones can be anywhere, so the map goes there. Other choices
         // keep the place that someone moved it to.
         if let framed, query.showsSaved != framed.showsSaved { (wasMoved, center) = (false, nil) }

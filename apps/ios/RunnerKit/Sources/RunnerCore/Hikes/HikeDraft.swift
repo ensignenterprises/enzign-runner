@@ -68,8 +68,10 @@ public struct HikeDraft: Sendable {
 
     /// A way on from the end, up to the next junction. For people who can't
     /// point at the map.
-    public struct Step: Equatable, Sendable {
-        public let place: RouteTrack.Place
+    public struct Step: Equatable, Identifiable, Sendable {
+        fileprivate let way: [PathNetwork.Stop]
+        /// The number of the path it sets off on.
+        public var id: Int { way.count > 1 ? way[1] : -1 }
         public let meters: Double
         /// Such as "north-east".
         public let direction: String
@@ -78,9 +80,9 @@ public struct HikeDraft: Sendable {
     public var steps: [Step] {
         guard let last = legs.last?.last else { return [] }
         let from = network.place(last)
-        return network.nextJunctions(from: last).sorted { $0.meters < $1.meters }.prefix(6).map { stop, meters, towards in
+        return network.nextJunctions(from: last).sorted { $0.meters < $1.meters }.prefix(6).map { way, meters, towards in
             let to = network.place(towards), names = ["north", "north-east", "east", "south-east", "south", "south-west", "west", "north-west"]
-            return Step(place: network.place(stop), meters: meters, direction: names[Int(((from.heading(to: to) ?? 0) / 45).rounded()) % 8])
+            return Step(way: way, meters: meters, direction: names[Int(((from.heading(to: to) ?? 0) / 45).rounded()) % 8])
         }
     }
 
@@ -88,6 +90,24 @@ public struct HikeDraft: Sendable {
     /// for one hike.
     public func trail(id: String, name: String, area: String? = nil, notes: String? = nil) -> Trail? {
         Trail.measured(id: id, name: name, area: area, notes: notes, line: line, ground: ground)
+    }
+
+    /// Takes one of the `steps`. False when the drawing has changed since.
+    public mutating func go(_ step: Step) -> Bool {
+        guard step.way.count > 1, legs.last?.last == step.way.first else { return false }
+        change(legs + [step.way])
+        return true
+    }
+
+    /// The same drawing on a larger map. Nil when a part of it isn't there.
+    public func moved(to other: HikeDraft) -> HikeDraft? {
+        var new = HikeDraft(on: other.network, ground: other.ground)
+        for leg in legs {
+            guard let way = network.moved(leg, to: other.network) else { return nil }
+            new.change(new.legs + [way])
+        }
+        new.growsBothWays = growsBothWays
+        return new
     }
 
     // MARK: From a recording

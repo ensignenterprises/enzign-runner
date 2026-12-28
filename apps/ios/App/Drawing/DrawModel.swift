@@ -140,7 +140,7 @@ final class DrawModel {
                 // The last ones can arrive after the end.
                 if case .loading = self.state { self.state = .loading(share) }
             }
-            let (page, missing) = try await Self.page(on: new, following: lines, hidesEnds: hidesEnds, adding: drawing.stops, id: id)
+            let (page, missing) = try await Self.page(on: new, following: lines, hidesEnds: hidesEnds, moving: draft, id: id)
             guard !Task.isCancelled else { return }
             if board == nil { drawing.missing = missing }
             (board, isFar, state) = (new, false, .ready)
@@ -154,13 +154,14 @@ final class DrawModel {
 
     /// Off the main thread, because an area has thousands of paths.
     private nonisolated static func page(
-        on board: SavedTrail, following lines: [[RouteTrack.Place]], hidesEnds: Bool, adding stops: [RouteTrack.Place], id: String
+        on board: SavedTrail, following lines: [[RouteTrack.Place]], hidesEnds: Bool, moving old: HikeDraft?, id: String
     ) async throws -> (Page, missing: [RouteTrack.Place]) {
         var draft = try await board.draft { HeightPicture.colors($0) }
         let missing = lines.isEmpty ? [] : draft.follow(lines, hidesEnds: hidesEnds)
-        for stop in stops {
+        if let old {
             // The paths are the same on the larger map.
-            guard draft.add(latitude: stop.latitude, longitude: stop.longitude, within: 5) else { throw LostStops() }
+            guard let moved = old.moved(to: draft) else { throw LostStops() }
+            draft = moved
         }
         return (Page(draft, id: id), missing)
     }
@@ -177,6 +178,14 @@ final class DrawModel {
     /// nil while something else is worked out.
     func tap(latitude: Double, longitude: Double, reach: Double) async -> Bool? {
         await change { $0.add(latitude: latitude, longitude: longitude, within: reach) }
+    }
+
+    /// The same for one of the `steps`.
+    func go(_ step: HikeDraft.Step) async -> Bool? { await change { $0.go(step) } }
+
+    /// The last tap may still be looking for its way.
+    func finishChange() async {
+        while isBusy { try? await Task.sleep(for: .milliseconds(20)) }
     }
 
     func undo() async {
@@ -222,9 +231,13 @@ final class DrawModel {
         if let original, let own = trails.own.hike(id) {
             return trails.keep(original.renamed(name, notes: notes), region: own.region, isMine: own.isMine) ? id : nil
         }
-        // From here on it goes only along mapped paths, whoever drew it first.
-        guard let start = drawing.line.first, let hike = draft?.trail(id: id, name: name, area: area(near: start), notes: notes),
-              trails.keep(hike, region: board?.region, isMine: true) else { return nil }
+        // One that came as a file stays that way. It can still begin where
+        // someone else's recording did.
+        guard !isBusy, let trail, let start = trail.places.first,
+              trails.keep(
+                  trail.renamed(name, notes: notes, area: area(near: start)), region: board?.region,
+                  isMine: trails.own.hike(id)?.isMine ?? true
+              ) else { return nil }
         return id
     }
 

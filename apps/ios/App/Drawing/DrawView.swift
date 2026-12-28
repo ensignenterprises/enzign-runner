@@ -108,18 +108,20 @@ struct DrawView: View {
     @ViewBuilder private var spokenSteps: some View {
         if model.isEmpty {
             if let fix = whereabouts.fix {
-                Button("Start on the closest path") { go(to: fix.latitude, fix.longitude, reach: HikeDraft.reach) }
+                Button("Start on the closest path") {
+                    announce { await model.tap(latitude: fix.latitude, longitude: fix.longitude, reach: HikeDraft.reach) }
+                }
             }
         } else {
-            ForEach(model.steps, id: \.place.latitude) { step in
-                Button("\(format.total(step.meters)) \(step.direction)") { go(to: step.place.latitude, step.place.longitude, reach: 5) }
+            ForEach(model.steps) { step in
+                Button("\(format.total(step.meters)) \(step.direction)") { announce { await model.go(step) } }
             }
         }
     }
 
-    private func go(to latitude: Double, _ longitude: Double, reach: Double) {
+    private func announce(_ change: @escaping @MainActor () async -> Bool?) {
         Task {
-            let isDone = await model.tap(latitude: latitude, longitude: longitude, reach: reach) == true
+            let isDone = await change() == true
             AccessibilityNotification.Announcement(isDone ? spoken : "No path there").post()
         }
     }
@@ -186,7 +188,12 @@ struct DrawView: View {
                     .disabled(model.isEmpty || !model.isReady)
                     .opacity(model.isEmpty || !model.isReady ? 0.4 : 1)
                     .frame(maxWidth: .infinity, alignment: .leading)
-                Button { isNaming = true } label: { GoldCircle(icon: "check", size: 60) }
+                Button {
+                    Task {
+                        await model.finishChange()
+                        if model.trail != nil { isNaming = true }
+                    }
+                } label: { GoldCircle(icon: "check", size: 60) }
                     .buttonStyle(.plain)
                     .disabled(model.trail == nil || !model.isReady)
                     .opacity(model.trail == nil || !model.isReady ? 0.4 : 1)

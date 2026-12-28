@@ -178,6 +178,12 @@ private let road = ["kind": "minor_road", "kind_detail": "residential"]
         #expect(throws: TileArchive.Problem.self) { try PathNetwork(MapMaker.tiles(web)) }
     }
 
+    /// Long lines, each through many squares of the search, all of them the same.
+    @Test func refusesTheSameLineAThousandTimes() {
+        let long = Array(repeating: MapMaker.Way(corners: [(0, 0), (800, 800)]), count: 1000)
+        #expect(throws: TileArchive.Problem.self) { try PathNetwork(MapMaker.tiles(long)) }
+    }
+
     @Test func refusesAStepLargerThanAnyNumber() {
         // One line, whose second point is as far to the west as a number goes.
         let far: [UInt8] = [0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0x01]
@@ -271,6 +277,45 @@ private let road = ["kind": "minor_road", "kind_detail": "residential"]
         #expect(steps.map(\.direction) == ["north", "north-east", "west"] && near(steps[0].meters, hypot(150, 450)))
         #expect(near(steps[1].meters, 2000, by: 0.02) && near(steps[2].meters, hypot(2000, 300)))
         #expect(HikeDraft(on: network).steps.isEmpty)
+    }
+
+    /// Two ways to the same junction: someone who can't see the map chose one.
+    @Test func goesTheWayThatWasChosen() throws {
+        let network = try PathNetwork(MapMaker.tiles([
+            .init(corners: [(-300, 0), (0, 0), (0, 400), (600, 400), (600, 0)]), .init(corners: [(0, 0), (600, 0)]), .init(corners: [(600, 0), (900, 0)]),
+        ]))
+        for (direction, meters) in [("north", 1400.0), ("east", 600)] {
+            var draft = HikeDraft(on: network)
+            _ = draft.add(latitude: 44, longitude: -71)
+            let step = try #require(draft.steps.first { $0.direction == direction })
+            #expect(near(step.meters, meters) && Set(draft.steps.map(\.id)).count == draft.steps.count)
+            let isDone = draft.go(step), again = draft.go(step)
+            #expect(isDone && !again && near(draft.line.last?.distance, meters))
+            // Also after more of the map was loaded.
+            let moved = try #require(draft.moved(to: HikeDraft(on: network)))
+            #expect(near(moved.line.last?.distance, meters))
+        }
+    }
+
+    @Test func aLargerMapChangesNothing() throws {
+        let ridge = Self.ways[0].corners
+        var draft = HikeDraft(on: network)
+        _ = draft.follow([recorded([(100, 300)] + ridge.dropFirst() + ridge.reversed().dropFirst().dropLast() + [(100, 300)])], hidesEnds: true)
+        let larger = try PathNetwork(MapMaker.tiles(Self.ways + [.init(corners: [(500, 3000), (500, 9000)])]))
+        var moved = try #require(draft.moved(to: HikeDraft(on: larger)))
+        #expect(near(moved.line.last?.distance, draft.line.last?.distance ?? 0, by: 0.001) && moved.stops.count == draft.stops.count)
+        // It still grows at both ends.
+        _ = draft.add(latitude: 44, longitude: -71)
+        _ = moved.add(latitude: 44, longitude: -71)
+        #expect(near(moved.line.last?.distance, draft.line.last?.distance ?? 0, by: 0.001))
+        #expect(moved.line.first?.meters(toLatitude: 44, longitude: -71) ?? .infinity < 5)
+        moved.undo()
+        #expect(moved.stops.count == draft.stops.count - 2)
+        // Along a road in between, and not without the paths.
+        var road = draw([(-2000, 800), (300, 900)]).draft
+        #expect(near(road.moved(to: HikeDraft(on: larger))?.line.last?.distance, road.line.last?.distance ?? 0, by: 0.001))
+        #expect(road.moved(to: HikeDraft(on: try PathNetwork(MapMaker.tiles([Self.ways[0]])))) == nil)
+        road.undo()
     }
 
     @Test func keepsTheLongestPartWhenNoPathJoinsThem() {
@@ -396,6 +441,8 @@ extension [String: Any] {
     @Test func refusesWhatTheToolWould() {
         #expect(throws: HikeFile.Refusal.link) { try HikeFile.page(for: trail(notes: "See https://example.com"), region: "us/x", repository: "a/b") }
         #expect(throws: HikeFile.Refusal.link) { try HikeFile.page(for: trail(notes: "Ask me@example.com"), region: "us/x", repository: "a/b") }
+        // The tool reads the notes right after the name.
+        #expect(throws: HikeFile.Refusal.link) { try HikeFile.page(for: trail("Ridge www", notes: ".example"), region: "us/x", repository: "a/b") }
         for name in ["ab", "山登り", "..."] {
             #expect(throws: HikeFile.Refusal.name) { try HikeFile.page(for: trail(name), region: "us/x", repository: "a/b") }
         }

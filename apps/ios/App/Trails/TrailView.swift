@@ -79,8 +79,7 @@ struct TrailView: View {
                         .buttonStyle(.plain)
                         .accessibilityLabel("Edit")
                 }
-                // A file can be someone's recording. Drawing it again leaves only
-                // the mapped paths.
+                // A file can be someone's recording, so it isn't passed on.
                 if model.own.hike(trail.id)?.isMine == true {
                     RoundBarItem { MapToggle(icon: "share", label: "Share") { isSharing = true } }
                 }

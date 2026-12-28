@@ -91,7 +91,8 @@ public enum HikeFile {
         guard let name = cleaned(trail.name, longest: longestName), name.unicodeScalars.count >= 3,
               name.lowercased().unicodeScalars.contains(where: { ("a"..."z").contains($0) || ("0"..."9").contains($0) }) else { throw Refusal.name }
         let notes = trail.notes.flatMap { cleaned($0, longest: longestNotes) }
-        guard (name + " " + (notes ?? "")).range(of: #"https?:|www\.|@"#, options: [.regularExpression, .caseInsensitive]) == nil else { throw Refusal.link }
+        // The tool puts them right after each other, too.
+        guard (name + (notes ?? "")).range(of: #"https?:|www\.|@"#, options: [.regularExpression, .caseInsensitive]) == nil else { throw Refusal.link }
         for most in [110, 80, 60, 40] {
             let line = coordinates(short(trail.places, atMost: most))
             let file = Feature(properties: .init(name: name, notes: notes), geometry: .init(coordinates: line))

@@ -105,17 +105,37 @@ public struct PathNetwork: Sendable {
     }
 
     /// The next junction or end in each direction, or a place 2 km on, with how
-    /// far it is and a place on the way there that shows where it goes.
-    func nextJunctions(from start: Stop) -> [(stop: Stop, meters: Double, towards: Stop)] {
+    /// far it is and a place on the way there that shows where it goes. Two ways
+    /// can lead to the same junction.
+    func nextJunctions(from start: Stop) -> [(way: [Stop], meters: Double, towards: Stop)] {
         edges[start].compactMap { first in
-            var before = start, at = first.to, meters = first.meters, towards = first.to
+            var before = start, at = first.to, meters = first.meters, towards = first.to, way = [start, first.to]
             while edges[at].count == 2, meters < 2000, let next = edges[at].first(where: { $0.to != before }) {
                 (before, at) = (at, next.to)
+                way.append(at)
                 meters += next.meters
                 if meters < 100 { towards = at }
             }
-            return isOnPath[at] && at != start ? (at, meters, towards) : nil
+            return isOnPath[at] && at != start ? (way, meters, towards) : nil
         }
+    }
+
+    /// The same way on a map that has these paths too. Nil when it hasn't.
+    func moved(_ way: [Stop], to other: PathNetwork) -> [Stop]? {
+        var moved: [Stop] = []
+        for stop in way where isOnPath[stop] {
+            let place = place(stop)
+            guard let next = other.stops(near: place.latitude, place.longitude, within: 1).min(by: { $0.away < $1.away })?.stop else { return nil }
+            guard let last = moved.last else {
+                moved = [next]
+                continue
+            }
+            if next == last { continue }
+            // The places on a path are 30 m apart at most. Roads are in between.
+            guard let on = other.way(from: last, to: next) else { return nil }
+            moved += on.stops.dropFirst()
+        }
+        return moved.isEmpty ? nil : moved
     }
 
     // MARK: Parts
@@ -131,6 +151,16 @@ public struct PathNetwork: Sendable {
 
         static func around(_ point: Point, _ reach: Double) -> [Cell] {
             between((point.x - reach, point.y - reach), (point.x + reach, point.y + reach))
+        }
+
+        /// Those that a straight line goes through.
+        static func along(_ a: Point, _ b: Point) -> [Cell] {
+            let (west, east) = a.x <= b.x ? (a, b) : (b, a), first = Cell(west).x, last = Cell(east).x
+            func y(_ x: Double) -> Double { east.x > west.x ? west.y + (east.y - west.y) * (x - west.x) / (east.x - west.x) : east.y }
+            return (first...last).flatMap { column in
+                let from = column == first ? west.y : y(Double(column) * side), to = column == last ? east.y : y(Double(column + 1) * side)
+                return between((Double(column) * side, from), (Double(column) * side, to))
+            }
         }
 
         static func between(_ a: Point, _ b: Point) -> [Cell] {
@@ -185,7 +215,7 @@ public struct PathNetwork: Sendable {
         private static let step = 30.0
         /// Far more than any real area has. A damaged or hostile map must not
         /// fill the memory: in one place, every line could cross every other.
-        private static let mostPieces = 400_000, mostInACell = 600, mostLinks = 400_000, mostStops = 1_500_000
+        private static let mostPieces = 400_000, mostInACell = 600, mostEntries = 3_000_000, mostLinks = 400_000, mostStops = 1_500_000
 
         private var pieces: [Piece] = []
         private var ends: [Point] = []
@@ -226,12 +256,18 @@ public struct PathNetwork: Sendable {
 
         mutating func join() throws {
             var cells: [Cell: [Int]] = [:]
+            var count = 0
             for (index, piece) in pieces.enumerated() {
-                for cell in Cell.between(piece.a, piece.b) { cells[cell, default: []].append(index) }
+                if index % 1000 == 0 { try Task.checkCancellation() }
+                for cell in Cell.along(piece.a, piece.b) {
+                    cells[cell, default: []].append(index)
+                    count += 1
+                    guard count <= Self.mostEntries, cells[cell]?.count ?? 0 <= Self.mostInACell else { throw TileArchive.Problem.tooLarge }
+                }
             }
             // Two paths that cross.
             for near in cells.values {
-                guard near.count <= Self.mostInACell, links.count <= Self.mostLinks else { throw TileArchive.Problem.tooLarge }
+                guard links.count <= Self.mostLinks else { throw TileArchive.Problem.tooLarge }
                 try Task.checkCancellation()
                 for (place, i) in near.enumerated() where !pieces[i].isApart {
                     for j in near[(place + 1)...] where !pieces[j].isApart {

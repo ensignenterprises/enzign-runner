@@ -7,8 +7,8 @@ public struct OwnHikes: Codable, Equatable, Sendable {
         public fileprivate(set) var trail: Trail
         /// Such as "us/new-hampshire". Nil when no region on the phone has it.
         public fileprivate(set) var region: String?
-        /// False when it came as a file. That can be anything, also someone's
-        /// recording, so it can't be passed on until it is drawn again.
+        /// False when it came as a file. That can be someone's recording, which
+        /// begins at their door, so it is never passed on, also not once changed.
         public let isMine: Bool
         /// The person said that they sent it to everyone.
         public fileprivate(set) var isSent = false
