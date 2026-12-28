@@ -249,7 +249,7 @@ private let road = ["kind": "minor_road", "kind_detail": "residential"]
         let marks = draft.follow(shown, hidesEnds: true)
         func away() -> Double { draft.line.map { $0.meters(toLatitude: door.latitude, longitude: door.longitude) }.min() ?? 0 }
         // There and back is one trail, one way, as in the list.
-        #expect(marks.count == 2 && away() > 255 && near(draft.line.last?.distance, length(ridge) - 300, by: 0.04))
+        #expect(marks.count == 1 && away() > 255 && near(draft.line.last?.distance, length(ridge) - 300, by: 0.04))
         // The trailhead, on purpose.
         let isDone = draft.add(latitude: 44, longitude: -71)
         #expect(isDone && away() < 20 && near(draft.line.last?.distance, length(ridge), by: 0.02))
@@ -294,8 +294,9 @@ private let road = ["kind": "minor_road", "kind_detail": "residential"]
         var draft = HikeDraft(on: network)
         let marks = draft.follow(shown, hidesEnds: true)
         let away = draft.line.map { $0.meters(toLatitude: 44, longitude: -71) }.min() ?? 0
-        // Only the longer loop, and marks where both of them are cut.
-        #expect(away > 255 && near(draft.line.last?.distance, length(east) - 600, by: 0.05) && marks.count == 4)
+        // Only the longer loop, and marks where both of them are cut. Two are so
+        // close to each other that they are one.
+        #expect(away > 255 && near(draft.line.last?.distance, length(east) - 600, by: 0.05) && marks.count == 3)
         // A pause in one place doesn't split a hike.
         let ridge = recorded(Self.ways[0].corners)
         var paused = HikeDraft(on: self.network)
@@ -330,6 +331,24 @@ private let road = ["kind": "minor_road", "kind_detail": "residential"]
         var moved = try #require(draft.moved(to: HikeDraft(on: network)))
         moved.undo()
         #expect(near(moved.line.last?.distance, before, by: 0.001) && moved.line.first?.meters(toLatitude: 44, longitude: -71) ?? 0 > 250)
+    }
+
+    /// Someone else's hike began at the top, so the top is hidden too. That cuts
+    /// a hike there and back into two parts that are about as long.
+    @Test func keepsTheWayOutAndNotTheWayBack() throws {
+        let ridge = Self.ways[0].corners, top = place(ridge[3])
+        for seed in UInt64(1)...8 {
+            // GPS leaves off a little earlier on the way out.
+            let whole = try #require(RouteTrack(lines: [recorded(ridge + ridge.reversed().dropFirst(), seed: seed)]))
+            let hidden = HiddenAreas([.init(latitude: 44, longitude: -71, radius: 300), .init(latitude: top.latitude, longitude: top.longitude, radius: 300)])
+            let shown = try #require(hidden.cut(whole)).lines
+            #expect(shown.count == 2)
+            let parts = [Array(shown[0].dropLast(12)), shown[1]]
+            var draft = HikeDraft(on: network)
+            let marks = draft.follow(parts, hidesEnds: true)
+            let first = try #require(draft.line.first), last = try #require(draft.line.last)
+            #expect(first.latitude < last.latitude && marks.count == 2)
+        }
     }
 
     @Test func aHiddenStartComesBackAtTheStart() {

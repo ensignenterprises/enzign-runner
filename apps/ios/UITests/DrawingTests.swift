@@ -69,7 +69,10 @@ final class DrawingTests: XCTestCase {
         let map = drawingMap(in: app), done = app.buttons["Done"]
         waitUntil("The hike isn't on the map") { done.isEnabled }
         // Its start and finish are hidden, and the map says so.
-        XCTAssertEqual((map.value as? String)?.contains("2 parts of the recording are left out"), true, "\(map.value ?? "")")
+        let value = map.value as? String ?? ""
+        XCTAssertTrue(value.contains("Parts of the recording are left out"), value)
+        // Up the road, as they set out, and not the way back down.
+        XCTAssertFalse(value.contains(", 0 ft of climb"), value)
         saveMap("105-draw-from-hike")
         app.buttons["Close"].tap()
         let discard = app.buttons["Discard"].firstMatch

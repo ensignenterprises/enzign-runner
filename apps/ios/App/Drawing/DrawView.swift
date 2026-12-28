@@ -99,7 +99,7 @@ struct DrawView: View {
     private var spoken: String {
         var parts = [model.trail.map(format.spokenTrail) ?? (model.isEmpty ? "Nothing drawn" : "Too short so far")]
         if !model.drawing.missing.isEmpty {
-            parts.append("\(model.drawing.missing.count) parts of the recording are left out, such as around its start")
+            parts.append("Parts of the recording are left out, such as around its start")
         }
         return parts.joined(separator: ". ")
     }

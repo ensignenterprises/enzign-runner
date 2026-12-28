@@ -143,14 +143,19 @@ public struct HikeDraft: Sendable {
         var best: Match?, marks: [RouteTrack.Place] = []
         for group in groups {
             let (whole, missing) = match(group)
-            if whole?.meters ?? 0 > best?.meters ?? 0 { best = whole }
+            // The way back is as long as the way there, give or take some GPS.
+            // A trail goes the way someone set out.
+            if let whole, whole.meters > 1.1 * (best?.meters ?? 0) { best = whole }
             if hidesEnds { marks += [group.first { !$0.isEmpty }?.first, group.last { !$0.isEmpty }?.last].compactMap { $0 } }
             marks += missing
         }
         legs = best.map { cut(oneWay($0.stops)) } ?? []
         past = legs.indices.map { Array(legs.prefix($0)) }
         growsBothWays = hidesEnds
-        return marks
+        // There and back ends twice in the same place.
+        return marks.reduce(into: []) { kept, mark in
+            if !kept.contains(where: { $0.meters(toLatitude: mark.latitude, longitude: mark.longitude) < 200 }) { kept.append(mark) }
+        }
     }
 
     /// Lines that go on where the one before ended, such as after a pause, stay
