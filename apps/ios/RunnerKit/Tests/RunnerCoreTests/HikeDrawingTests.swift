@@ -150,15 +150,26 @@ private let road = ["kind": "minor_road", "kind_detail": "residential"]
 
     /// Such as New Hampshire's Route 16, which cuts trails off from their
     /// parking lots. Nobody walks across a motorway.
-    @Test func crossesAHighwayButNoMotorway() throws {
-        let paths: [MapMaker.Way] = [.init(corners: [(-900, 0), (-10, 0)]), .init(corners: [(10, 40), (900, 40)])]
-        for (kind, isDone) in [("trunk", true), ("motorway", false)] {
-            let highway = MapMaker.Way(corners: [(-10, -500), (-10, 0), (10, 40), (10, 600)], tags: ["kind": "major_road", "kind_detail": kind])
-            var draft = HikeDraft(on: try PathNetwork(MapMaker.tiles(paths + [highway])))
-            let start = place((-900, 0)), end = place((900, 40))
-            let begins = draft.add(latitude: start.latitude, longitude: start.longitude)
-            let crosses = draft.add(latitude: end.latitude, longitude: end.longitude)
-            #expect(begins && crosses == isDone)
+    @Test(arguments: [("trunk", 40.0, true), ("trunk_link", 40, true), ("trunk", 250, true), ("trunk", 400, false), ("motorway", 40, false)])
+    func crossesAHighwayButStaysOffIt(kind: String, along: Double, isDone: Bool) throws {
+        let paths: [MapMaker.Way] = [.init(corners: [(-900, 0), (0, 0)]), .init(corners: [(0, along), (900, along)])]
+        let highway = MapMaker.Way(corners: [(0, -3000), (0, 3000)], tags: ["kind": "major_road", "kind_detail": kind])
+        var draft = HikeDraft(on: try PathNetwork(MapMaker.tiles(paths + [highway])))
+        let start = place((-900, 0)), end = place((900, along))
+        let begins = draft.add(latitude: start.latitude, longitude: start.longitude)
+        let crosses = draft.add(latitude: end.latitude, longitude: end.longitude)
+        #expect(begins && crosses == isDone && (!isDone || near(draft.line.last?.distance, 1800 + along)))
+    }
+
+    /// A road that others walk along isn't a highway, and neither is a path
+    /// that runs on the same line as one.
+    @Test func aPathAlongAHighwayStaysWhole() throws {
+        let line: [Corner] = [(0, 0), (0, 2500)], highway = MapMaker.Way(corners: line, tags: ["kind": "major_road", "kind_detail": "trunk"])
+        for ways in [[highway, .init(corners: line)], [.init(corners: line), highway]] {
+            var draft = HikeDraft(on: try PathNetwork(MapMaker.tiles(ways)))
+            let end = place((0, 2500)), begins = draft.add(latitude: 44, longitude: -71)
+            let isDone = draft.add(latitude: end.latitude, longitude: end.longitude)
+            #expect(begins && isDone && near(draft.line.last?.distance, 2500))
         }
     }
 

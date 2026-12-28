@@ -100,7 +100,7 @@ def is_open(tags):
     foot = tags.get("foot")
     if foot in CLOSED:
         return False
-    return foot in OPEN or tags.get("access") not in CLOSED
+    return foot in OPEN or (tags.get("access") not in CLOSED and tags.get("motorroad") != "yes")
 
 
 def is_ski_run(tags):
