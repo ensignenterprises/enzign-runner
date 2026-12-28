@@ -90,6 +90,8 @@ struct TrailMap: UIViewRepresentable {
                 self.isPlaced = false
                 self.aim(map, shown)
             }
+            // The style is there before the map has a delegate to tell.
+            if let style = map.style { addWalked(to: style) }
             showPhone(on: map, new.fix)
             showWalked(new.walked ?? [])
             if before?.isFollowing != new.isFollowing || before?.insets != new.insets || (new.isFollowing && before?.fix != new.fix) {
@@ -145,8 +147,11 @@ struct TrailMap: UIViewRepresentable {
 
         // MARK: MapLibre
 
-        func mapView(_ mapView: MLNMapView, didFinishLoading style: MLNStyle) {
-            guard let walked = shown?.walked else { return }
+        func mapView(_ mapView: MLNMapView, didFinishLoading style: MLNStyle) { addWalked(to: style) }
+
+        /// The line of the way so far, once, on top of everything else.
+        private func addWalked(to style: MLNStyle) {
+            guard let walked = shown?.walked, style.source(withIdentifier: "walked") == nil else { return }
             let source = MLNShapeSource(identifier: "walked", shape: nil, options: nil)
             style.addSource(source)
             for (name, color, width) in [("walked-edge", Theme.paper, 9.0), ("walked", Theme.ink, 5.5)] {

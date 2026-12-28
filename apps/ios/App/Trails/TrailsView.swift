@@ -152,7 +152,7 @@ private struct TrailFilterSheet: View {
             VStack(alignment: .leading, spacing: 20) {
                 row(Trail.Level.allCases, in: $filter.levels, icon: \.icon, text: \.name)
                 row(TrailFilter.Length.allCases, in: $filter.lengths, icon: { _ in "route" }) { length in
-                    text(length.range(in: filter.units)) { "\(Int(($0 / format.units.length).rounded()))" } + " \(format.units.symbol)"
+                    text(length.range(in: filter.units)) { "\(Int(($0 / format.units.length).rounded())) \(format.units.symbol)" }
                 }
                 row(TrailFilter.Climb.allCases, in: $filter.climbs, icon: { _ in "mountain" }) { climb in
                     text(climb.range(in: filter.units)) { format.height($0) }
@@ -193,7 +193,10 @@ private struct TrailFilterSheet: View {
 
     private func text(_ range: Range<Double>, _ number: (Double) -> String) -> String {
         if range.lowerBound == 0 { return "< \(number(range.upperBound))" }
-        return range.upperBound == .infinity ? "> \(number(range.lowerBound))" : "\(number(range.lowerBound))–\(number(range.upperBound))"
+        if range.upperBound == .infinity { return "> \(number(range.lowerBound))" }
+        // The unit once, such as "500–1,500 ft".
+        let low = number(range.lowerBound).split(separator: " ").first ?? ""
+        return "\(low)–\(number(range.upperBound))"
     }
 }
 
