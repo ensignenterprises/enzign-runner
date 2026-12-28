@@ -138,6 +138,36 @@ struct HeightError: Sendable {
         #expect(abs(try #require(run.points.last?.altitude) - 140) < 1)
     }
 
+    /// Apple sometimes sends a height that is far off, also right after a pause.
+    @Test(arguments: [400, 799, 800, 801, 802], [-20.0, 1500])
+    func oneWrongReadingIsNotAClimb(index: Int, error: Double) throws {
+        for pause in [nil, 300.0] {
+            var run = SyntheticRun(legs: [.init(meters: 2400, grade: 0, speed: 3), .init(meters: 2400, grade: 0, speed: 3)])
+            run.pauseAfterLeg = pause.map { [0: $0] } ?? [:]
+            for barometerAccuracy in [nil, 3.0] {
+                var recording = run.recording()
+                recording.barometerAccuracy = barometerAccuracy
+                recording.route[index].altitude += error
+                let analysis = RunAnalysis(recording)
+                #expect(try #require(analysis.total.gain) < 1)
+                #expect(abs(try #require(analysis.highest) - 100) < 1)
+            }
+        }
+    }
+
+    @Test(arguments: [0.0, 11, 40]) func aLiftIsNotAClimbWithReadingsMissing(seconds: Double) throws {
+        var run = SyntheticRun(legs: [.init(meters: 2400, grade: 0, speed: 3), .init(meters: 2400, grade: 0, speed: 3)])
+        run.pauseAfterLeg = [0: 300]
+        var recording = run.recording()
+        recording.barometerAccuracy = 3
+        let resumed = recording.pauses[0].end
+        for index in recording.route.indices where recording.route[index].time >= resumed {
+            recording.route[index].altitude += 40
+            if recording.route[index].time < resumed + seconds { recording.route[index].altitudeAccuracy = -1 }
+        }
+        #expect(try #require(RunAnalysis(recording).total.gain) < 1)
+    }
+
     @Test func aPauseHalfwayUpKeepsTheClimb() throws {
         var run = SyntheticRun(legs: [.init(meters: 1000, grade: 0.05, speed: 3), .init(meters: 1000, grade: 0.05, speed: 3)])
         run.pauseAfterLeg = [0: 300]

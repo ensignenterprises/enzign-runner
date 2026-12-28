@@ -135,16 +135,17 @@ struct Tracks: Sendable {
         of points: [RoutePoint], distance: Curve, clock: ActiveClock, noise: Double
     ) -> Elevation? {
         var height = Curve(), lifts: [(at: Double, meters: Double)] = [], lift = 0.0, last: RoutePoint?
-        for point in points {
-            let time = clock.active(point.time)
-            // Taking a cable car during a pause isn't climbing. With readings
-            // missing around the pause, nobody can say what happened during it.
-            if let last, clock.hasPause(from: last.time, to: point.time), time - clock.active(last.time) <= 10 {
-                lift += point.altitude - last.altitude
-                lifts.append((distance.value(at: time), lift))
+        let parts = Dictionary(grouping: points) { point in clock.pauses.count { $0.end <= point.time } }
+        for part in parts.keys.sorted() {
+            let steady = withoutSpikes(parts[part] ?? [])
+            // Taking a cable car during a pause isn't climbing. Nor is what
+            // happened next to it without any readings.
+            if let last, let first = steady.first, abs(first.altitude - last.altitude) >= noise {
+                lift += first.altitude - last.altitude
+                lifts.append((distance.value(at: clock.active(last.time)), lift))
             }
-            height.append(time, point.altitude - lift)
-            last = point
+            for point in steady { height.append(clock.active(point.time), point.altitude - lift) }
+            last = steady.last
         }
         let total = distance.last
         let places = height.x.map(distance.value(at:))
@@ -153,6 +154,19 @@ struct Tracks: Sendable {
         let gaps = zip(places, places.dropFirst()).filter { $1 - $0 > 50 }.map { Span(start: $0, end: $1) }
         guard gaps.allSatisfy({ $0.end - $0.start <= min(500, total * 0.1) }) else { return nil }
         return Elevation(totalDistance: total, noise: noise, gaps: gaps, lifts: lifts) { height.value(at: distance.position(of: $0)) }
+    }
+
+    /// Each height becomes the middle one of five in a row. A phone sometimes
+    /// sends one or two that are far off, up to a kilometer.
+    private static func withoutSpikes(_ points: [RoutePoint]) -> [RoutePoint] {
+        guard points.count >= 5 else { return points }
+        return points.indices.map { index in
+            let start = min(max(index - 2, 0), points.count - 5), near = points[start..<(start + 5)]
+            var point = points[index]
+            // Further apart, they can be on different sides of a hill.
+            if points[start + 4].time - points[start].time <= 15 { point.altitude = near.map(\.altitude).sorted()[2] }
+            return point
+        }
     }
 
     /// A minute, less the seconds at each end that are partly moving.
