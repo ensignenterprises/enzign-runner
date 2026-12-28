@@ -59,7 +59,7 @@ final class TrailTests: XCTestCase {
         XCTAssertTrue(old.waitForExistence(timeout: 60), "The hike has no name")
         XCTAssertTrue(rows(in: app).firstMatch.waitForExistence(timeout: 30))
         // A hike in New York has none.
-        XCTAssertFalse(recent.firstMatch.label.contains("Trail"))
+        XCTAssertNotNil(recent.firstMatch.label.range(of: #"^Hike, [0-9.]+ (mi|km), "#, options: .regularExpression), recent.firstMatch.label)
         save("81-hiking")
 
         old.tap()
@@ -221,6 +221,11 @@ final class TrailTests: XCTestCase {
         app.buttons["All"].tap()
         XCTAssertTrue(app.descendants(matching: .any)["Hikes: 5"].firstMatch.waitForExistence(timeout: 10))
         save("99a-past-hikes")
+        // The run map starts with the runs, and this one with the hikes.
+        app.buttons["Hike map"].tap()
+        XCTAssertTrue(app.maps.firstMatch.waitForExistence(timeout: 30))
+        XCTAssertTrue(app.descendants(matching: .any)["On the map: 5"].firstMatch.waitForExistence(timeout: 30))
+        saveMap("99b-hike-map")
     }
 
     @MainActor private func hike(in app: XCUIApplication) {

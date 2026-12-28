@@ -58,8 +58,7 @@ struct TrailView: View {
                 }
                 TrailFigures(trail: trail, format: format).font(.title3)
                 DownloadRow(
-                    share: model.downloads[trail.id], saved: saved,
-                    expected: saved == nil ? TrailPacker.expectedBytes(for: trail) : 0, format: format,
+                    trail: trail, share: model.downloads[trail.id], saved: saved, format: format,
                     start: { model.save(trail) }, stop: { model.cancel(trail.id) }, remove: { isAsking = true }
                 )
                 .confirmationDialog("Remove the offline map?", isPresented: $isAsking, titleVisibility: .visible) {
