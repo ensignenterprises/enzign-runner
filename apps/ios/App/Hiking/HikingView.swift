@@ -246,9 +246,9 @@ struct HikingView: View {
             ForEach(trails.found) { found in
                 NavigationLink(value: Page.trail(found.id)) {
                     TrailRow(
-                    found: found, saved: trails.saved(found.id), isFavorite: trails.favorites.contains(found.id),
-                    reach: trails.reach(of: found.id), format: format
-                )
+                        found: found, saved: trails.saved(found.id), isFavorite: trails.favorites.contains(found.id),
+                        reach: trails.reach(of: found.id), format: format
+                    )
                 }
                 .buttonStyle(.plain)
             }
