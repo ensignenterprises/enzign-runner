@@ -59,6 +59,8 @@ final class DrawingTests: XCTestCase {
         hike.tap()
         let own = app.buttons.matching(identifier: "own hike").firstMatch
         XCTAssertTrue(app.buttons["Start"].waitForExistence(timeout: 10))
+        // It can be behind the bar with the button.
+        app.swipeUp()
         for _ in 0..<4 where !(own.exists && own.isHittable) { app.swipeUp() }
         own.tap()
         let make = app.buttons["Make a trail"]
