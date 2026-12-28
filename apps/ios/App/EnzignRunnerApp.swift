@@ -14,11 +14,12 @@ struct EnzignRunnerApp: App {
         let arguments = CommandLine.arguments, hasMany = arguments.contains("-many-sample-runs")
         if hasMany || arguments.contains("-sample-runs") {
             let shelf = RecordingShelf.forSamples(keepsOld: arguments.contains("-keep-recordings"))
-            let source = AppRunSource(health: SampleRunSource(hasMany: hasMany), shelf: shelf)
+            // The hikes go along the made-up region's trails.
+            let isHiking = arguments.contains("-sample-trails")
+            let runs = SampleRunSource(hasMany: hasMany, hikesAlong: isHiking ? SampleTrailSource.hiked() : [])
+            let source = AppRunSource(health: runs, shelf: shelf)
             _activity = State(initialValue: ActivityModel(source: source))
             _history = State(initialValue: HistoryModel(source: source, folder: .emptyForSamples("SampleHistory")))
-            // The hike goes along one of the made-up region's trails.
-            let isHiking = arguments.contains("-sample-trails")
             let trails = isHiking ? TrailsModel.forSamples() : TrailsModel.onThisPhone()
             let sensors = isHiking ? SampleSensors(latitude: 44.2512, longitude: -71.2513) : SampleSensors()
             _trails = State(initialValue: trails)

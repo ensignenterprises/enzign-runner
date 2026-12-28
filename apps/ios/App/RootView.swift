@@ -6,49 +6,70 @@ enum Page: Hashable {
     /// The effort is the part of the run to light up. A map that hides starts
     /// and finishes opens the run without them too.
     case run(HealthRun, effort: BestEffort? = nil, hidesEnds: Bool = false)
-    case records
+    case records(Activity)
     case place(PlaceID, hidesEnds: Bool)
     /// It opens on the current week, month or year.
-    case recap(Period)
+    case recap(Period, Activity)
+    /// Everywhere the owner has been.
+    case runMap
+    /// Every past hike.
+    case hikes
     case trail(String)
+    case trailMap
 }
 
-private enum RootTab { case activity, map }
+private enum RootTab { case running, hiking }
 
 struct RootView: View {
     let activity: ActivityModel
     let history: HistoryModel
     let record: RecordModel
     let trails: TrailsModel
-    @State private var tab = RootTab.activity
-    /// Kept here, because the home screen goes away while the map is open.
+    @State private var tab = RootTab.running
+    /// Kept here, because each page goes away while the other is open.
     @State private var period = Period.week
     @State private var map = MapModel()
+    @State private var trailMap: TrailMapModel
+    @State private var hikes = HikesModel()
+    @State private var pictures = TrailPictures()
     @State private var path: [Page] = []
     @Environment(\.scenePhase) private var scenePhase
+
+    init(activity: ActivityModel, history: HistoryModel, record: RecordModel, trails: TrailsModel) {
+        (self.activity, self.history, self.record, self.trails) = (activity, history, record, trails)
+        _trailMap = State(initialValue: TrailMapModel(trails: trails))
+    }
 
     var body: some View {
         NavigationStack(path: $path) {
             tabs
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .safeAreaInset(edge: .bottom) { BottomBar(tab: $tab, progress: history.progress) { record.open() } }
+                .safeAreaInset(edge: .bottom) { BottomBar(tab: $tab, progress: history.progress) { record.open(tab == .hiking ? .hike : .run) } }
                 .background(Theme.paper)
                 .navigationDestination(for: Page.self) { page in
                     switch page {
                     case .run(let run, let effort, let hidesEnds):
                         RunView(run: run, source: activity.source, history: history, effort: effort, hidesEnds: hidesEnds)
-                    case .records:
-                        RecordsView(model: history)
+                    case .records(let activity):
+                        RecordsView(activity, model: history)
                     case .place(let id, let hidesEnds):
                         PlaceView(id: id, history: history, source: activity.source, hidesEnds: hidesEnds)
-                    case .recap(let period):
-                        RecapView(period, history: history, source: activity.source)
+                    case .recap(let period, let kind):
+                        RecapView(period, of: kind, history: history, source: activity.source)
+                    case .runMap:
+                        VisitsView(model: map, history: history, activity: activity)
+                    case .hikes:
+                        PastHikesView(trails: trails, hikes: hikes, history: history, activity: activity)
                     case .trail(let id):
-                        TrailView(id: id, model: trails) { record.open(along: $0) }
+                        TrailView(id: id, model: trails, hikes: hikes, history: history) { record.open(.hike, along: $0) }
+                    case .trailMap:
+                        TrailMapView(model: trailMap, trails: trails)
                     }
                 }
         }
         .tint(Theme.ink)
+        .environment(pictures)
+        .task(id: hikes.source(history, trails)) { await hikes.update(from: history, trails) }
         .task(id: scenePhase) {
             if scenePhase == .background { history.pause() }
             // During a run the list is out of sight, and reading it costs battery.
@@ -80,13 +101,8 @@ struct RootView: View {
     /// can still reach a screen that is only hidden.
     @ViewBuilder private var tabs: some View {
         switch tab {
-        case .activity: ActivityView(model: activity, history: history, period: $period)
-        case .map:
-            if trails.isOpen {
-                TrailsView(model: trails)
-            } else {
-                VisitsView(model: map, history: history, activity: activity) { trails.isOpen = true }
-            }
+        case .running: RunningView(model: activity, history: history, period: $period)
+        case .hiking: HikingView(trails: trails, hikes: hikes, history: history, activity: activity)
         }
     }
 }
@@ -102,11 +118,11 @@ private struct BottomBar: View {
         VStack(spacing: 12) {
             if let progress { ReadingProgress(progress: progress) }
             HStack(spacing: 0) {
-                button(.activity, icon: "history", label: "Activity")
+                button(.running, icon: Activity.run.icon, label: "Running")
                 Button(action: openRecord) { GoldCircle(icon: "play", size: 60) }
                     .buttonStyle(.plain)
-                    .accessibilityLabel("Record")
-                button(.map, icon: "map", label: "Map")
+                    .accessibilityLabel(tab == .hiking ? "Record hike" : "Record run")
+                button(.hiking, icon: Activity.hike.icon, label: "Hiking")
             }
             // Larger icons would leave their buttons.
             .dynamicTypeSize(...DynamicTypeSize.accessibility1)
@@ -114,19 +130,21 @@ private struct BottomBar: View {
         .frame(maxWidth: .infinity)
         .padding(.vertical, 12)
         .background(Theme.paper)
+        .overlay(alignment: .top) { Theme.line.frame(height: 1) }
     }
 
     private func button(_ choice: RootTab, icon: String, label: String) -> some View {
         let isOn = tab == choice
         return Button { tab = choice } label: {
-            Icon(icon, size: 24)
-                .foregroundStyle(isOn ? Theme.ink : Theme.muted)
-                .frame(width: 60, height: 60)
-                .background(isOn ? Theme.surface : .clear, in: .circle)
-                .contentShape(.circle)
+            VStack(spacing: 4) {
+                Icon(icon, size: 24)
+                Text(label).font(.caption).lineLimit(1)
+            }
+            .foregroundStyle(isOn ? Theme.ink : Theme.muted)
+            .frame(maxWidth: .infinity, minHeight: 60)
+            .contentShape(.rect)
         }
         .buttonStyle(.plain)
-        .frame(maxWidth: .infinity)
         .accessibilityLabel(label)
         .accessibilityAddTraits(isOn ? .isSelected : [])
     }

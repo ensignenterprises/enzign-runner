@@ -23,7 +23,8 @@ final class MapModel {
     /// What the list below the map shows.
     enum Shelf { case runs, routes, hills }
 
-    var filter = VisitFilter()
+    /// It opens from the page about running.
+    var filter = VisitFilter(showsHikes: false)
     private(set) var shelf = Shelf.runs
     /// The street that was tapped.
     private(set) var spot: VisitMap.Spot?

@@ -16,6 +16,13 @@ struct SampleTrailSource: TrailSource {
         return try JSONSerialization.data(withJSONObject: ["version": 1, "regions": [region]])
     }
 
+    /// Some of the trails, for hikes along them. The last is the first again.
+    static func hiked() -> [Trail] {
+        let all = (try? TrailList(data: Data(contentsOf: url("sample-trails", "json"))))?.trails ?? []
+        return ["Old Jackson Road", "Raymond Path", "Tuckerman Ravine and Lion Head Loop", "Old Jackson Road"]
+            .compactMap { name in all.first { $0.name == name } }
+    }
+
     func list(_ file: TrailCatalog.File) async throws -> Data { try Data(contentsOf: Self.url("sample-trails", "json")) }
     func map(_ file: TrailCatalog.File) -> any ByteSource { Self.map }
 

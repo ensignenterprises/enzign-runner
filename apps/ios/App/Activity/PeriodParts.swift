@@ -63,6 +63,8 @@ struct PeriodBars: View {
 
 /// How often, how high and how long.
 struct PeriodFigures: View {
+    /// Nil for runs and hikes together.
+    let activity: Activity?
     let count: Int
     /// Nil when it isn't known.
     let climb: Double?
@@ -74,7 +76,7 @@ struct PeriodFigures: View {
         let layout = textSize.isAccessibilitySize
             ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4)) : AnyLayout(HStackLayout(spacing: 8))
         layout {
-            Figure(icon: "hash", label: "Runs and hikes", value: "\(count)")
+            Figure(icon: "hash", label: activity.map { $0 == .hike ? "Hikes" : "Runs" } ?? "Runs and hikes", value: "\(count)")
                 .frame(maxWidth: .infinity, alignment: .leading)
             if let climb {
                 Figure(icon: "mountain", label: "Climbed", value: format.height(climb))

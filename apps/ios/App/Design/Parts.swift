@@ -78,6 +78,23 @@ struct Meter: View {
     }
 }
 
+/// The look of a square icon button, also for one that opens a page.
+struct SquareIcon: View {
+    let icon: String
+    var isOn = false
+
+    var body: some View {
+        Icon(icon)
+            // A larger icon would leave its button.
+            .dynamicTypeSize(...DynamicTypeSize.accessibility1)
+            .foregroundStyle(isOn ? Theme.ink : Theme.muted)
+            .frame(width: 44, height: 44)
+            .background(isOn ? Theme.surface : .clear, in: .rect(cornerRadius: 8))
+            .overlay { RoundedRectangle(cornerRadius: 8).stroke(isOn ? Theme.lineStrong : Theme.line) }
+            .contentShape(.rect)
+    }
+}
+
 /// A square icon button. On is brighter, with a filled background.
 struct IconToggle: View {
     let icon: String
@@ -86,18 +103,10 @@ struct IconToggle: View {
     let action: () -> Void
 
     var body: some View {
-        Button(action: action) {
-            Icon(icon)
-                // A larger icon would leave its button.
-                .dynamicTypeSize(...DynamicTypeSize.accessibility1)
-                .foregroundStyle(isOn ? Theme.ink : Theme.muted)
-                .frame(width: 44, height: 44)
-                .background(isOn ? Theme.surface : .clear, in: .rect(cornerRadius: 8))
-                .overlay { RoundedRectangle(cornerRadius: 8).stroke(isOn ? Theme.lineStrong : Theme.line) }
-        }
-        .buttonStyle(.plain)
-        .accessibilityLabel(label)
-        .accessibilityAddTraits(isOn ? .isSelected : [])
+        Button(action: action) { SquareIcon(icon: icon, isOn: isOn) }
+            .buttonStyle(.plain)
+            .accessibilityLabel(label)
+            .accessibilityAddTraits(isOn ? .isSelected : [])
     }
 }
 

@@ -9,7 +9,7 @@ final class FlowTests: XCTestCase {
     @MainActor func testLooksAtARunAndSharesIt() {
         let app = launch(["-sample-runs"])
         let rows = app.buttons.matching(identifier: "run")
-        XCTAssertTrue(rows.element(boundBy: 2).waitForExistence(timeout: 30))
+        XCTAssertTrue(rows.element(boundBy: 1).waitForExistence(timeout: 30))
         waitUntilRead(app)
         save("1-activity")
 
@@ -59,9 +59,12 @@ final class FlowTests: XCTestCase {
 
     @MainActor func testShowsAHike() {
         let app = launch(["-sample-runs"])
-        let hike = app.buttons.matching(identifier: "run").element(boundBy: 1)
-        XCTAssertTrue(hike.waitForExistence(timeout: 30))
         waitUntilRead(app)
+        // The runs are apart from the hikes.
+        XCTAssertEqual(app.buttons.matching(identifier: "run").count, 2)
+        openHiking(in: app)
+        let hike = app.buttons["recent hike"].firstMatch
+        XCTAssertTrue(hike.waitForExistence(timeout: 30))
         hike.tap()
         XCTAssertTrue(app.buttons["Share"].waitForExistence(timeout: 30))
         saveMap("8-hike")

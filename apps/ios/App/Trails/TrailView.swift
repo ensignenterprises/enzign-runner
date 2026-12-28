@@ -1,10 +1,13 @@
 import RunnerCore
 import SwiftUI
 
-/// One trail: where it goes, how hard it is, and its map for offline.
+/// One trail: where it goes, how hard it is, its map for offline, and your hikes
+/// along it.
 struct TrailView: View {
     let id: String
     let model: TrailsModel
+    let hikes: HikesModel
+    let history: HistoryModel
     let start: (TrailChoice) -> Void
     @State private var isAsking = false
     @State private var isMapOpen = false
@@ -44,16 +47,30 @@ struct TrailView: View {
                             Text(level.name)
                         }
                         if let area = trail.area { Text(area).padding(.leading, trail.level == nil ? 0 : 10) }
+                        Spacer(minLength: 8)
+                        if let fix = model.whereabouts.fix {
+                            let away = trail.away(fromLatitude: fix.latitude, longitude: fix.longitude)
+                            Figure(icon: "navigation", label: "Away", value: format.total(away)).fixedSize()
+                        }
                     }
                     .foregroundStyle(Theme.muted)
                     .accessibilityElement(children: .combine)
                 }
                 TrailFigures(trail: trail, format: format).font(.title3)
-                TrailProfile(heights: trail.heights, format: format)
-                if let notes = trail.notes { Text(notes) }
+                DownloadRow(
+                    share: model.downloads[trail.id], saved: saved,
+                    expected: saved == nil ? TrailPacker.expectedBytes(for: trail) : 0, format: format,
+                    start: { model.save(trail) }, stop: { model.cancel(trail.id) }, remove: { isAsking = true }
+                )
+                .confirmationDialog("Remove the offline map?", isPresented: $isAsking, titleVisibility: .visible) {
+                    Button("Remove map", role: .destructive) { if let saved { model.remove(saved) } }
+                }
                 if let problem = model.problem {
                     Figure(icon: "triangle-alert", label: "Problem", value: problem.text)
                 }
+                TrailProfile(heights: trail.heights, format: format)
+                if let notes = trail.notes { Text(notes) }
+                yourHikes(trail)
             }
             .foregroundStyle(Theme.ink)
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -69,17 +86,39 @@ struct TrailView: View {
         }
         .toolbar {
             RoundBarItem {
-                DownloadButton(
-                    share: model.downloads[trail.id], isDone: saved != nil, label: "Save offline", doneLabel: "Saved offline",
-                    start: { model.save(trail) }, stop: { model.cancel(trail.id) }, remove: { isAsking = true }
-                )
-                .confirmationDialog("Remove the offline map?", isPresented: $isAsking, titleVisibility: .visible) {
-                    Button("Remove map", role: .destructive) { if let saved { model.remove(saved) } }
+                let isFavorite = model.favorites.contains(trail.id)
+                MapToggle(icon: isFavorite ? "heart-filled" : "heart", label: "Favorite", isOn: isFavorite) {
+                    model.toggleFavorite(trail)
                 }
             }
         }
         .fullScreenCover(isPresented: $isMapOpen) {
             if let saved { OfflineMapView(saved: saved, whereabouts: model.whereabouts) }
+        }
+    }
+
+    @ViewBuilder private func yourHikes(_ trail: Trail) -> some View {
+        let own = hikes.hikes(along: trail, in: history.history)
+        if !own.isEmpty {
+            VStack(alignment: .leading, spacing: 0) {
+                SectionWord(icon: "history", word: "Your hikes")
+                ForEach(own) { hike in
+                    NavigationLink(value: Page.run(hike)) {
+                        HStack(spacing: 16) {
+                            Text(hike.startedAt.label).frame(maxWidth: .infinity, alignment: .leading)
+                            Text(hike.distance.map(format.distance) ?? "–").foregroundStyle(Theme.muted)
+                            Text(format.duration(hike.time))
+                        }
+                        .monospacedDigit()
+                        .frame(minHeight: 44)
+                        .contentShape(.rect)
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityElement(children: .combine)
+                    .accessibilityAddTraits(.isButton)
+                    .accessibilityIdentifier("own hike")
+                }
+            }
         }
     }
 

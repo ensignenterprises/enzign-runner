@@ -1,15 +1,18 @@
 import RunnerCore
 import SwiftUI
 
-/// Looks back on any week, month or year, and sends a picture of it.
+/// Looks back on the runs or the hikes of any week, month or year, and sends a
+/// picture of it.
 struct RecapView: View {
+    let activity: Activity
     let history: HistoryModel
     let source: any RunSource
     @State private var period: Period
     /// A day in the period on screen. Nil for today.
     @State private var day: Date?
 
-    init(_ period: Period, history: HistoryModel, source: any RunSource) {
+    init(_ period: Period, of activity: Activity, history: HistoryModel, source: any RunSource) {
+        self.activity = activity
         self.history = history
         self.source = source
         _period = State(initialValue: period)
@@ -17,7 +20,7 @@ struct RecapView: View {
 
     var body: some View {
         RecapPage(
-            recap: Recap(period, around: day ?? history.now, findings: history.findings, now: history.now),
+            recap: Recap(period, of: activity, around: day ?? history.now, findings: history.findings, now: history.now),
             source: source, period: $period, day: $day
         )
         .frame(maxWidth: .infinity, maxHeight: .infinity)

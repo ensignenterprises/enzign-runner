@@ -23,7 +23,7 @@ final class HistoryModel {
     /// Weeks in a row that met the goal. Kept like the biggest week, because
     /// counting years of weeks is too slow to do each time a screen draws.
     private(set) var streak = 0
-    private(set) var biggestWeek: (week: DateInterval, meters: Double)?
+    private(set) var biggestWeeks: [Activity: (week: DateInterval, meters: Double)] = [:]
     /// Nil when no runs are being read.
     private(set) var progress: RunHistory.Progress?
 
@@ -172,6 +172,25 @@ final class HistoryModel {
         return await index.way(of: attempt, by: run, isHill: isHill, hidingEnds: hidingEnds)
     }
 
+    // MARK: Hikes
+
+    /// The trail that each hike went along, if any. Leaves out hikes whose
+    /// route can't be read right now.
+    func trails(of hikes: [HealthRun], in list: TrailList) async -> [UUID: Trail?] {
+        await Self.trails(of: hikes, in: list, from: index)
+    }
+
+    private nonisolated static func trails(
+        of hikes: [HealthRun], in list: TrailList, from index: RunIndex
+    ) async -> [UUID: Trail?] {
+        var trails: [UUID: Trail?] = [:]
+        for (id, track) in await index.routes(of: hikes, hidingEnds: false) {
+            guard !Task.isCancelled else { break }
+            trails.updateValue(list.trail(along: track.lines), forKey: id)
+        }
+        return trails
+    }
+
     // MARK: The map
 
     /// Everywhere some runs went, worked out off the main thread. It stays
@@ -221,11 +240,12 @@ final class HistoryModel {
         // What was just read changes no route or hill until the runs are compared.
         rank(comparing: hasNewPlaces || hasNewRuns)
         guard hasNewRuns else { return }
-        biggestWeek = history.biggestWeek()
+        for activity in Activity.allCases { biggestWeeks[activity] = history.only(activity).biggestWeek() }
         countStreak()
     }
 
-    private func countStreak() { streak = choices.goal?.streak(of: history.runs, now: now) ?? 0 }
+    /// The goal is for running.
+    private func countStreak() { streak = choices.goal?.streak(of: history.only(.run).runs, now: now) ?? 0 }
 
     /// The routes and hills follow a moment later, because sorting out years of
     /// runs would hold up the screen.

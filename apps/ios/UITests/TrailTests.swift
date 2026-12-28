@@ -1,7 +1,8 @@
 import XCTest
 
-/// Finds a real trail near a fixed place, saves its map and hikes along it.
-/// Everything comes from files in the app, so it works without the web.
+/// The page about hiking: finds a real trail near a fixed place, likes it, saves
+/// its map and hikes along it. Everything comes from files in the app, so it
+/// works without the web.
 final class TrailTests: XCTestCase {
     override func setUp() {
         continueAfterFailure = false
@@ -9,27 +10,29 @@ final class TrailTests: XCTestCase {
 
     @MainActor func testFindsSavesAndHikesATrail() {
         let app = launch(["-sample-runs", "-sample-trails"])
-        openTrails(in: app)
+        openHiking(in: app)
         let download = app.buttons["Download New Hampshire"]
         XCTAssertTrue(download.waitForExistence(timeout: 10))
-        save("80-trail-regions")
+        save("80-hiking-regions")
         download.tap()
 
         // The closest one is first.
-        let rows = app.buttons.matching(identifier: "trail")
+        let rows = rows(in: app)
         XCTAssertTrue(rows.firstMatch.waitForExistence(timeout: 30))
         waitUntil("The closest trail isn't first") { rows.element(boundBy: 0).label == "Lost Pond Trail" }
-        saveMap("81-trails-near-me")
         search(in: app)
         filter(in: app)
 
         rows.element(boundBy: 0).tap()
-        let saveOffline = app.buttons["Save offline"]
-        XCTAssertTrue(saveOffline.waitForExistence(timeout: 10))
+        let get = app.buttons["Download map"]
+        XCTAssertTrue(get.waitForExistence(timeout: 10))
+        XCTAssertEqual((get.value as? String)?.hasPrefix("~"), true)
         saveMap("85-trail")
-        saveOffline.tap()
-        let saved = app.buttons["Saved offline"]
-        XCTAssertTrue(saved.waitForExistence(timeout: 60), "The offline map wasn't saved")
+        get.tap()
+        XCTAssertTrue(app.buttons["Offline map"].waitForExistence(timeout: 60), "The offline map wasn't saved")
+        let favorite = app.buttons["Favorite"]
+        favorite.tap()
+        waitUntil("It isn't a favorite") { favorite.isSelected }
         saveMap("86-trail-saved")
         app.buttons["Open map"].tap()
         XCTAssertTrue(app.buttons["Follow"].waitForExistence(timeout: 10))
@@ -42,31 +45,64 @@ final class TrailTests: XCTestCase {
         hike(in: app)
     }
 
+    /// Health only knows where a hike went. Its name comes from the trails.
+    @MainActor func testNamesPastHikesAfterTheirTrails() {
+        let app = launch(["-sample-runs", "-sample-trails"])
+        waitUntilRead(app)
+        openHiking(in: app)
+        app.buttons["Favorites"].tap()
+        XCTAssertTrue(app.staticTexts["No favorites"].waitForExistence(timeout: 10))
+        app.buttons["Recent"].tap()
+        app.buttons["Download New Hampshire"].tap()
+        let recent = app.buttons.matching(identifier: "recent hike")
+        let old = recent.matching(NSPredicate(format: "label CONTAINS 'Old Jackson Road'")).firstMatch
+        XCTAssertTrue(old.waitForExistence(timeout: 60), "The hike has no name")
+        XCTAssertTrue(rows(in: app).firstMatch.waitForExistence(timeout: 30))
+        // A hike in New York has none.
+        XCTAssertFalse(recent.firstMatch.label.contains("Trail"))
+        save("81-hiking")
+
+        old.tap()
+        let own = app.buttons.matching(identifier: "own hike")
+        XCTAssertTrue(app.buttons["Start"].waitForExistence(timeout: 10))
+        for _ in 0..<4 where !(own.firstMatch.exists && own.firstMatch.isHittable) { app.swipeUp() }
+        XCTAssertEqual(own.count, 2)
+        save("96-your-hikes")
+        own.firstMatch.tap()
+        XCTAssertTrue(app.buttons["Share"].waitForExistence(timeout: 30))
+        for _ in 0..<2 {
+            app.navigationBars.buttons.element(boundBy: 0).tap()
+            sleep(1)
+        }
+        saveSomeAndLookBack(in: app)
+    }
+
     @MainActor func testRemovesATrailAndARegion() {
         let app = launch(["-sample-runs", "-sample-trails"])
-        openTrails(in: app)
+        openHiking(in: app)
         app.buttons["Download New Hampshire"].tap()
-        let row = app.buttons.matching(identifier: "trail").firstMatch
+        let row = rows(in: app).firstMatch
         XCTAssertTrue(row.waitForExistence(timeout: 30))
         waitUntil("The closest trail isn't first") { row.label == "Lost Pond Trail" }
+        lookAtTheMap(in: app)
         row.tap()
-        app.buttons["Save offline"].tap()
-        let saved = app.buttons["Saved offline"]
+        app.buttons["Download map"].tap()
+        let saved = app.buttons["Offline map"]
         XCTAssertTrue(saved.waitForExistence(timeout: 60))
         app.navigationBars.buttons.element(boundBy: 0).tap()
 
         // Saved trails stay without their region.
+        openTrailMap(in: app)
         app.buttons["Regions"].tap()
         let remove = app.buttons["Remove New Hampshire"]
         XCTAssertTrue(remove.waitForExistence(timeout: 10))
-        save("92-trail-regions-saved")
+        save("92-regions-saved")
         remove.tap()
         XCTAssertTrue(app.buttons["Download New Hampshire"].waitForExistence(timeout: 10))
         closeSheet(in: app)
-        let shelf = app.buttons["Saved offline"]
-        XCTAssertTrue(shelf.waitForExistence(timeout: 10))
-        if !shelf.isSelected { shelf.tap() }
+        app.buttons["Back"].tap()
         XCTAssertTrue(row.waitForExistence(timeout: 10))
+        waitUntil("Other trails are left") { self.rows(in: app).count == 1 }
         row.tap()
         XCTAssertTrue(saved.waitForExistence(timeout: 10))
         saved.tap()
@@ -80,19 +116,24 @@ final class TrailTests: XCTestCase {
         let app = launch([
             "-sample-runs", "-sample-trails", "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityL",
         ])
-        openTrails(in: app)
-        app.buttons["Download New Hampshire"].tap()
-        let row = app.buttons.matching(identifier: "trail").firstMatch
+        openHiking(in: app)
+        let download = app.buttons["Download New Hampshire"], row = rows(in: app).firstMatch
+        for _ in 0..<4 where !(download.exists && download.isHittable) { app.swipeUp() }
+        download.tap()
         XCTAssertTrue(row.waitForExistence(timeout: 30))
-        saveMap("93-trails-large-text")
+        save("93-hiking-large-text")
         app.buttons["Filter"].tap()
         XCTAssertTrue(app.buttons["Hard"].waitForExistence(timeout: 5))
         save("94-trail-filter-large-text")
-        closeSheet(in: app)
+        app.buttons["Filter"].tap()
+        for _ in 0..<4 where !(row.exists && row.isHittable) { app.swipeUp() }
+        save("97-nearby-large-text")
         row.tap()
         XCTAssertTrue(app.buttons["Start"].waitForExistence(timeout: 10))
         saveMap("95-trail-large-text")
     }
+
+    @MainActor private func rows(in app: XCUIApplication) -> XCUIElementQuery { app.buttons.matching(identifier: "trail") }
 
     /// Taps beside it. A swipe could also scroll what is in it.
     @MainActor private func closeSheet(in app: XCUIApplication) {
@@ -101,44 +142,85 @@ final class TrailTests: XCTestCase {
         sleep(1)
     }
 
-    @MainActor private func openTrails(in app: XCUIApplication) {
-        XCTAssertTrue(app.buttons["Map"].waitForExistence(timeout: 120))
-        app.buttons["Map"].tap()
-        let trails = app.buttons["Trails"]
-        XCTAssertTrue(trails.waitForExistence(timeout: 30))
-        trails.tap()
-        waitUntil("The trails didn't open") { trails.isSelected }
+    @MainActor private func openTrailMap(in app: XCUIApplication) {
+        let map = app.buttons["Trail map"]
+        XCTAssertTrue(map.waitForExistence(timeout: 10))
+        map.tap()
+        XCTAssertTrue(app.buttons["Regions"].waitForExistence(timeout: 30))
+    }
+
+    @MainActor private func lookAtTheMap(in app: XCUIApplication) {
+        openTrailMap(in: app)
+        XCTAssertTrue(app.maps.firstMatch.waitForExistence(timeout: 30))
+        saveMap("84-trail-map")
+        // Goes down the middle, where it has to cross a trail.
+        let map = app.maps.firstMatch, card = rows(in: app).firstMatch
+        for step in 0..<11 where !card.exists {
+            map.coordinate(withNormalizedOffset: CGVector(dx: 0.4, dy: 0.25 + 0.05 * Double(step))).tap()
+            // Two quick taps would zoom in.
+            _ = card.waitForExistence(timeout: 1)
+        }
+        XCTAssertTrue(card.exists)
+        saveMap("98-trail-map-card")
+        // It goes back to the text field.
+        app.buttons["Search"].tap()
+        XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 10))
+        XCTAssertFalse(app.maps.firstMatch.exists)
+        app.textFields["Trail or park"].typeText("\n")
+        waitUntil("The keyboard stayed") { !app.keyboards.firstMatch.exists }
     }
 
     @MainActor private func search(in app: XCUIApplication) {
-        let rows = app.buttons.matching(identifier: "trail")
-        app.buttons["Search"].tap()
-        let field = app.textFields.firstMatch
-        XCTAssertTrue(field.waitForExistence(timeout: 5))
+        let rows = rows(in: app), field = app.textFields["Trail or park"]
         field.tap()
         field.typeText("tuckerman rav")
         waitUntil("The name wasn't found") { rows.element(boundBy: 0).label.hasPrefix("Tuckerman Ravine") }
-        saveMap("82-trail-search")
-        app.buttons["End search"].tap()
+        XCTAssertFalse(app.buttons["Recent"].exists)
+        save("82-trail-search")
+        app.buttons["Clear"].tap()
+        field.typeText("\n")
         waitUntil("The search didn't end") { rows.element(boundBy: 0).label == "Lost Pond Trail" }
     }
 
     @MainActor private func filter(in app: XCUIApplication) {
-        let rows = app.buttons.matching(identifier: "trail"), filter = app.buttons["Filter"]
+        let rows = rows(in: app), filter = app.buttons["Filter"], hard = app.buttons["Hard"]
         filter.tap()
-        let hard = app.buttons["Hard"]
         XCTAssertTrue(hard.waitForExistence(timeout: 5))
         hard.tap()
         XCTAssertTrue(hard.isSelected)
-        save("83-trail-filter")
-        closeSheet(in: app)
         waitUntil("The filter did nothing") { rows.element(boundBy: 0).exists && rows.element(boundBy: 0).label != "Lost Pond Trail" }
-        saveMap("84-trails-hard")
-        filter.tap()
-        XCTAssertTrue(hard.waitForExistence(timeout: 5))
+        save("83-trail-filter")
         hard.tap()
-        closeSheet(in: app)
+        app.buttons["Downloaded"].tap()
+        XCTAssertTrue(app.staticTexts["No trails"].waitForExistence(timeout: 10))
+        app.buttons["Downloaded"].tap()
+        filter.tap()
         waitUntil("The filter stayed on") { rows.element(boundBy: 0).exists && rows.element(boundBy: 0).label == "Lost Pond Trail" }
+    }
+
+    /// With the map of a trail on the phone, its picture replaces the outline.
+    @MainActor private func saveSomeAndLookBack(in app: XCUIApplication) {
+        let row = rows(in: app).firstMatch
+        for _ in 0..<4 where !(row.exists && row.isHittable) { app.swipeUp() }
+        row.tap()
+        app.buttons["Download map"].tap()
+        XCTAssertTrue(app.buttons["Offline map"].waitForExistence(timeout: 60))
+        app.buttons["Favorite"].tap()
+        app.navigationBars.buttons.element(boundBy: 0).tap()
+        sleep(1)
+        app.swipeDown()
+        app.buttons["Favorites"].tap()
+        XCTAssertTrue(app.buttons.matching(identifier: "favorite").firstMatch.waitForExistence(timeout: 10))
+        // The phone draws the pictures.
+        sleep(5)
+        save("99-hiking-favorites")
+        app.buttons["Recent"].tap()
+        app.buttons["All past hikes"].tap()
+        let hikes = app.buttons.matching(identifier: "hike")
+        XCTAssertTrue(hikes.firstMatch.waitForExistence(timeout: 10))
+        app.buttons["All"].tap()
+        XCTAssertTrue(app.descendants(matching: .any)["Hikes: 5"].firstMatch.waitForExistence(timeout: 10))
+        save("99a-past-hikes")
     }
 
     @MainActor private func hike(in app: XCUIApplication) {

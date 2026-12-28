@@ -60,7 +60,9 @@ final class PlaceTests: XCTestCase {
         save("78-recap-large-text")
         app.navigationBars.buttons.element(boundBy: 0).tap()
         XCTAssertTrue(app.buttons["recap"].waitForExistence(timeout: 10))
-        app.buttons["Map"].tap()
+        let map = app.buttons["Run map"]
+        for _ in 0..<4 where !map.isHittable { app.swipeUp() }
+        map.tap()
         let routes = app.buttons["My routes"]
         XCTAssertTrue(routes.waitForExistence(timeout: 30))
         routes.tap()
@@ -136,7 +138,7 @@ final class PlaceTests: XCTestCase {
     }
 
     @MainActor private func lookAtTheLists(in app: XCUIApplication) {
-        app.buttons["Map"].tap()
+        app.buttons["Run map"].tap()
         let routes = app.buttons["My routes"], hills = app.buttons["My hills"]
         XCTAssertTrue(routes.waitForExistence(timeout: 30))
         routes.tap()

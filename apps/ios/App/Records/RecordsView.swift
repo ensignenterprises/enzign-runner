@@ -5,14 +5,18 @@ import SwiftUI
 /// Runs and hikes each have their own.
 struct RecordsView: View {
     let model: HistoryModel
-    /// Nil until one is tapped.
-    @State private var chosen: Activity?
+    @State private var chosen: Activity
     @State private var showsRejected = false
     private let format = RunFormat.current
 
+    init(_ activity: Activity, model: HistoryModel) {
+        self.model = model
+        _chosen = State(initialValue: activity)
+    }
+
     var body: some View {
         let kinds = Activity.allCases.filter { kind in model.history.runs.contains { $0.activity == kind } }
-        let activity = kinds.first { $0 == chosen } ?? kinds.first ?? .run
+        let activity = kinds.first { $0 == chosen } ?? kinds.first ?? chosen
         let records = activity == .hike ? model.hikeRecords : model.records
         ScrollView {
             LazyVStack(alignment: .leading, spacing: 0) {
@@ -25,7 +29,7 @@ struct RecordsView: View {
                 rejected(activity == .hike ? model.rejectedHikes : model.rejected)
                 Theme.line.frame(height: 1).padding(.vertical, 12)
                 biggest(activity)
-                overall
+                overall(activity)
             }
             .padding(.horizontal, 20)
             .padding(.vertical, 12)
@@ -119,9 +123,8 @@ struct RecordsView: View {
         }
     }
 
-    /// Runs and hikes together, as in the weekly goal.
-    @ViewBuilder private var overall: some View {
-        if let (week, meters) = model.biggestWeek {
+    @ViewBuilder private func overall(_ activity: Activity) -> some View {
+        if let (week, meters) = model.biggestWeeks[activity] {
             let line = RecordLine(
                 icon: "calendar-check", name: "Biggest week", showsName: false, value: format.total(meters), date: week.start
             )
@@ -130,9 +133,9 @@ struct RecordsView: View {
                 .accessibilityLabel(line.name)
                 .accessibilityValue(line.details)
         }
-        if let oldest = model.history.oldest {
+        if let oldest = model.history.only(activity).oldest {
             // Older runs than this can't be in the records.
-            Figure(icon: "history", label: "Oldest run", value: oldest.startedAt.formatted(Theme.fullDate))
+            Figure(icon: "history", label: activity == .hike ? "Oldest hike" : "Oldest run", value: oldest.startedAt.formatted(Theme.fullDate))
                 .font(.subheadline)
                 .foregroundStyle(Theme.muted)
                 .padding(.top, 16)
