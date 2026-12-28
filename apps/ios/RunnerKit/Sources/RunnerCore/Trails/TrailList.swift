@@ -18,10 +18,28 @@ public struct TrailList: Sendable {
         let trails: [Trail]
     }
 
-    private struct Known: Sendable {
+    struct Known: Sendable {
         let trail: Trail
         let words: String
         let line: [RouteTrack.Place]
+        let box: Box
+    }
+
+    /// The degrees that a line stays within, and about 100 m more, to skip the
+    /// trails that are far away.
+    struct Box: Sendable {
+        let latitudes: ClosedRange<Double>
+        let longitudes: ClosedRange<Double>
+
+        init?(_ line: some Sequence<RouteTrack.Place>) {
+            let latitudes = line.map(\.latitude), longitudes = line.map(\.longitude)
+            guard let south = latitudes.min(), let north = latitudes.max(), let west = longitudes.min(), let east = longitudes.max()
+            else { return nil }
+            let more = 0.001
+            (self.latitudes, self.longitudes) = (south - more...north + more, west - more...east + more)
+        }
+
+        func overlaps(_ other: Box) -> Bool { latitudes.overlaps(other.latitudes) && longitudes.overlaps(other.longitudes) }
     }
 
     public static let currentVersion = 1
@@ -29,7 +47,7 @@ public struct TrailList: Sendable {
     public let region: String
     /// Such as "New Hampshire".
     public let name: String
-    private let known: [Known]
+    let known: [Known]
 
     public var trails: [Trail] { known.map(\.trail) }
 
@@ -52,10 +70,25 @@ public struct TrailList: Sendable {
     }
 
     public init(region: String, name: String, trails: [Trail]) {
-        (self.region, self.name) = (region, name)
-        known = trails.map { trail in
-            Known(trail: trail, words: Self.plain("\(trail.name) \(trail.area ?? "")"), line: trail.places)
-        }
+        self.init(region: region, name: name, known: trails.compactMap(Self.known))
+    }
+
+    private init(region: String, name: String, known: [Known]) {
+        (self.region, self.name, self.known) = (region, name, known)
+    }
+
+    /// Nil without a line, which has no place on the map.
+    private static func known(_ trail: Trail) -> Known? {
+        let line = trail.places
+        return Box(line).map { Known(trail: trail, words: plain("\(trail.name) \(trail.area ?? "")"), line: line, box: $0) }
+    }
+
+    /// With trails that aren't in it yet, such as one saved from a region that
+    /// was removed.
+    public func adding(_ trails: [Trail]) -> TrailList {
+        var ids = Set(known.map(\.trail.id))
+        let new = trails.filter { ids.insert($0.id).inserted }
+        return new.isEmpty ? self : TrailList(region: region, name: name, known: known + new.compactMap(Self.known))
     }
 
     /// The best matches first: the closest ones, or without a place those whose

@@ -29,6 +29,11 @@ public struct Findings: Sendable {
         self.choices = choices
     }
 
+    /// The same for only the runs or only the hikes, for looking back on them.
+    public func only(_ activity: Activity) -> Findings {
+        Findings(history.only(activity), places: places, records: records, choices: choices)
+    }
+
     /// Up to three, the best one first. Empty when nothing stands out. Works
     /// with any copy of a run.
     public func of(_ run: HealthRun) -> [Finding] {

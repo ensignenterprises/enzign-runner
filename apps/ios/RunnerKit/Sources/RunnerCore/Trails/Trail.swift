@@ -86,6 +86,9 @@ public struct Trail: Codable, Equatable, Identifiable, Sendable {
     /// Short ways off it, such as to a view.
     public var sidePlaces: [[RouteTrack.Place]] { (sides ?? []).map(Polyline.places) }
 
+    /// Its shape for a list, without a map.
+    public var outline: RouteShape? { RouteShape.whole([places]) }
+
     /// Seconds to walk it once, by Naismith's rule: 5 km an hour, and an hour
     /// more for every 600 m of climb. Rests are not in it.
     public var walkingTime: Double { distance / 5000 * 3600 + (climb ?? 0) / 600 * 3600 }

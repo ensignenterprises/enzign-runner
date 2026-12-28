@@ -211,6 +211,21 @@ private func date(_ year: Int, _ month: Int, _ day: Int) -> Date {
         #expect(month.later == date(2026, 5, 1))
     }
 
+    @Test func looksBackOnRunsOrHikes() {
+        var history = RunHistory()
+        history.all = [(Activity.hike, 20, 15_000.0), (.run, 18, 9000), (.hike, 3, 7000)].map { activity, day, meters in
+            HealthRun(id: UUID(), activity: activity, startedAt: date(2026, 12, day), time: 1800, distance: meters, weather: nil)
+        }
+        history.runs = history.all
+        let findings = Findings(history, places: MyPlaces(), records: history.records(RunChoices()), choices: RunChoices())
+        func recap(_ activity: Activity?) -> Recap {
+            Recap(.month, of: activity, around: date(2026, 12, 25), findings: findings, now: date(2026, 12, 25), calendar: calendar)
+        }
+        #expect(recap(.run).totals.meters == 9000 && recap(.hike).totals.meters == 22_000 && recap(nil).totals.meters == 31_000)
+        #expect(recap(.hike).picture(outline: nil).count == 2 && recap(.hike).picture(outline: nil).activity == .hike)
+        #expect(recap(nil).picture(outline: nil).activity == nil)
+    }
+
     @Test func worksWithoutRuns() {
         for period in Period.allCases {
             let recap = Recap(period, around: date(2026, 12, 25), findings: findings([]), now: date(2026, 12, 25), calendar: calendar)

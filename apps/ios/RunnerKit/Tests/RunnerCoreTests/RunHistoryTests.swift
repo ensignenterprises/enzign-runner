@@ -48,6 +48,17 @@ private func date(_ month: Int, _ day: Int) -> Date {
         #expect(history.run(UUID()) == nil)
     }
 
+    @Test func runsAndHikesAddUpApart() {
+        let history = history([
+            (.run, date(12, 23), 5000, 40), (.hike, date(12, 21), 15_000, 900), (.run, date(12, 12), 12_000, nil),
+        ])
+        let runs = history.only(.run), hikes = history.only(.hike), december = DateInterval(start: date(12, 1), end: date(12, 31))
+        #expect(runs.runs.count == 2 && hikes.runs.count == 1 && runs.runs + hikes.runs == runs.all + hikes.all)
+        #expect(runs.climb(in: december) == 40 && hikes.climb(in: december) == 900 && history.climb(in: december) == 940)
+        #expect(runs.biggestWeek(calendar: calendar)?.meters == 12_000 && hikes.biggestWeek(calendar: calendar)?.meters == 15_000)
+        #expect(runs.oldest?.startedAt == date(12, 12) && runs.revision == history.revision && runs.progress == history.progress)
+    }
+
     @Test func climbsInAPeriod() {
         let history = history([(.run, date(12, 23), 5000, 40), (.run, date(12, 22), 5000, nil), (.run, date(11, 3), 5000, 70)])
         func climb(_ period: Period, now: Date = date(12, 24)) -> Double? {
