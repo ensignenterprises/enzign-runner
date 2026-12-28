@@ -1,0 +1,17 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "History Rock",
+    "notes": "A short walk through forest and meadows to a sandstone outcrop with old carvings. Please don't add to them."
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-110.98434, 45.49857],
+      [-110.98714, 45.49844],
+      [-110.98945, 45.49706],
+      [-110.99174, 45.49436],
+      [-110.99554, 45.49176]
+    ]
+  }
+}

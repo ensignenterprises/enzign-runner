@@ -48,6 +48,8 @@ def read(file):
             raise ValueError("each point needs a longitude and a latitude, and nothing else")
         if abs(point[0]) > 180 or abs(point[1]) > 85:
             raise ValueError("has a point that is not on the map")
+    if trails.length(line) > trails.LONGEST:
+        raise ValueError(f"is longer than {trails.LONGEST // 1000} km, so a point may be wrong")
     return {"name": name.strip(), "notes": notes.strip(), "line": [tuple(point) for point in line]}
 
 
@@ -98,18 +100,43 @@ class Near:
         return away, min(((size, node) for node, size in along.items() if node >= 0), default=(0, stop))[1]
 
 
+def around(network, lines):
+    """The part of a network that hikes along these lines can use. Cutting up
+    a whole state such as Montana takes more memory than most computers have."""
+    boxes = []
+    for line in lines:
+        # As far as `matched` searches between two points.
+        high = max(300, 3 * max(trails.meters(a, b) for a, b in zip(line, line[1:]))) / 111_195 + 0.01
+        xs, ys = [x for x, _ in line], [y for _, y in line]
+        wide = high / max(0.05, math.cos(math.radians(max(map(abs, ys)))))
+        boxes.append((min(xs) - wide, min(ys) - high, max(xs) + wide, max(ys) + high))
+    part = trails.Graph([])
+    for _, _, piece, _ in network.edges:
+        places = [network.places[node] for node in piece]
+        xs, ys = [x for x, _ in places], [y for _, y in places]
+        west, south, east, north = min(xs), min(ys), max(xs), max(ys)
+        if any(west <= box[2] and east >= box[0] and south <= box[3] and north >= box[1] for box in boxes):
+            part.places.update(zip(piece, places))
+            part.add(piece)
+    return part
+
+
 def entries(folder, region, paths, links, heights, areas):
     """What the app shows about each hike, and the problems found. Hikes begin
     and turn on `paths`, and can go along `links` in between."""
-    out, problems = [], []
-    files = sorted(folder.glob("*.geojson"))
-    if not files:
-        return out, problems
-    numbers = {}
-    near, fine = Near(trails.cut_everywhere(paths, numbers)), trails.cut_everywhere(links, numbers)
-    for file in files:
+    out, problems, found = [], [], []
+    for file in sorted(folder.glob("*.geojson")):
         try:
-            hike = read(file)
+            found.append((file, read(file)))
+        except ValueError as error:
+            problems.append(f"{file.name}: {error}")
+    if not found:
+        return out, problems
+    lines, numbers = [hike["line"] for _, hike in found], {}
+    near = Near(trails.cut_everywhere(around(paths, lines), numbers))
+    fine = trails.cut_everywhere(around(links, lines), numbers)
+    for file, hike in found:
+        try:
             line = matched(hike["line"], fine, near)
             entry = trails.described((f"{region}/{file.stem}", hike["name"], set(), line, []), heights, areas, turns=False)
             if entry is None:

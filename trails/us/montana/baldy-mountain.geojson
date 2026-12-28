@@ -1,0 +1,15 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Baldy Mountain from the M",
+    "notes": "Past the College M and up the south end of the Bridger ridge. Long and steep, with no water on the way."
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-110.978, 45.7106],
+      [-110.97358, 45.71437],
+      [-110.94383, 45.76743]
+    ]
+  }
+}
