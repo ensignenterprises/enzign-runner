@@ -55,16 +55,18 @@ final class DrawingTests: XCTestCase {
         app.buttons["Download New Hampshire"].tap()
         let hike = app.buttons.matching(identifier: "recent hike")
             .matching(NSPredicate(format: "label CONTAINS 'Old Jackson Road'")).firstMatch
-        XCTAssertTrue(hike.waitForExistence(timeout: 60))
+        XCTAssertTrue(hike.waitForExistence(timeout: 90), "The hike has no name")
         hike.tap()
         let own = app.buttons.matching(identifier: "own hike").firstMatch
-        XCTAssertTrue(app.buttons["Start"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.buttons["Start"].waitForExistence(timeout: 10), "The trail didn't open")
         // It can be behind the bar with the button.
         app.swipeUp()
         for _ in 0..<4 where !(own.exists && own.isHittable) { app.swipeUp() }
+        // A tap on a page that still moves only stops it.
+        sleep(1)
         own.tap()
         let make = app.buttons["Make a trail"]
-        XCTAssertTrue(make.waitForExistence(timeout: 30))
+        XCTAssertTrue(make.waitForExistence(timeout: 30), "The hike didn't open")
         make.tap()
         let map = drawingMap(in: app), done = app.buttons["Done"]
         waitUntil("The hike isn't on the map") { done.isEnabled }

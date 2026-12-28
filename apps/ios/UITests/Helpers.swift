@@ -1,7 +1,31 @@
 import XCTest
 
+/// Saves what was on the screen when a test failed, next to the other pictures.
+private final class FailurePictures: NSObject, XCTestObservation {
+    @MainActor static let shared: FailurePictures = {
+        let pictures = FailurePictures()
+        XCTestObservationCenter.shared.addTestObserver(pictures)
+        return pictures
+    }()
+
+    func testCase(_ testCase: XCTestCase, didRecord issue: XCTIssue) {
+        // Such as "-[TrailTests testLargeTextStillFits]".
+        let name = testCase.name.filter { $0.isLetter || $0.isNumber || $0 == " " }.replacingOccurrences(of: " ", with: "-")
+        // XCTest reports to observers on the main thread.
+        MainActor.assumeIsolated { savePicture("failed-\(name)") }
+    }
+}
+
+/// Goes to the folder CI uploads, when there is one.
+@MainActor private func savePicture(_ name: String) {
+    guard let folder = ProcessInfo.processInfo.environment["SCREENSHOTS"] else { return }
+    let file = URL(filePath: folder).appending(path: "\(name).png")
+    try? XCUIScreen.main.screenshot().pngRepresentation.write(to: file)
+}
+
 extension XCTestCase {
     @MainActor func launch(_ arguments: [String]) -> XCUIApplication {
+        _ = FailurePictures.shared
         let app = XCUIApplication()
         app.launchArguments = arguments
         app.launch()
@@ -33,13 +57,10 @@ extension XCTestCase {
         XCTAssertTrue(isTrue(), what)
     }
 
-    /// Saves to the folder CI uploads, when there is one.
     @MainActor func save(_ name: String) {
-        guard let folder = ProcessInfo.processInfo.environment["SCREENSHOTS"] else { return }
         // Let animations finish.
         sleep(1)
-        let file = URL(filePath: folder).appending(path: "\(name).png")
-        try? XCUIScreen.main.screenshot().pngRepresentation.write(to: file)
+        savePicture(name)
     }
 
     /// Gives Apple's map images time to load. They can differ between runs, so
