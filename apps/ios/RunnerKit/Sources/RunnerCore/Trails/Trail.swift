@@ -51,13 +51,13 @@ public struct Trail: Codable, Equatable, Identifiable, Sendable {
 
     public init(
         id: String, name: String, area: String?, isLoop: Bool, climb: Double? = nil, descent: Double? = nil,
-        level: Level? = nil, heights: [Double] = [], notes: String? = nil, line: [RouteTrack.Place]
+        level: Level? = nil, heights: [Double] = [], notes: String? = nil, distance: Double? = nil, line: [RouteTrack.Place]
     ) {
         (self.id, self.name, self.area, self.isLoop, self.notes) = (id, name, area, isLoop, notes)
         (self.climb, self.descent, self.level, self.heights) = (climb, descent, level, heights)
         self.line = Polyline.packed(line)
         sides = nil
-        distance = Polyline.places(self.line).last?.distance ?? 0
+        self.distance = distance ?? Polyline.places(self.line).last?.distance ?? 0
     }
 
     /// Meters. The tool leaves out everything over 60 km.
