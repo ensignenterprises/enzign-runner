@@ -3,6 +3,7 @@ import array
 import json
 import pathlib
 import tempfile
+import time
 import unittest
 
 import build
@@ -45,13 +46,20 @@ class Reading(unittest.TestCase):
         self.assertTrue(keeps("Old Mill Road", foot="designated"))
         for name in ["Reserve Street Trail", "Railroad Creek Trail", "Road to Mars", "Highway 12 Trail", "Beaten Path", "Eagle Peak"]:
             self.assertTrue(keeps(name), name)
-        self.assertTrue(keeps("Yogo Trail", highway="track"))
+        for name in ["Yogo Trail", "Dodge Brook Road (Class A Trail)", "National Forest Development Road 1851 Trail"]:
+            self.assertTrue(keeps(name) and keeps(name, highway="track"), name)
         self.assertTrue(keeps("Fish Creek Divide", highway="track", foot="yes"))
         for name in ["171st Avenue Southwest", "Old Mill Road (Class VI)", "National Forest Development Road 7205", "Forest Service Road 2401A",
                      "FS 4019", "FSR 78000", "#2144", "73468", "County Road 118", "Jeep Trail", "Old B&M Railroad", "Milwaukee Road Railroad Grade",
                      "Ex Milwaukee Road ROW", "Road 16457", "3rd Street North"]:
             self.assertFalse(keeps(name), name)
         self.assertFalse(keeps("Fish Creek Divide", highway="track"))
+        # OpenStreetMap allows 255 letters, and none of them may stall the build.
+        started = time.perf_counter()
+        for part in [" (a)", " 1", " n", " road", " forest road 1", "("]:
+            keeps("Road" + part * 60 + " x")
+            keeps("Forest" + part * 60 + " x")
+        self.assertLess(time.perf_counter() - started, 0.5)
         self.assertTrue(keeps(access="private", foot="yes"))
         self.assertTrue(keeps(snowmobile="designated", foot="yes"))
         for name, tags in [

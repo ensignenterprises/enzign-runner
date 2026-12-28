@@ -18,9 +18,11 @@ CLOSED = {"no", "private", "military", "customers", "permit", "discouraged"}
 # A road, railroad or its number, unless it is also marked for walking.
 ROAD_NAME = re.compile(
     r"\b(road|rd|street|st|avenue|ave|lane|ln|drive|dr|highway|hwy|driveway|circle|court|way extension|railroad|railway|row|grade)\.?"
-    r"( \(.*\)| [nsew]| (north|south|east|west)(east|west)?| #?\d+\w*)*$"
-    r"|^(jeep trail|(forest|forestry|national forest|county|fire|logging).* road.*\d.*|(f[sr]r?|nfs?|nfsr|usfs|blm|cr)[ #-]*\d+\w*|[#\d][\w-]*)$", re.I)
+    r"( \([^()]*\)| [nsew]| (north|south|east|west)(east|west)?| #?\d+\w*)*$"
+    r"|^((forest|forestry|national forest|county|fire|logging)\b.* road\b.*\d.*|(f[sr]r?|nfs?|nfsr|usfs|blm|cr)[ #-]*\d+\w*|[#\d][\w-]*)$", re.I)
 TRAIL_NAME = re.compile(r"\b(trails?|trl|path|footpath|loop|walk|greenway)\b", re.I)
+# Also "Dodge Brook Road (Class A Trail)", which New Hampshire keeps for walking.
+ENDS_AS_TRAIL = re.compile(r"\b(trails?|trl|path|footpath|greenway)\W*$", re.I)
 SNOWMOBILE_NAME = re.compile(r"^(snowmobile|corridor \d|(primary|secondary) \d|sled )|snowmobile trail", re.I)
 
 SHORTEST = 400
@@ -118,8 +120,10 @@ def is_trail(tags):
     if tags.get("piste:type") in ("downhill", "nordic", "skitour") and not walks:
         return False
     # Tracks are for vehicles, and forests have thousands of them.
-    if not walks and (ROAD_NAME.search(name) or kind == "track" and not TRAIL_NAME.search(name)):
-        return False
+    if not walks:
+        is_road = ROAD_NAME.search(name) and not ENDS_AS_TRAIL.search(name)
+        if is_road or name.casefold() == "jeep trail" or (kind == "track" and not TRAIL_NAME.search(name)):
+            return False
     return True
 
 
