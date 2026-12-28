@@ -18,13 +18,24 @@ settings:
 packages:
   RunnerKit:
     path: RunnerKit
+  # Draws the offline trail maps. Apple's maps can't be saved.
+  MapLibre:
+    url: https://github.com/maplibre/maplibre-gl-native-distribution
+    exactVersion: 7.1.0
 targets:
   EnzignRunner:
     type: application
     platform: iOS
     sources:
       - path: App
+        excludes: [Trails/Letters]
+      # Keeps its folders, which the map's style asks for.
+      - path: App/Trails/Letters
+        type: folder
+        buildPhase: resources
     dependencies:
+      - package: MapLibre
+        product: MapLibre
       - package: RunnerKit
         product: RunnerCore
       - package: RunnerKit
@@ -41,6 +52,9 @@ targets:
         SUPPORTS_MACCATALYST: "NO"
         SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD: "NO"
         SUPPORTS_XR_DESIGNED_FOR_IPHONE_IPAD: "NO"
+        # Only UI tests need the real map in Samples.
+        EXCLUDED_SOURCE_FILE_NAMES: "$(EXCLUDED_SAMPLES_$(CONFIGURATION))"
+        EXCLUDED_SAMPLES_Release: "sample-*"
         # Xcode adds the generated keys below to this file.
         GENERATE_INFOPLIST_FILE: "YES"
         INFOPLIST_FILE: Support/Info.plist
@@ -48,7 +62,7 @@ targets:
         INFOPLIST_KEY_LSApplicationCategoryType: public.app-category.healthcare-fitness
         INFOPLIST_KEY_NSHealthShareUsageDescription: Show your runs and hikes with their routes, heart rate and calories. This app never uploads them.
         INFOPLIST_KEY_NSHealthUpdateUsageDescription: Save the runs and hikes you record here, with their distance and route.
-        INFOPLIST_KEY_NSLocationWhenInUseUsageDescription: Record your route, distance and pace, also while the screen is locked. This app never uploads them.
+        INFOPLIST_KEY_NSLocationWhenInUseUsageDescription: Record your route, distance and pace, also while the screen is locked, and find trails near you. This app never uploads where you are.
         INFOPLIST_KEY_NSMotionUsageDescription: Measure how far you climb with the barometer.
         INFOPLIST_KEY_ITSAppUsesNonExemptEncryption: "NO"
         INFOPLIST_KEY_UILaunchScreen_Generation: "YES"

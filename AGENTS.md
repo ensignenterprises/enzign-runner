@@ -9,13 +9,17 @@ for what's next.
 1. **We never upload runs.** No account, server, analytics, ads or remote
    logging. A run leaves the phone only when its owner shares it. Apple Maps
    sees the area on screen, so load a map only on a screen that shows one, and
-   never in a list.
+   never in a list. Trail downloads show GitHub and the elevation host which
+   region or trail someone saves, so search on the phone and download only when
+   asked.
 2. **Shared runs never show where someone lives.** Shared output has no
    coordinates, and the route near the start and finish is removed.
 3. **Say what is estimated.** Never show an estimate as a measurement.
 4. **No real runs in the repo,** including tests, issues and screenshots. Tests
    build synthetic runs.
-5. **Apache-2.0.** Add only dependencies with compatible licenses, and credit
+5. **Trails come from OpenStreetMap.** Show its credit wherever its data shows,
+   and never copy trails from AllTrails, guidebooks or other maps.
+6. **Apache-2.0.** Add only dependencies with compatible licenses, and credit
    them in `NOTICE`.
 
 ## Where things go
@@ -26,7 +30,10 @@ for what's next.
 | `apps/ios/RunnerKit/Sources/RunnerHealth` | Reads runs from Apple Health. Keep it thin; logic belongs in `RunnerCore`. |
 | `apps/ios/App` | The iPhone app (SwiftUI), one folder per screen. `Design` holds colors and shared parts; `Samples` holds made-up runs for debug builds. |
 | `apps/ios/UITests` | Walks through the app and saves screenshots, which CI keeps as `screens`. |
+| `apps/ios/App/Trails/TrailMap.json` | The look of the offline map, in MapLibre's style format. |
+| `trails/` | Hikes that people added, as GeoJSON. [How to add one](trails/README.md). |
 | `tools/` | Scripts used by people and CI. |
+| `tools/trails/` | Makes the trail list and map of a state from OpenStreetMap, which the app downloads from the `trail-maps` release. |
 
 Icons are Lucide, stored as `Icons/<name>` in the asset catalog. Gold marks only
 the one main action on a screen. Use an icon and a number before a sentence.
@@ -40,6 +47,13 @@ Convert only when formatting. Times are seconds from the start of the run.
 Docker if Swift isn't installed. The app and `RunnerHealth` build only on
 macOS, which CI covers. Look at its screenshots after changing a screen.
 
+`python3 -m unittest discover tools/trails` tests the trail tools, and
+`tools/trails/hikes.py` checks the hikes in `trails/`.
+
 ## Release
 
 Run the `ios-release` workflow on `main` to send a build to TestFlight.
+
+For newer trails, or another state, run `tools/trails/build.py` with its name on
+download.geofabrik.de, such as `north-america/us/new-hampshire`, and then
+`tools/trails/publish.sh`. Every app sees them at once, without an update.

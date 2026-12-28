@@ -73,6 +73,8 @@ struct MapCanvas: UIViewRepresentable {
     var insets = EdgeInsets()
     /// The person moved the map.
     var onMove: () -> Void = {}
+    /// The map came to rest after that. Gets the place in its middle.
+    var onSettle: ((_ latitude: Double, _ longitude: Double) -> Void)?
     /// `reach` is how many meters from there a finger covers.
     var onTap: ((_ latitude: Double, _ longitude: Double, _ reach: Double) -> Void)?
 
@@ -132,6 +134,8 @@ struct MapCanvas: UIViewRepresentable {
         private var overlays: [(line: Line, overlay: any MKOverlay)] = []
         private var pins: [String: MarkerPin] = [:]
         private var tags = TagLayout()
+        /// By the person, since the map last came to rest.
+        private var wasMoved = false
 
         func update(_ map: SizedMapView, to canvas: MapCanvas) {
             let before = shown
@@ -276,6 +280,15 @@ struct MapCanvas: UIViewRepresentable {
             }
         }
 
+        func mapView(_ mapView: MKMapView, regionDidChangeAnimated animated: Bool) {
+            guard wasMoved, let shown else { return }
+            wasMoved = false
+            // What is covered by buttons and text isn't part of the middle.
+            let area = mapView.bounds.inset(by: mapView.layoutMargins)
+            let middle = mapView.convert(CGPoint(x: area.midX, y: area.midY), toCoordinateFrom: mapView)
+            shown.onSettle?(middle.latitude, middle.longitude)
+        }
+
         func mapViewDidChangeVisibleRegion(_ mapView: MKMapView) { placeLabels(on: mapView) }
 
         func mapView(_ mapView: MKMapView, viewFor annotation: any MKAnnotation) -> MKAnnotationView? {
@@ -358,7 +371,9 @@ struct MapCanvas: UIViewRepresentable {
         @objc func moved(_ gesture: UIGestureRecognizer) {
             // A tap has no beginning. It only reports that it happened.
             guard gesture.state == .began || gesture is UITapGestureRecognizer else { return }
-            if shown?.isInteractive == true { shown?.onMove() }
+            guard shown?.isInteractive == true else { return }
+            wasMoved = true
+            shown?.onMove()
         }
 
         func gestureRecognizer(

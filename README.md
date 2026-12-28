@@ -12,9 +12,16 @@ engine and Apple Health import come first; see [the roadmap](docs/roadmap.md).
 ## Privacy
 
 The app never uploads your runs. There is no account, server, analytics or ads.
-Maps come from Apple, which sees the area you look at but not your route. A
-shared run contains no coordinates, and the route near your start and finish
+Maps come from Apple, which sees the area you look at but not your route. Trails
+are searched on your phone. Saving one tells GitHub and the elevation host which
+region or trail it was, but not who or where you are. A shared run contains no coordinates, and the route near your start and finish
 is left out.
+
+## Trails
+
+Trails come from [OpenStreetMap](https://www.openstreetmap.org/copyright). Their
+length, climb and difficulty are worked out from maps, so they are estimates.
+Is a hike missing? [Add it](trails/README.md).
 
 ## Develop
 
@@ -26,4 +33,6 @@ This uses Swift if you have it, or Docker if you don't.
 
 ## License
 
-[Apache-2.0](LICENSE). Published by Enzign Enterprises.
+[Apache-2.0](LICENSE). Published by Enzign Enterprises. Trail data, including
+the hikes in `trails/`, is © OpenStreetMap contributors under the
+[Open Database License](https://opendatacommons.org/licenses/odbl/1-0/).

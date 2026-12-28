@@ -26,8 +26,21 @@ struct ReadyView: View {
         }
     }
 
-    private var map: some View {
+    @ViewBuilder private var map: some View {
+        if let saved = model.guide?.saved {
+            TrailMap(saved: saved, fix: model.fix, isInteractive: false, insets: EdgeInsets(top: 80, leading: 12, bottom: 24, trailing: 12))
+                .id(saved.folder)
+                .ignoresSafeArea(edges: .top)
+                .accessibilityHidden(true)
+                .overlay(alignment: .bottomTrailing) { MapCredit().padding(8) }
+        } else {
+            appleMap
+        }
+    }
+
+    private var appleMap: some View {
         MapCanvas(
+            lines: model.guide.map { [MapCanvas.Line(parts: [$0.trail.places], color: Theme.ink)] } ?? [],
             markers: model.fix.map { [$0.marker] } ?? [],
             camera: model.fix?.camera(meters: 1200) ?? .free,
             isInteractive: false
