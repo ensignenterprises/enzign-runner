@@ -20,6 +20,24 @@ extension Trail.Level {
     }
 }
 
+extension TrailsModel.Reach {
+    var icon: String {
+        switch self {
+        case .phone: "smartphone"
+        case .sent: "send"
+        case .everyone: "globe"
+        }
+    }
+
+    var name: String {
+        switch self {
+        case .phone: "Only on this phone"
+        case .sent: "Sent"
+        case .everyone: "For everyone"
+        }
+    }
+}
+
 /// Length, climb and time, all worked out from a map.
 struct TrailFigures: View {
     let trail: Trail
@@ -45,36 +63,45 @@ struct TrailFigures: View {
     }
 }
 
-/// One trail in the list below the map. It never loads a map.
+/// One trail in a list. It never loads one of Apple's maps.
 struct TrailRow: View {
     let found: TrailList.Found
-    let isSaved: Bool
+    let saved: SavedTrail?
+    let isFavorite: Bool
+    /// Nil for a trail from a list.
+    var reach: TrailsModel.Reach?
     let format: RunFormat
 
     var body: some View {
         let trail = found.trail
-        HStack(alignment: .top, spacing: 12) {
-            Icon(trail.level?.icon ?? "signpost", size: 20)
-                .foregroundStyle(Theme.muted)
-                .frame(width: 28, height: 28)
+        HStack(spacing: 12) {
+            TrailPicture(trail: trail, saved: saved, shape: .square)
+                .frame(width: 60, height: 60)
+                .clipShape(.rect(cornerRadius: 10))
             VStack(alignment: .leading, spacing: 4) {
-                HStack(alignment: .top, spacing: 12) {
-                    Text(trail.name).font(Theme.serif(.title3)).lineLimit(2)
+                HStack(alignment: .firstTextBaseline, spacing: 12) {
+                    Text(trail.name).font(Theme.serif(.title3)).lineLimit(2).multilineTextAlignment(.leading)
                         .frame(maxWidth: .infinity, alignment: .leading)
-                    if let away = found.away { Figure(icon: "navigation", label: "Away", value: format.total(away)).fixedSize() }
+                    if let away = found.away { Text(format.total(away)).fixedSize() }
                 }
-                HStack(spacing: 12) {
-                    if let area = trail.area { Text(area).foregroundStyle(Theme.muted).lineLimit(1) }
-                    Spacer(minLength: 0)
-                    if isSaved { Icon("download", size: 16) }
+                HStack(spacing: 8) {
+                    // Together they are too wide for the largest text.
+                    ViewThatFits(in: .horizontal) {
+                        HStack(spacing: 12) { figures(trail) }
+                        VStack(alignment: .leading, spacing: 2) { figures(trail) }
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    if let reach { Icon(reach.icon, size: 16) }
+                    if isFavorite { Icon("heart-filled", size: 16) }
+                    if saved != nil { Icon("download", size: 16) }
                 }
-                TrailFigures(trail: trail, format: format)
+                .foregroundStyle(Theme.muted)
             }
         }
         .font(.subheadline)
         .monospacedDigit()
         .foregroundStyle(Theme.ink)
-        .padding(.vertical, 10)
+        .padding(.vertical, 8)
         .contentShape(.rect)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(trail.name)
@@ -83,11 +110,21 @@ struct TrailRow: View {
         .accessibilityIdentifier("trail")
     }
 
+    @ViewBuilder private func figures(_ trail: Trail) -> some View {
+        HStack(spacing: 8) {
+            if let level = trail.level { Icon(level.icon, size: 16) }
+            Figure(icon: trail.isLoop ? "refresh-cw" : "route", label: "Length", value: format.trailDistance(trail.distance)).fixedSize()
+        }
+        if let climb = trail.climb {
+            Figure(icon: "mountain", label: "Climb", value: format.trailClimb(climb)).fixedSize()
+        }
+    }
+
     private var spoken: String {
         let trail = found.trail
         return [
             trail.area, trail.level?.name, format.spokenTrail(trail), found.away.map { "\(format.total($0)) away" },
-            isSaved ? "saved offline" : nil,
+            reach?.name, isFavorite ? "favorite" : nil, saved != nil ? "downloaded" : nil,
         ].compactMap { $0 }.joined(separator: ", ")
     }
 }
@@ -145,17 +182,63 @@ struct TrailProfile: View {
     }
 }
 
+/// Gets the map around a trail. It fills up on the way, and tapping it then
+/// stops. Once the map is there, tapping it asks to remove it.
+struct DownloadRow: View {
+    let trail: Trail
+    /// Nil when nothing is on its way.
+    let share: Double?
+    let saved: SavedTrail?
+    let format: RunFormat
+    let start: () -> Void
+    let stop: () -> Void
+    let remove: () -> Void
+    /// What it takes up, or before the download about what it will.
+    @State private var bytes: Int?
+
+    var body: some View {
+        Button(action: share != nil ? stop : saved != nil ? remove : start) {
+            HStack(spacing: 12) {
+                Icon(share != nil ? "x" : saved != nil ? "check" : "download")
+                Text(share != nil ? "Downloading" : saved != nil ? "Offline map" : "Download map")
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                Text(size).monospacedDigit().foregroundStyle(Theme.muted)
+            }
+            .padding(.horizontal, 16)
+            .frame(minHeight: 52)
+            .background {
+                GeometryReader { area in Theme.line.frame(width: area.size.width * min(max(share ?? 0, 0), 1)) }
+            }
+            .background(saved == nil ? Theme.surface : .clear)
+            .clipShape(.rect(cornerRadius: 12))
+            .overlay { RoundedRectangle(cornerRadius: 12).stroke(saved == nil ? Theme.lineStrong : Theme.line) }
+            .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+        .foregroundStyle(Theme.ink)
+        .task(id: saved?.folder) { bytes = await Self.bytes(of: trail, saved) }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(share != nil ? "Stop download" : saved != nil ? "Offline map" : "Download map")
+        .accessibilityValue(share.map { "\(Int($0 * 100))%" } ?? size)
+        .accessibilityHint(share == nil && saved != nil ? "Removes it" : "")
+        .accessibilityAddTraits(.isButton)
+    }
+
+    private var size: String { bytes.map(saved == nil ? format.expectedSize : format.size) ?? "" }
+
+    /// Off the main thread, because a long trail goes over many tiles.
+    private nonisolated static func bytes(of trail: Trail, _ saved: SavedTrail?) async -> Int {
+        saved?.bytes ?? TrailPacker.expectedBytes(for: trail)
+    }
+}
+
 /// A square button that fills up while something downloads. Tapping it then stops.
 struct DownloadButton: View {
     /// Nil when nothing is on its way.
     let share: Double?
-    var isDone = false
     let label: String
-    let doneLabel: String
     let start: () -> Void
     let stop: () -> Void
-    /// Asked for once it is there.
-    var remove: () -> Void = {}
 
     var body: some View {
         if let share {
@@ -175,7 +258,7 @@ struct DownloadButton: View {
             .accessibilityLabel("Stop download")
             .accessibilityValue("\(Int(share * 100))%")
         } else {
-            MapToggle(icon: "download", label: isDone ? doneLabel : label, isOn: isDone, action: isDone ? remove : start)
+            MapToggle(icon: "download", label: label, action: start)
         }
     }
 }

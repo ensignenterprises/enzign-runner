@@ -132,6 +132,9 @@ public struct RunFormat: Sendable {
         return "\(amount < 9.95 ? decimal(max(amount, 0.1), places: 1) : grouped(amount)) MB"
     }
 
+    /// Before a download, such as "~3 MB".
+    public func expectedSize(_ bytes: Int) -> String { "~\(grouped(max(1, Double(bytes) / 1e6))) MB" }
+
     /// Fahrenheit with miles, Celsius with kilometers.
     public func temperature(_ celsius: Double) -> String {
         units == .miles ? "\(whole(celsius * 9 / 5 + 32))°F" : "\(whole(celsius))°C"

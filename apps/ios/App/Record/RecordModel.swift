@@ -115,10 +115,10 @@ final class RecordModel {
 
     // MARK: Before the start
 
-    func open(along choice: TrailChoice = TrailChoice()) {
+    func open(_ activity: Activity, along choice: TrailChoice = TrailChoice()) {
         guard phase == .closed else { return }
         self.choice = choice
-        if choice.trail != nil { activity = .hike }
+        self.activity = activity
         phase = .ready
         sensors.start()
         sensors.requestAccess()

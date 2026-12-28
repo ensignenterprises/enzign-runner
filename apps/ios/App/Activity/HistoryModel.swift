@@ -23,7 +23,7 @@ final class HistoryModel {
     /// Weeks in a row that met the goal. Kept like the biggest week, because
     /// counting years of weeks is too slow to do each time a screen draws.
     private(set) var streak = 0
-    private(set) var biggestWeek: (week: DateInterval, meters: Double)?
+    private(set) var biggestWeeks: [Activity: (week: DateInterval, meters: Double)] = [:]
     /// Nil when no runs are being read.
     private(set) var progress: RunHistory.Progress?
 
@@ -172,6 +172,34 @@ final class HistoryModel {
         return await index.way(of: attempt, by: run, isHill: isHill, hidingEnds: hidingEnds)
     }
 
+    // MARK: Hikes
+
+    /// Where a hike went, between its pauses. Without the area around every
+    /// start and finish, unless it is only to find the map. Nil when that isn't
+    /// known yet, and empty when all of it is hidden.
+    func lines(of hike: HealthRun, hidingEnds: Bool) async -> [[RouteTrack.Place]]? {
+        // Only one copy of a hike that two devices saved was read.
+        guard let hike = history.copies(of: hike).first, history.summaries[hike.id]?.hasRoute == true else { return nil }
+        return await index.routes(of: [hike], hidingEnds: hidingEnds).first?.track.lines ?? []
+    }
+
+    /// The trail that each hike went along, if any. Leaves out hikes whose
+    /// route can't be read right now.
+    func trails(of hikes: [HealthRun], in list: TrailList) async -> [UUID: Trail?] {
+        await Self.trails(of: hikes, in: list, from: index)
+    }
+
+    private nonisolated static func trails(
+        of hikes: [HealthRun], in list: TrailList, from index: RunIndex
+    ) async -> [UUID: Trail?] {
+        var trails: [UUID: Trail?] = [:]
+        for (id, track) in await index.routes(of: hikes, hidingEnds: false) {
+            guard !Task.isCancelled else { break }
+            trails.updateValue(list.trail(along: track.lines), forKey: id)
+        }
+        return trails
+    }
+
     // MARK: The map
 
     /// Everywhere some runs went, worked out off the main thread. It stays
@@ -221,11 +249,12 @@ final class HistoryModel {
         // What was just read changes no route or hill until the runs are compared.
         rank(comparing: hasNewPlaces || hasNewRuns)
         guard hasNewRuns else { return }
-        biggestWeek = history.biggestWeek()
+        for activity in Activity.allCases { biggestWeeks[activity] = history.only(activity).biggestWeek() }
         countStreak()
     }
 
-    private func countStreak() { streak = choices.goal?.streak(of: history.runs, now: now) ?? 0 }
+    /// The goal is for running.
+    private func countStreak() { streak = choices.goal?.streak(of: history.only(.run).runs, now: now) ?? 0 }
 
     /// The routes and hills follow a moment later, because sorting out years of
     /// runs would hold up the screen.
@@ -234,13 +263,13 @@ final class HistoryModel {
         hikeRecords = history.records(choices, of: .hike)
         rejected = history.rejected(choices)
         rejectedHikes = history.rejected(choices, of: .hike)
-        findings = Findings(history, places: places, records: records, choices: choices)
+        findings = Findings(history, places: places, records: records, hikeRecords: hikeRecords, choices: choices)
         guard hasNewPlaces else { return }
         comparing?.cancel()
         comparing = Task {
             let new = await Self.places(in: found, history: history, choices: choices)
             guard !Task.isCancelled else { return }
-            findings = Findings(history, places: new, records: records, choices: choices)
+            findings = Findings(history, places: new, records: records, hikeRecords: hikeRecords, choices: choices)
             var named = choices
             named.keepNames(of: new)
             if hasChoices, named != choices { _ = save(named) }

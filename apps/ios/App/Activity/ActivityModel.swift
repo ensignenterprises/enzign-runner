@@ -34,6 +34,7 @@ final class ActivityModel {
             let current = try await source.runs(before: nil, limit: limit)
             if current != runs { runs = current }
             hasMore = current.count >= limit
+            await fillRuns()
             state = .ready
         } catch {
             log.error("Reading Health failed: \(error.localizedDescription, privacy: .public)")
@@ -56,7 +57,8 @@ final class ActivityModel {
     }
 
     func appeared(_ run: HealthRun) async {
-        if run.id == runs.last?.id { await loadMore(before: run.startedAt) }
+        // A list of only runs ends before the hikes that follow.
+        if run.id == runs.last(where: { $0.activity == run.activity })?.id { await loadMore(of: run.activity) }
         guard !finishedOutlines.contains(run.id) else { return }
         let outline = await Self.outline(of: run.id, from: source)
         // When the row scrolls away first, it asks again once it's back.
@@ -65,13 +67,23 @@ final class ActivityModel {
         outlines[run.id] = outline
     }
 
-    private func loadMore(before date: Date) async {
+    /// Someone who hikes a lot can have no run among the newest ones.
+    private func fillRuns() async {
+        if !runs.contains(where: { $0.activity == .run }) { await loadMore(of: .run) }
+    }
+
+    /// Goes on until there is another one of a kind.
+    private func loadMore(of activity: Activity) async {
         guard hasMore, !isLoadingMore else { return }
         isLoadingMore = true
         defer { isLoadingMore = false }
-        guard let older = try? await source.runs(before: date, limit: pageSize) else { return }
-        runs += older
-        hasMore = older.count >= pageSize
+        var found = false
+        while hasMore, !found, let last = runs.last {
+            guard let older = try? await source.runs(before: last.startedAt, limit: pageSize) else { return }
+            runs += older
+            hasMore = older.count >= pageSize
+            found = older.contains { $0.activity == activity }
+        }
     }
 
     private nonisolated static func outline(of id: UUID, from source: any RunSource) async -> RouteShape? {

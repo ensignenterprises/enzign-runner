@@ -23,7 +23,7 @@ final class MapModel {
     /// What the list below the map shows.
     enum Shelf { case runs, routes, hills }
 
-    var filter = VisitFilter()
+    var filter: VisitFilter
     private(set) var shelf = Shelf.runs
     /// The street that was tapped.
     private(set) var spot: VisitMap.Spot?
@@ -34,6 +34,9 @@ final class MapModel {
     /// Goes up with each new map.
     private(set) var version = 0
     private var drawing: Drawing?
+
+    /// Shows only the runs or only the hikes at first.
+    init(_ activity: Activity) { filter = VisitFilter(showsRuns: activity == .run, showsHikes: activity == .hike) }
 
     /// Nil until there is one. Once starts and finishes should be hidden, a map
     /// that still has them is never shown.

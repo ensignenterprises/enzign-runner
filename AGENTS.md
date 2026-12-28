@@ -30,6 +30,7 @@ for what's next.
 | `apps/ios/RunnerKit/Sources/RunnerHealth` | Reads runs from Apple Health. Keep it thin; logic belongs in `RunnerCore`. |
 | `apps/ios/App` | The iPhone app (SwiftUI), one folder per screen. `Design` holds colors and shared parts; `Samples` holds made-up runs for debug builds. |
 | `apps/ios/UITests` | Walks through the app and saves screenshots, which CI keeps as `screens`. |
+| `apps/ios/App/Drawing` | Drawing a hike and sharing it. Only the line along mapped paths may leave the phone, never the recording it came from. |
 | `apps/ios/App/Trails/TrailMap.json` | The look of the offline map, in MapLibre's style format. |
 | `trails/` | Hikes that people added, as GeoJSON. [How to add one](trails/README.md). |
 | `tools/` | Scripts used by people and CI. |

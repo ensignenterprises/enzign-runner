@@ -14,8 +14,9 @@ engine and Apple Health import come first; see [the roadmap](docs/roadmap.md).
 The app never uploads your runs. There is no account, server, analytics or ads.
 Maps come from Apple, which sees the area you look at but not your route. Trails
 are searched on your phone. Saving one tells GitHub and the elevation host which
-region or trail it was, but not who or where you are. A shared run contains no coordinates, and the route near your start and finish
-is left out.
+region or trail it was, but not who or where you are. A shared run contains no
+coordinates, and the route near your start and finish is left out. A hike you draw
+and share has only its line along mapped paths, its name and your notes.
 
 ## Trails
 

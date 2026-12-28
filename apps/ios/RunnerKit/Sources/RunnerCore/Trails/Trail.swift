@@ -51,13 +51,21 @@ public struct Trail: Codable, Equatable, Identifiable, Sendable {
 
     public init(
         id: String, name: String, area: String?, isLoop: Bool, climb: Double? = nil, descent: Double? = nil,
-        level: Level? = nil, heights: [Double] = [], notes: String? = nil, line: [RouteTrack.Place]
+        level: Level? = nil, heights: [Double] = [], notes: String? = nil, distance: Double? = nil, line: [RouteTrack.Place]
     ) {
         (self.id, self.name, self.area, self.isLoop, self.notes) = (id, name, area, isLoop, notes)
         (self.climb, self.descent, self.level, self.heights) = (climb, descent, level, heights)
         self.line = Polyline.packed(line)
         sides = nil
-        distance = Polyline.places(self.line).last?.distance ?? 0
+        self.distance = distance ?? Polyline.places(self.line).last?.distance ?? 0
+    }
+
+    /// The same trail with another name and other notes, and a new area if any.
+    public func renamed(_ name: String, notes: String?, area new: String? = nil) -> Trail {
+        Trail(
+            id: id, name: name, area: new ?? area, isLoop: isLoop, climb: climb, descent: descent, level: level, heights: heights, notes: notes,
+            distance: distance, line: places
+        )
     }
 
     /// Meters. The tool leaves out everything over 60 km.
@@ -85,6 +93,14 @@ public struct Trail: Codable, Equatable, Identifiable, Sendable {
 
     /// Short ways off it, such as to a view.
     public var sidePlaces: [[RouteTrack.Place]] { (sides ?? []).map(Polyline.places) }
+
+    /// Meters from a place to the closest part of it.
+    public func away(fromLatitude latitude: Double, longitude: Double) -> Double {
+        TrailList.meters(from: (latitude, longitude), to: places)
+    }
+
+    /// Its shape for a list, without a map.
+    public var outline: RouteShape? { RouteShape.whole([places]) }
 
     /// Seconds to walk it once, by Naismith's rule: 5 km an hour, and an hour
     /// more for every 600 m of climb. Rests are not in it.

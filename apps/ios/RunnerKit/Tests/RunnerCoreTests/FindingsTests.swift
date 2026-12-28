@@ -211,6 +211,48 @@ private func date(_ year: Int, _ month: Int, _ day: Int) -> Date {
         #expect(month.later == date(2026, 5, 1))
     }
 
+    /// A hike can be slower than any run and still be the best hike.
+    @Test func aHikeHoldsTheRecordOfHikes() throws {
+        var history = RunHistory()
+        for (activity, day, seconds) in [(Activity.hike, 20, 5000.0), (.run, 18, 1500), (.hike, 3, 6000), (.run, 1, 1600)] {
+            let run = HealthRun(id: UUID(), activity: activity, startedAt: date(2026, 12, day), time: seconds, distance: 5000, weather: nil)
+            history.all.append(run)
+            history.summaries[run.id] = RunSummary(
+                run: run, climb: nil, highest: nil, movingTime: seconds, efforts: [BestEffort(distance: 5000, time: seconds, start: 0)],
+                hasRoute: false, time: seconds, heartRate: nil, hasTrace: false, hasRide: false, version: 1, ends: nil, isIndoor: false,
+                readAt: run.startedAt
+            )
+        }
+        history.runs = history.all
+        let choices = RunChoices()
+        let findings = Findings(
+            history, places: MyPlaces(), records: history.records(choices), hikeRecords: history.records(choices, of: .hike), choices: choices
+        )
+        for (activity, seconds) in [(Activity.hike, 5000.0), (.run, 1500)] {
+            let recap = Recap(.month, of: activity, around: date(2026, 12, 25), findings: findings, now: date(2026, 12, 25), calendar: calendar)
+            guard case .record(let record, _) = try #require(recap.best).finding else {
+                Issue.record("No record")
+                continue
+            }
+            #expect(record.effort.time == seconds)
+        }
+    }
+
+    @Test func looksBackOnRunsOrHikes() {
+        var history = RunHistory()
+        history.all = [(Activity.hike, 20, 15_000.0), (.run, 18, 9000), (.hike, 3, 7000)].map { activity, day, meters in
+            HealthRun(id: UUID(), activity: activity, startedAt: date(2026, 12, day), time: 1800, distance: meters, weather: nil)
+        }
+        history.runs = history.all
+        let findings = Findings(history, places: MyPlaces(), records: history.records(RunChoices()), choices: RunChoices())
+        func recap(_ activity: Activity?) -> Recap {
+            Recap(.month, of: activity, around: date(2026, 12, 25), findings: findings, now: date(2026, 12, 25), calendar: calendar)
+        }
+        #expect(recap(.run).totals.meters == 9000 && recap(.hike).totals.meters == 22_000 && recap(nil).totals.meters == 31_000)
+        #expect(recap(.hike).picture(outline: nil).count == 2 && recap(.hike).picture(outline: nil).activity == .hike)
+        #expect(recap(nil).picture(outline: nil).activity == nil)
+    }
+
     @Test func worksWithoutRuns() {
         for period in Period.allCases {
             let recap = Recap(period, around: date(2026, 12, 25), findings: findings([]), now: date(2026, 12, 25), calendar: calendar)

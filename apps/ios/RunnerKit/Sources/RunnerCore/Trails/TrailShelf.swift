@@ -78,6 +78,9 @@ public struct TrailShelf: Sendable {
 
     public func remove(_ saved: SavedTrail) throws { try FileManager.default.removeItem(at: saved.folder) }
 
+    /// Removes everything on it.
+    public func clear() { try? FileManager.default.removeItem(at: folder) }
+
     /// Clears what a download that was cut off left behind.
     public func tidy() {
         let names = (try? FileManager.default.contentsOfDirectory(atPath: folder.path)) ?? []

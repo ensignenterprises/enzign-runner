@@ -7,7 +7,7 @@ struct VisitsView: View {
     @Bindable var model: MapModel
     let history: HistoryModel
     let activity: ActivityModel
-    let openTrails: () -> Void
+    @Environment(\.dismiss) private var dismiss
     private let format = RunFormat.current
 
     /// What the map depends on. While runs are being read, it changes only each
@@ -82,7 +82,7 @@ struct VisitsView: View {
 
     private var switches: some View {
         HStack(spacing: 8) {
-            MapToggle(icon: "signpost", label: "Trails", isOn: false, action: openTrails)
+            MapToggle(icon: "chevron-left", label: "Back") { dismiss() }
             if !history.history.runs.isEmpty {
                 MapToggle(icon: "route", label: "Runs", isOn: model.filter.showsRuns) { model.filter.showsRuns.toggle() }
                 MapToggle(icon: "footprints", label: "Hikes", isOn: model.filter.showsHikes) {

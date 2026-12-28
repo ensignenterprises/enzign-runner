@@ -14,6 +14,9 @@ final class MapTests: XCTestCase {
         XCTAssertTrue(bars.exists)
         openMap(in: app)
         waitUntil("VoiceOver can't reach the home screen") { !bars.exists }
+        // It opens with only the runs.
+        XCTAssertTrue(count("On the map: 78", in: app).waitForExistence(timeout: 30))
+        app.buttons["Hikes"].tap()
         XCTAssertTrue(count("On the map: 79", in: app).waitForExistence(timeout: 30))
         saveMap("50-map")
 
@@ -29,7 +32,7 @@ final class MapTests: XCTestCase {
         XCTAssertTrue(count("On the map: 79", in: app).waitForExistence(timeout: 5))
 
         filter(in: app)
-        app.buttons["Activity"].tap()
+        app.buttons["Back"].tap()
         XCTAssertTrue(app.buttons["Records"].waitForExistence(timeout: 5))
         XCTAssertTrue(app.buttons["Month"].isSelected, "The home screen forgot its period")
         XCTAssertFalse(app.maps.firstMatch.exists, "The map stayed loaded")
@@ -39,27 +42,17 @@ final class MapTests: XCTestCase {
         let app = launch(["-sample-runs", "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityL"])
         waitUntilRead(app)
         openMap(in: app)
-        XCTAssertTrue(count("On the map: 3", in: app).waitForExistence(timeout: 30))
+        XCTAssertTrue(count("On the map: 2", in: app).waitForExistence(timeout: 30))
         // Nobody ran the same way twice yet.
         XCTAssertFalse(app.buttons["My routes"].exists)
         XCTAssertFalse(app.buttons["My hills"].exists)
         saveMap("55-map-large-text")
     }
 
-    @MainActor func testNoRunsYet() {
-        let app = launch([])
-        // Health can take a while to start on a new simulator.
-        XCTAssertTrue(app.buttons["Map"].waitForExistence(timeout: 120))
-        app.buttons["Map"].tap()
-        XCTAssertTrue(app.staticTexts["No routes"].waitForExistence(timeout: 30))
-        XCTAssertFalse(app.maps.firstMatch.exists)
-        save("56-map-empty")
-    }
-
     @MainActor private func openMap(in app: XCUIApplication) {
-        let tab = app.buttons["Map"]
-        tab.tap()
-        XCTAssertTrue(tab.isSelected)
+        let map = app.buttons["Run map"]
+        for _ in 0..<4 where !map.isHittable { app.swipeUp() }
+        map.tap()
         XCTAssertTrue(app.maps.firstMatch.waitForExistence(timeout: 30))
     }
 

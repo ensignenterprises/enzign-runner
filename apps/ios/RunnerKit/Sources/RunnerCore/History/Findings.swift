@@ -20,13 +20,23 @@ public struct Findings: Sendable {
     public let history: RunHistory
     public let places: MyPlaces
     private let records: Records
+    private let hikeRecords: Records
     private let choices: RunChoices
 
-    public init(_ history: RunHistory, places: MyPlaces, records: Records, choices: RunChoices) {
+    /// Runs and hikes each have their own records.
+    public init(
+        _ history: RunHistory, places: MyPlaces, records: Records, hikeRecords: Records = Records([]), choices: RunChoices
+    ) {
         self.history = history
         self.places = places
         self.records = records
+        self.hikeRecords = hikeRecords
         self.choices = choices
+    }
+
+    /// The same for only the runs or only the hikes, for looking back on them.
+    public func only(_ activity: Activity) -> Findings {
+        Findings(history.only(activity), places: places, records: records, hikeRecords: hikeRecords, choices: choices)
     }
 
     /// Up to three, the best one first. Empty when nothing stands out. Works
@@ -48,6 +58,7 @@ public struct Findings: Sendable {
 
     /// The longest main one it holds. The first run over a distance beat nobody.
     private func record(_ run: HealthRun) -> Finding? {
+        let records = run.activity == .hike ? hikeRecords : records
         for distance in records.held(by: run.id).reversed() where BestEffort.mainDistances.contains(distance) {
             let all = records.all(distance)
             guard let own = all.first, all.contains(where: { $0.startedAt < own.startedAt }) else { continue }
