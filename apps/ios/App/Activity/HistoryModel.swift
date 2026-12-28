@@ -254,13 +254,13 @@ final class HistoryModel {
         hikeRecords = history.records(choices, of: .hike)
         rejected = history.rejected(choices)
         rejectedHikes = history.rejected(choices, of: .hike)
-        findings = Findings(history, places: places, records: records, choices: choices)
+        findings = Findings(history, places: places, records: records, hikeRecords: hikeRecords, choices: choices)
         guard hasNewPlaces else { return }
         comparing?.cancel()
         comparing = Task {
             let new = await Self.places(in: found, history: history, choices: choices)
             guard !Task.isCancelled else { return }
-            findings = Findings(history, places: new, records: records, choices: choices)
+            findings = Findings(history, places: new, records: records, hikeRecords: hikeRecords, choices: choices)
             var named = choices
             named.keepNames(of: new)
             if hasChoices, named != choices { _ = save(named) }

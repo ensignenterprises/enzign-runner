@@ -164,15 +164,15 @@ struct TrailProfile: View {
 /// Gets the map around a trail. It fills up on the way, and tapping it then
 /// stops. Once the map is there, tapping it asks to remove it.
 struct DownloadRow: View {
+    let trail: Trail
     /// Nil when nothing is on its way.
     let share: Double?
     let saved: SavedTrail?
-    /// Bytes, about.
-    let expected: Int
     let format: RunFormat
     let start: () -> Void
     let stop: () -> Void
     let remove: () -> Void
+    /// What it takes up, or before the download about what it will.
     @State private var bytes: Int?
 
     var body: some View {
@@ -195,7 +195,7 @@ struct DownloadRow: View {
         }
         .buttonStyle(.plain)
         .foregroundStyle(Theme.ink)
-        .task(id: saved?.folder) { bytes = saved?.bytes }
+        .task(id: saved?.folder) { bytes = await Self.bytes(of: trail, saved) }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(share != nil ? "Stop download" : saved != nil ? "Offline map" : "Download map")
         .accessibilityValue(share.map { "\(Int($0 * 100))%" } ?? size)
@@ -203,7 +203,12 @@ struct DownloadRow: View {
         .accessibilityAddTraits(.isButton)
     }
 
-    private var size: String { saved == nil ? format.expectedSize(expected) : bytes.map(format.size) ?? "" }
+    private var size: String { bytes.map(saved == nil ? format.expectedSize : format.size) ?? "" }
+
+    /// Off the main thread, because a long trail goes over many tiles.
+    private nonisolated static func bytes(of trail: Trail, _ saved: SavedTrail?) async -> Int {
+        saved?.bytes ?? TrailPacker.expectedBytes(for: trail)
+    }
 }
 
 /// A square button that fills up while something downloads. Tapping it then stops.

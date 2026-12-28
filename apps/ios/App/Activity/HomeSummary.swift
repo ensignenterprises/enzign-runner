@@ -1,8 +1,8 @@
 import RunnerCore
 import SwiftUI
 
-/// What all runs or all hikes add up to: a period, the records, and for runs the
-/// weekly goal and the map.
+/// What all runs or all hikes add up to: a period, their map, the records, and for
+/// runs the weekly goal.
 struct HomeSummary: View {
     let model: HistoryModel
     let format: RunFormat
@@ -18,13 +18,14 @@ struct HomeSummary: View {
             header(totals)
             PeriodBars(period: period, bars: totals.bars, current: totals.current(at: model.now), format: format)
             PeriodFigures(activity: activity, count: totals.count, climb: own.climb(in: totals.span), time: totals.time, format: format)
-            if activity == .run {
-                HStack(spacing: 16) {
-                    goal(PeriodTotals(.week, of: own.runs, now: model.now)).frame(maxWidth: .infinity, alignment: .leading)
-                    NavigationLink(value: Page.runMap) { SquareIcon(icon: "map") }
-                        .buttonStyle(.plain)
-                        .accessibilityLabel("Run map")
+            HStack(spacing: 16) {
+                Group {
+                    if activity == .run { goal(PeriodTotals(.week, of: own.runs, now: model.now)) } else { Color.clear.frame(height: 0) }
                 }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                NavigationLink(value: Page.visits(activity)) { SquareIcon(icon: "map") }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel(activity == .hike ? "Hike map" : "Run map")
             }
             RecordStrip(model: model, activity: activity, format: format)
         }

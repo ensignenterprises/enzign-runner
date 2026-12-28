@@ -238,7 +238,8 @@ struct HikingView: View {
                 }
                 .buttonStyle(.plain)
             }
-            MapCredit().frame(maxWidth: .infinity).padding(.top, 12)
         }
+        // The cards above are from there too.
+        if trails.list.count > 0 { MapCredit().frame(maxWidth: .infinity).padding(.top, 12) }
     }
 }

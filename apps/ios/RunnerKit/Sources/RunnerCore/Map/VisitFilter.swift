@@ -9,7 +9,9 @@ public struct VisitFilter: Equatable, Sendable {
     /// Leaves out the area around each start and finish.
     public var hidesEnds = false
 
-    public init(showsHikes: Bool = true) { self.showsHikes = showsHikes }
+    public init(showsRuns: Bool = true, showsHikes: Bool = true) {
+        (self.showsRuns, self.showsHikes) = (showsRuns, showsHikes)
+    }
 
     /// The runs to draw, in the order given.
     public func runs(in runs: [HealthRun], calendar: Calendar = .current) -> [HealthRun] {

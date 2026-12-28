@@ -58,7 +58,7 @@ final class FlowTests: XCTestCase {
     }
 
     @MainActor func testShowsAHike() {
-        let app = launch(["-sample-runs"])
+        let app = launch(["-sample-runs", "-sample-trails"])
         waitUntilRead(app)
         // The runs are apart from the hikes.
         XCTAssertEqual(app.buttons.matching(identifier: "run").count, 2)

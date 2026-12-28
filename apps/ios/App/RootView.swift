@@ -10,8 +10,8 @@ enum Page: Hashable {
     case place(PlaceID, hidesEnds: Bool)
     /// It opens on the current week, month or year.
     case recap(Period, Activity)
-    /// Everywhere the owner has been.
-    case runMap
+    /// Everywhere the owner ran or hiked.
+    case visits(Activity)
     /// Every past hike.
     case hikes
     case trail(String)
@@ -28,7 +28,8 @@ struct RootView: View {
     @State private var tab = RootTab.running
     /// Kept here, because each page goes away while the other is open.
     @State private var period = Period.week
-    @State private var map = MapModel()
+    @State private var runMap = MapModel(.run)
+    @State private var hikeMap = MapModel(.hike)
     @State private var trailMap: TrailMapModel
     @State private var hikes = HikesModel()
     @State private var pictures = TrailPictures()
@@ -56,8 +57,8 @@ struct RootView: View {
                         PlaceView(id: id, history: history, source: activity.source, hidesEnds: hidesEnds)
                     case .recap(let period, let kind):
                         RecapView(period, of: kind, history: history, source: activity.source)
-                    case .runMap:
-                        VisitsView(model: map, history: history, activity: activity)
+                    case .visits(let kind):
+                        VisitsView(model: kind == .hike ? hikeMap : runMap, history: history, activity: activity)
                     case .hikes:
                         PastHikesView(trails: trails, hikes: hikes, history: history, activity: activity)
                     case .trail(let id):
