@@ -192,11 +192,10 @@ private struct TrailFilterSheet: View {
     }
 
     private func text(_ range: Range<Double>, _ number: (Double) -> String) -> String {
-        if range.lowerBound == 0 { return "< \(number(range.upperBound))" }
-        if range.upperBound == .infinity { return "> \(number(range.lowerBound))" }
-        // The unit once, such as "500–1,500 ft".
-        let low = number(range.lowerBound).split(separator: " ").first ?? ""
-        return "\(low)–\(number(range.upperBound))"
+        if range.lowerBound == 0 { return "<\(number(range.upperBound))" }
+        if range.upperBound == .infinity { return ">\(number(range.lowerBound))" }
+        // Its neighbors have the unit, and three with it are too wide for a phone.
+        return [range.lowerBound, range.upperBound].map { number($0).split(separator: " ").first ?? "" }.joined(separator: "–")
     }
 }
 
