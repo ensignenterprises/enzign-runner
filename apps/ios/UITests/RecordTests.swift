@@ -26,11 +26,11 @@ final class RecordTests: XCTestCase {
         XCTAssertTrue(finish.exists, "A short tap finished the run")
         finish.press(forDuration: 1.5)
 
-        // The finished run opens, and is in the list.
+        // The finished run opens, and is in the list with the two others.
         XCTAssertTrue(app.buttons["Share"].waitForExistence(timeout: 30))
         saveMap("22-recorded-run")
         app.navigationBars.buttons.element(boundBy: 0).tap()
-        XCTAssertTrue(app.buttons.matching(identifier: "run").element(boundBy: 3).waitForExistence(timeout: 10))
+        XCTAssertTrue(app.buttons.matching(identifier: "run").element(boundBy: 2).waitForExistence(timeout: 10))
         save("23-list")
     }
 

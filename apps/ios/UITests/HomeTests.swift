@@ -50,6 +50,8 @@ final class HomeTests: XCTestCase {
         save("41-goal-large-text")
         app.buttons["Save"].tap()
         XCTAssertTrue(app.buttons["Weekly goal"].waitForExistence(timeout: 5))
+        // Its edge can show above the bar at the bottom while its middle doesn't.
+        app.swipeUp()
         for _ in 0..<4 where !records.isHittable { app.swipeUp() }
         save("42-home-large-text-below")
         records.tap()
@@ -105,8 +107,8 @@ final class HomeTests: XCTestCase {
         XCTAssertTrue(more.waitForExistence(timeout: 5))
         let number = app.descendants(matching: .any)["Weekly goal"].firstMatch, before = number.value as? String
         more.tap()
-        more.tap()
-        app.buttons["Less"].tap()
+        // Few enough for the runs of last week, without a hike.
+        for _ in 0..<5 { app.buttons["Less"].tap() }
         XCTAssertNotEqual(number.value as? String, before)
         save("33-goal")
         app.buttons["Save"].tap()
