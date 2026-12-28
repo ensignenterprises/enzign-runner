@@ -7,9 +7,10 @@ public struct OwnHikes: Codable, Equatable, Sendable {
         public fileprivate(set) var trail: Trail
         /// Such as "us/new-hampshire". Nil when no region on the phone has it.
         public fileprivate(set) var region: String?
-        /// False when a friend drew it.
+        /// False when it came as a file. That can be anything, also someone's
+        /// recording, so it can't be passed on until it is drawn again.
         public let isMine: Bool
-        /// The page to send it to everyone was opened.
+        /// The person said that they sent it to everyone.
         public fileprivate(set) var isSent = false
         public var id: String { trail.id }
     }
@@ -39,13 +40,18 @@ public struct OwnHikes: Codable, Equatable, Sendable {
     public mutating func remove(_ id: String) { all.removeAll { $0.id == id } }
 
     /// Whether a list has a hike by now, for everyone. It is another copy there,
-    /// with the same name in the same place.
+    /// with the same name, ends and length.
     public static func isListed(_ trail: Trail, in list: TrailList) -> Bool {
-        guard let start = trail.places.first else { return false }
+        guard let start = trail.places.first, let end = trail.places.last else { return false }
+        func isSame(_ other: Trail) -> Bool {
+            guard let a = other.places.first, let b = other.places.last, abs(other.distance - trail.distance) < 100 + 0.05 * trail.distance else { return false }
+            func near(_ a: RouteTrack.Place, _ b: RouteTrack.Place) -> Bool { a.meters(toLatitude: b.latitude, longitude: b.longitude) < 150 }
+            return near(a, start) && near(b, end) || near(a, end) && near(b, start)
+        }
         var filter = TrailFilter()
         filter.text = trail.name
         return list.search(filter, near: (start.latitude, start.longitude), limit: 20).contains { found in
-            !isOwn(found.id) && TrailList.plain(found.trail.name) == TrailList.plain(trail.name) && found.away ?? .infinity < 200
+            !isOwn(found.id) && TrailList.plain(found.trail.name) == TrailList.plain(trail.name) && isSame(found.trail)
         }
     }
 }

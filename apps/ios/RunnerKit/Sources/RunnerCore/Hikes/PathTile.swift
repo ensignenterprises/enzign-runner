@@ -34,6 +34,9 @@ struct PathTile {
     private static let closed: Set<String> = ["no", "private", "military", "customers", "permit", "discouraged"]
     private static let sidewalks: Set<String> = ["sidewalk", "crossing", "traffic_island", "access_aisle"]
 
+    /// In one line. A whole tile of a city has fewer.
+    private static let mostPoints = 50_000
+
     private static func ways(in layer: ArraySlice<UInt8>) throws -> [Way] {
         var reader = Reader(layer), name = "", keys: [String] = [], values: [String] = [], features: [ArraySlice<UInt8>] = [], side = 4096
         while let field = try reader.next() {
@@ -84,7 +87,8 @@ struct PathTile {
 
     private static func lines(_ shape: ArraySlice<UInt8>) throws -> [[(x: Int, y: Int)]] {
         let numbers = try Reader.numbers(shape)
-        var lines: [[(x: Int, y: Int)]] = [], at = (x: 0, y: 0), index = 0
+        var lines: [[(x: Int, y: Int)]] = [], at = (x: 0, y: 0), index = 0, points = 0
+        let near = -4 * side...4 * side
         func step(_ number: UInt64) -> Int { Int(truncatingIfNeeded: number >> 1) ^ -Int(truncatingIfNeeded: number & 1) }
         while index < numbers.count {
             let command = numbers[index] & 7, count = numbers[index] >> 3
@@ -94,8 +98,11 @@ struct PathTile {
             for _ in 0..<count {
                 at = (at.x &+ step(numbers[index]), at.y &+ step(numbers[index + 1]))
                 index += 2
-                // Lines go only a little beyond their tile.
-                guard abs(at.x) <= 4 * side, abs(at.y) <= 4 * side else { throw TileArchive.Problem.damaged }
+                // Lines go only a little beyond their tile. The lowest number has no
+                // opposite, so `abs` would crash on it.
+                guard near.contains(at.x), near.contains(at.y) else { throw TileArchive.Problem.damaged }
+                points += 1
+                guard points <= mostPoints else { throw TileArchive.Problem.tooLarge }
                 if command == 1 { lines.append([at]) } else if !lines.isEmpty { lines[lines.count - 1].append(at) }
             }
         }

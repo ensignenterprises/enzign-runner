@@ -10,6 +10,11 @@ public struct HikeDraft: Sendable {
     private let ground: GroundHeights?
     /// The way to each place from the one before. The first has only itself.
     private var legs: [[PathNetwork.Stop]] = []
+    /// The legs before each change, to take it back.
+    private var past: [[[PathNetwork.Stop]]] = []
+    /// It comes from a recording, whose ends are hidden. The person can add
+    /// them again, so it also grows at its start.
+    private var growsBothWays = false
 
     public init(on network: PathNetwork, ground: GroundHeights? = nil) { (self.network, self.ground) = (network, ground) }
 
@@ -25,16 +30,59 @@ public struct HikeDraft: Sendable {
     /// Goes on to the path there. False when there is none, or no way to it.
     public mutating func add(latitude: Double, longitude: Double, within meters: Double = reach) -> Bool {
         guard let stop = network.stop(near: latitude, longitude, within: min(meters, Self.reach)) else { return false }
-        guard let last = legs.last?.last else {
-            legs = [[stop]]
+        guard let first = legs.first?.first, let last = legs.last?.last else {
+            change([[stop]])
             return true
         }
-        guard stop != last, let way = network.way(from: last, to: stop, limit: 40_000) else { return false }
-        legs.append(way.stops)
+        let onwards = stop == last ? nil : network.way(from: last, to: stop, limit: Self.longest)
+        if growsBothWays, stop != first, let back = network.way(from: stop, to: first, limit: Self.longest) {
+            let a = network.place(first), b = network.place(last)
+            let before = [[stop], back.stops] + legs.dropFirst()
+            if a.meters(toLatitude: b.latitude, longitude: b.longitude) < 150 {
+                // There and back, so the same place is missing at both ends.
+                change(before + [onwards?.stops].compactMap { $0 })
+                return true
+            }
+            if back.meters < onwards?.meters ?? .infinity {
+                change(before)
+                return true
+            }
+        }
+        guard let onwards else { return false }
+        change(legs + [onwards.stops])
         return true
     }
 
-    public mutating func undo() { _ = legs.popLast() }
+    /// Meters from one place to the next.
+    private static let longest = 40_000.0
+
+    private mutating func change(_ new: [[PathNetwork.Stop]]) {
+        past.append(legs)
+        legs = new
+    }
+
+    /// Takes back the last change.
+    public mutating func undo() {
+        if let before = past.popLast() { legs = before }
+    }
+
+    /// A way on from the end, up to the next junction. For people who can't
+    /// point at the map.
+    public struct Step: Equatable, Sendable {
+        public let place: RouteTrack.Place
+        public let meters: Double
+        /// Such as "north-east".
+        public let direction: String
+    }
+
+    public var steps: [Step] {
+        guard let last = legs.last?.last else { return [] }
+        let from = network.place(last)
+        return network.nextJunctions(from: last).sorted { $0.meters < $1.meters }.prefix(6).map { stop, meters, towards in
+            let to = network.place(towards), names = ["north", "north-east", "east", "south-east", "south", "south-west", "west", "north-west"]
+            return Step(place: network.place(stop), meters: meters, direction: names[Int(((from.heading(to: to) ?? 0) / 45).rounded()) % 8])
+        }
+    }
 
     /// What is drawn so far, measured. Nil while it is too short, or too long
     /// for one hike.
@@ -53,7 +101,12 @@ public struct HikeDraft: Sendable {
     /// Follows a recorded hike along the paths. What was off them is left out,
     /// such as the way from a car or a front door. Returns where the longer
     /// parts that are missing begin.
-    public mutating func follow(_ recorded: [[RouteTrack.Place]]) -> [RouteTrack.Place] {
+    ///
+    /// With `hidesEnds`, the lines end where the app hides the start and finish
+    /// of the recording. Paths are up to 40 m away, so the hike stays that much
+    /// further from them, and the person has to add them on purpose.
+    public mutating func follow(_ recorded: [[RouteTrack.Place]], hidesEnds: Bool = false) -> [RouteTrack.Place] {
+        let recorded = hidesEnds ? recorded.map { Self.evenly([$0], every: 40).dropFirst().dropLast(2) }.map(Array.init) : recorded
         let samples = Self.evenly(recorded, every: 40)
         var matches: [Match] = [], missing: [(start: RouteTrack.Place, meters: Double)] = [], isMissing = false
         /// The best ways to each of the paths near the last sample.
@@ -78,7 +131,10 @@ public struct HikeDraft: Sendable {
         }
         finish()
         legs = Self.joined(matches, on: network).map(cut) ?? []
-        return missing.filter { $0.meters >= 80 }.map(\.start)
+        past = legs.indices.map { Array(legs.prefix($0)) }
+        growsBothWays = hidesEnds
+        let ends = hidesEnds ? [recorded.first { !$0.isEmpty }?.first, recorded.last { !$0.isEmpty }?.last].compactMap { $0 } : []
+        return ends + missing.filter { $0.meters >= 80 }.map(\.start)
     }
 
     struct Candidate {

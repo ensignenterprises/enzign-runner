@@ -168,6 +168,30 @@ private let road = ["kind": "minor_road", "kind_detail": "residential"]
         #expect(try PathNetwork([:]).isEmpty)
     }
 
+    /// Thousands of lines that all cross would take more memory than a phone has.
+    @Test func refusesAWebOfLines() {
+        let web = (0..<900).map { index -> MapMaker.Way in
+            let column = Double(index % 30), row = Double(index / 30)
+            let from: Corner = (column, row), to: Corner = (40 - row, 40 - column * 1.3)
+            return MapMaker.Way(corners: [from, to])
+        }
+        #expect(throws: TileArchive.Problem.self) { try PathNetwork(MapMaker.tiles(web)) }
+    }
+
+    @Test func refusesAStepLargerThanAnyNumber() {
+        // One line, whose second point is as far to the west as a number goes.
+        let far: [UInt8] = [0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0x01]
+        var shape: [UInt8] = [9, 0, 0, 10]
+        shape += far + [0]
+        let feature: [UInt8] = [0x18, 2, 0x12, 2, 0, 0, 0x22, UInt8(shape.count)] + shape
+        let value: [UInt8] = [0x0A, 4] + Array("path".utf8), name = Array("roads".utf8), key = Array("kind".utf8)
+        var layer: [UInt8] = [0x0A, 5] + name
+        layer += [0x12, UInt8(feature.count)] + feature
+        layer += [0x1A, 4] + key
+        layer += [0x22, UInt8(value.count)] + value
+        #expect(throws: TileArchive.Problem.self) { try PathTile(Data([0x1A, UInt8(layer.count)] + layer)) }
+    }
+
     // MARK: From a recording
 
     /// A place every 8 m, with GPS that drifts.
@@ -206,6 +230,47 @@ private let road = ["kind": "minor_road", "kind_detail": "residential"]
         #expect(missing.count == 1 && missing[0].meters(toLatitude: door.latitude, longitude: door.longitude) < 60)
         let first = try #require(draft.line.first)
         #expect(first.meters(toLatitude: 44, longitude: -71) < 45 && near(draft.line.last?.distance, length(ridge), by: 0.03))
+    }
+
+    /// The path begins at someone's door. Then only its hidden ends keep that
+    /// secret, and nothing brings them back but a tap.
+    @Test func neverBeginsAtAHomeNextToAPath() throws {
+        let ridge = Self.ways[0].corners, outing = recorded(ridge + ridge.reversed().dropFirst())
+        let door = try #require(outing.first), hidden = HiddenAreas([.init(latitude: door.latitude, longitude: door.longitude, radius: 260)])
+        let whole = try #require(RouteTrack(lines: [outing]))
+        let shown = try #require(hidden.cut(whole)).lines
+        var draft = HikeDraft(on: network)
+        let marks = draft.follow(shown, hidesEnds: true)
+        func away() -> Double { draft.line.map { $0.meters(toLatitude: door.latitude, longitude: door.longitude) }.min() ?? 0 }
+        #expect(marks.count == 2 && away() > 255 && near(draft.line.last?.distance, 2 * (length(ridge) - 300), by: 0.04))
+        // The trailhead, on purpose: at both ends, as one change.
+        let isDone = draft.add(latitude: 44, longitude: -71)
+        #expect(isDone && away() < 20 && near(draft.line.last?.distance, 2 * length(ridge), by: 0.02))
+        draft.undo()
+        #expect(away() > 255)
+    }
+
+    @Test func aHiddenStartComesBackAtTheStart() {
+        let ridge = Self.ways[0].corners
+        var draft = HikeDraft(on: network)
+        _ = draft.follow([recorded([(100, 300)] + ridge.dropFirst())], hidesEnds: true)
+        let before = draft.line.last?.distance ?? 0
+        _ = draft.add(latitude: 44, longitude: -71)
+        let start = draft.line.first
+        #expect(start?.meters(toLatitude: 44, longitude: -71) ?? .infinity < 5 && draft.line.last?.distance ?? 0 > before + 300)
+        // A drawing without a recording goes on at its end.
+        var drawn = draw([(300, 900), (500, 3000)]).draft
+        _ = drawn.add(latitude: 44, longitude: -71)
+        #expect(drawn.line.last?.meters(toLatitude: 44, longitude: -71) ?? .infinity < 5)
+    }
+
+    @Test func namesTheWaysOn() throws {
+        let steps = draw([(0, 0)]).draft.steps
+        // Up the ridge to the side path, 2 km along the creek, and along the
+        // road to where another path begins.
+        #expect(steps.map(\.direction) == ["north", "north-east", "west"] && near(steps[0].meters, hypot(150, 450)))
+        #expect(near(steps[1].meters, 2000, by: 0.02) && near(steps[2].meters, hypot(2000, 300)))
+        #expect(HikeDraft(on: network).steps.isEmpty)
     }
 
     @Test func keepsTheLongestPartWhenNoPathJoinsThem() {
@@ -322,13 +387,19 @@ extension [String: Any] {
 
     @Test func aLongHikeStillFitsInAnAddress() throws {
         let page = try HikeFile.page(for: trail(notes: String(repeating: "Ü", count: 500), points: 1500), region: "us/x", repository: "a/b")
-        #expect(page.absoluteString.utf8.count < 8000)
+        #expect(page.absoluteString.utf8.count <= 7500)
+        // Pictures of four bytes each, some of which count as two letters.
+        let notes = String(repeating: "🏔️", count: 500), full = try HikeFile.page(for: trail(notes: notes, points: 1500), region: "us/x", repository: "a/b")
+        #expect(full.absoluteString.utf8.count <= 7500 && HikeFile.cleaned(notes, longest: 500)?.unicodeScalars.count == 500)
     }
 
     @Test func refusesWhatTheToolWould() {
         #expect(throws: HikeFile.Refusal.link) { try HikeFile.page(for: trail(notes: "See https://example.com"), region: "us/x", repository: "a/b") }
         #expect(throws: HikeFile.Refusal.link) { try HikeFile.page(for: trail(notes: "Ask me@example.com"), region: "us/x", repository: "a/b") }
-        #expect(throws: HikeFile.Refusal.name) { try HikeFile.page(for: trail("42"), region: "us/x", repository: "a/b") }
+        for name in ["ab", "山登り", "..."] {
+            #expect(throws: HikeFile.Refusal.name) { try HikeFile.page(for: trail(name), region: "us/x", repository: "a/b") }
+        }
+        #expect(throws: Never.self) { try HikeFile.page(for: trail("Route 42"), region: "us/x", repository: "a/b") }
     }
 
     @Test func keepsOwnHikes() throws {
@@ -358,6 +429,10 @@ extension [String: Any] {
         #expect(OwnHikes.isListed(own, in: list("us/x/eagle", "Eagle Peak loop")))
         #expect(!OwnHikes.isListed(own, in: list("own/1", "Eagle Peak Loop")))
         #expect(!OwnHikes.isListed(own, in: list("us/x/eagle", "Eagle Peak Loop", north: 9000)))
+        // Another hike with this name begins at the same place.
+        let longer = Trail(id: "us/x/eagle", name: "Eagle Peak Loop", area: nil, isLoop: false, line: own.places + [place((2400, 4000))])
+        #expect(!OwnHikes.isListed(own, in: TrailList(region: "us/x", name: "X", trails: [longer])))
+        #expect(own.renamed("Eagle Peak", notes: nil).places == own.places && own.renamed("Eagle Peak", notes: nil).climb == own.climb)
         #expect(!OwnHikes.isListed(own, in: list("us/x/eagle", "Eagle Peak Loop Extension")))
     }
 }

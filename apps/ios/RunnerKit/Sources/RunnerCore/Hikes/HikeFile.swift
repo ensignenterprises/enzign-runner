@@ -63,26 +63,45 @@ public enum HikeFile {
         return trail
     }
 
-    /// Without line breaks in a row, control characters and spaces around it.
-    /// Nil when nothing is left.
+    /// Without control characters and spaces around it. Nil when nothing is
+    /// left. `longest` counts like the tool does, where some letters are two.
     public static func cleaned(_ text: String, longest: Int) -> String? {
         let kept = String(String.UnicodeScalarView(text.unicodeScalars.filter { !CharacterSet.controlCharacters.contains($0) || $0 == "\n" }))
-        let text = kept.trimmingCharacters(in: .whitespacesAndNewlines).prefix(longest).trimmingCharacters(in: .whitespacesAndNewlines)
-        return text.isEmpty ? nil : text
+        var short = "", count = 0
+        for letter in kept.trimmingCharacters(in: .whitespacesAndNewlines) {
+            count += letter.unicodeScalars.count
+            guard count <= longest else { break }
+            short.append(letter)
+        }
+        short = short.trimmingCharacters(in: .whitespacesAndNewlines)
+        return short.isEmpty ? nil : short
     }
 
     // MARK: For everyone
 
     /// Why a hike can't go to GitHub, by the rules of tools/trails/hikes.py.
-    public enum Refusal: Error { case name, link }
+    public enum Refusal: Error { case name, link, long }
+
+    /// GitHub refuses addresses that are much longer.
+    private static let longestAddress = 7500
 
     /// GitHub's page for a new file, filled in. The person sees all of it there
     /// before they send it. `region` is such as "us/new-hampshire".
     public static func page(for trail: Trail, region: String, repository: String) throws -> URL {
-        guard let name = cleaned(trail.name, longest: longestName), name.count >= 3, name.contains(where: \.isLetter) else { throw Refusal.name }
+        guard let name = cleaned(trail.name, longest: longestName), name.unicodeScalars.count >= 3,
+              name.lowercased().unicodeScalars.contains(where: { ("a"..."z").contains($0) || ("0"..."9").contains($0) }) else { throw Refusal.name }
         let notes = trail.notes.flatMap { cleaned($0, longest: longestNotes) }
         guard (name + " " + (notes ?? "")).range(of: #"https?:|www\.|@"#, options: [.regularExpression, .caseInsensitive]) == nil else { throw Refusal.link }
-        let file = Feature(properties: .init(name: name, notes: notes), geometry: .init(coordinates: coordinates(short(trail.places))))
+        for most in [110, 80, 60, 40] {
+            let line = coordinates(short(trail.places, atMost: most))
+            let file = Feature(properties: .init(name: name, notes: notes), geometry: .init(coordinates: line))
+            let page = try page(with: file, name: name, region: region, repository: repository)
+            if page.absoluteString.utf8.count <= longestAddress { return page }
+        }
+        throw Refusal.long
+    }
+
+    private static func page(with file: Feature, name: String, region: String, repository: String) throws -> URL {
         let folder = region.split(separator: "/").map { slug(String($0)) }.joined(separator: "/")
         guard var page = URLComponents(string: "https://github.com/\(repository)/new/main/trails/\(folder)") else { throw Refusal.name }
         page.queryItems = [
@@ -95,11 +114,11 @@ public enum HikeFile {
         return url
     }
 
-    /// Few enough places for an address, which GitHub cuts at about 8,000
-    /// letters. The tool finds the way between them again.
-    private static func short(_ line: [RouteTrack.Place]) -> [RouteTrack.Place] {
+    /// Few enough places for an address. The tool finds the way between them
+    /// again.
+    private static func short(_ line: [RouteTrack.Place], atMost most: Int) -> [RouteTrack.Place] {
         var tolerance = 4.0, short = RouteTrack.simplified(line, tolerance: tolerance)
-        while short.count > 110 {
+        while short.count > most {
             tolerance *= 1.4
             short = RouteTrack.simplified(line, tolerance: tolerance)
         }
