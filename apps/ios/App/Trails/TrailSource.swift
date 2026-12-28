@@ -18,14 +18,7 @@ struct WebTrailSource: TrailSource {
     private static let files = URL(string: "https://github.com/ensignenterprises/enzign-runner/releases/download/trail-maps/")!
     private static let heights = URL(string: "https://elevation-tiles-prod.s3.amazonaws.com/terrarium/")!
 
-    /// Keeps no cookies and leaves nothing behind.
-    private let session: URLSession = {
-        let settings = URLSessionConfiguration.ephemeral
-        settings.httpCookieStorage = nil
-        settings.urlCache = nil
-        settings.timeoutIntervalForRequest = 30
-        return URLSession(configuration: settings)
-    }()
+    private let session = URLSession.untraced
 
     func catalog() async throws -> Data { try await whole("catalog.json") }
     func list(_ file: TrailCatalog.File) async throws -> Data { try await whole(file.name) }
@@ -45,9 +38,18 @@ struct WebTrailSource: TrailSource {
 }
 
 extension URLSession {
+    /// Keeps no cookies and leaves nothing behind.
+    static let untraced: URLSession = {
+        let settings = URLSessionConfiguration.ephemeral
+        settings.httpCookieStorage = nil
+        settings.urlCache = nil
+        settings.timeoutIntervalForRequest = 30
+        return URLSession(configuration: settings)
+    }()
+
     /// Stops as soon as an answer is wrong or longer than it should be, so
     /// that it can't fill the memory.
-    fileprivate func bytes(
+    func bytes(
         of request: URLRequest, atMost most: Int, if isRight: @Sendable (HTTPURLResponse) -> Bool
     ) async throws -> (data: Data, response: HTTPURLResponse) {
         let (stream, response) = try await self.bytes(for: request)

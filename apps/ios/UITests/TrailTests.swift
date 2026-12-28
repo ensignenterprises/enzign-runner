@@ -28,6 +28,7 @@ final class TrailTests: XCTestCase {
         XCTAssertTrue(get.waitForExistence(timeout: 10))
         XCTAssertEqual((get.value as? String)?.hasPrefix("~"), true)
         saveMap("85-trail")
+        lookAtTheWeather(in: app)
         get.tap()
         XCTAssertTrue(app.buttons["Offline map"].waitForExistence(timeout: 60), "The offline map wasn't saved")
         let favorite = app.buttons["Favorite"]
@@ -72,7 +73,9 @@ final class TrailTests: XCTestCase {
         XCTAssertEqual(own.count, 2)
         save("96-your-hikes")
         own.firstMatch.tap()
-        XCTAssertTrue(app.buttons["Share"].waitForExistence(timeout: 30))
+        let isOpen = app.buttons["Share"].waitForExistence(timeout: 30)
+        if !isOpen { save("96a-hike-not-open") }
+        XCTAssertTrue(isOpen, "The hike didn't open")
         for _ in 0..<2 {
             app.navigationBars.buttons.element(boundBy: 0).tap()
             sleep(1)
@@ -134,9 +137,26 @@ final class TrailTests: XCTestCase {
         row.tap()
         XCTAssertTrue(app.buttons["Start"].waitForExistence(timeout: 10))
         saveMap("95-trail-large-text")
+        lookAtTheWeather(in: app, screenshot: "95a-trail-weather-large-text")
     }
 
     @MainActor private func rows(in app: XCUIApplication) -> XCUIElementQuery { app.buttons.matching(identifier: "trail") }
+
+    /// It is made up: snow tomorrow, with an alert.
+    @MainActor private func lookAtTheWeather(in app: XCUIApplication, screenshot: String = "85a-trail-weather") {
+        let days = app.buttons.matching(identifier: "weather day"), source = app.staticTexts["National Weather Service"]
+        XCTAssertTrue(days.firstMatch.waitForExistence(timeout: 10), "There is no weather")
+        for _ in 0..<5 where !(source.exists && source.isHittable) { app.swipeUp() }
+        XCTAssertTrue(days.element(boundBy: 0).isSelected)
+        let next = days.element(boundBy: 1)
+        XCTAssertTrue(next.label.contains("snow") && next.label.contains("70% chance"), next.label)
+        next.tap()
+        waitUntil("The next day didn't open") { next.isSelected }
+        let alert = app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH 'Alert: Winter Storm Watch'")).firstMatch
+        XCTAssertTrue(alert.exists)
+        save(screenshot)
+        for _ in 0..<5 { app.swipeDown() }
+    }
 
     /// Taps beside it. A swipe could also scroll what is in it.
     @MainActor private func closeSheet(in app: XCUIApplication) {

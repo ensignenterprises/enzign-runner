@@ -66,8 +66,12 @@ extension Terrain {
 
 extension Weather {
     /// A thermometer when only the temperature is known, not a guess at the sky.
+    var icon: String { condition?.icon ?? "thermometer" }
+}
+
+extension Weather.Condition {
     var icon: String {
-        switch condition {
+        switch self {
         case .clear: "sun"
         case .cloudy: "cloud"
         case .fog: "cloud-fog"
@@ -75,7 +79,6 @@ extension Weather {
         case .snow: "snowflake"
         case .storm: "cloud-lightning"
         case .wind: "wind"
-        case nil: "thermometer"
         }
     }
 }

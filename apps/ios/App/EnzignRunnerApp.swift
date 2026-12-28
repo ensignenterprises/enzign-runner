@@ -8,6 +8,7 @@ struct EnzignRunnerApp: App {
     @State private var history: HistoryModel
     @State private var record: RecordModel
     @State private var trails: TrailsModel
+    @State private var forecasts: ForecastModel
 
     init() {
         #if DEBUG
@@ -23,6 +24,7 @@ struct EnzignRunnerApp: App {
             let trails = isHiking ? TrailsModel.forSamples() : TrailsModel.onThisPhone()
             let sensors = isHiking ? SampleSensors(latitude: 44.2512, longitude: -71.2513) : SampleSensors()
             _trails = State(initialValue: trails)
+            _forecasts = State(initialValue: .forSamples())
             _record = State(initialValue: RecordModel(sensors: sensors, shelf: shelf, keeper: SampleKeeper(), savedTrails: { trails.saved }))
             return
         }
@@ -33,6 +35,7 @@ struct EnzignRunnerApp: App {
         _history = State(initialValue: HistoryModel(source: source, folder: .privateFolder("History")))
         let trails = TrailsModel.onThisPhone()
         _trails = State(initialValue: trails)
+        _forecasts = State(initialValue: .onThisPhone())
         _record = State(initialValue: RecordModel(
             sensors: PhoneSensors(), shelf: shelf, keeper: HealthRunWriter(), savedTrails: { trails.saved }
         ))
@@ -41,6 +44,7 @@ struct EnzignRunnerApp: App {
     var body: some Scene {
         WindowGroup {
             RootView(activity: activity, history: history, record: record, trails: trails)
+                .environment(forecasts)
                 .preferredColorScheme(.dark)
         }
     }
