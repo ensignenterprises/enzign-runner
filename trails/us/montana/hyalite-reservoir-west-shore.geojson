@@ -1,0 +1,16 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Hyalite Reservoir West Shore",
+    "notes": "Almost level, along the west side of the reservoir. Skiers share it in winter."
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-110.95703, 45.4624],
+      [-110.95693, 45.46536],
+      [-110.96306, 45.47601],
+      [-110.9792, 45.48372]
+    ]
+  }
+}

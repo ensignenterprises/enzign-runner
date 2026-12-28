@@ -24,6 +24,7 @@ TRAIL_NAME = re.compile(r"\b(trails?|trl|path|footpath|loop|walk|greenway)\b", r
 # Also "Dodge Brook Road (Class A Trail)", which New Hampshire keeps for walking.
 ENDS_AS_TRAIL = re.compile(r"\b(trails?|trl|path|footpath|greenway)\W*$", re.I)
 SNOWMOBILE_NAME = re.compile(r"^(snowmobile|corridor \d|(primary|secondary) \d|sled )|snowmobile trail", re.I)
+SKI_NAME = re.compile(r"\b(ski|skiing|xc|x-c|nordic|snowshoe)\b", re.I)
 
 SHORTEST = 400
 # Weeks on foot. The map still shows them; as one download they make no sense.
@@ -102,6 +103,18 @@ def is_open(tags):
     return foot in OPEN or tags.get("access") not in CLOSED
 
 
+def is_ski_run(tags):
+    """Whether a way is only there for skiing. Many summer trails, such as
+    Bozeman Creek, are groomed or toured on in winter and stay trails."""
+    kind, name = tags.get("piste:type"), tags["name"]
+    if kind not in ("downhill", "nordic", "skitour"):
+        return False
+    if kind == "downhill" or tags["highway"] == "track" or SKI_NAME.search(name):
+        return True
+    # Ski areas name their loops and runs too, so those need a trail's name.
+    return kind == "nordic" and not ENDS_AS_TRAIL.search(name)
+
+
 def is_trail(tags):
     """Whether a named way is something to hike, not a sidewalk or a road."""
     kind, name = tags.get("highway"), tags.get("name", "")
@@ -116,8 +129,7 @@ def is_trail(tags):
         return False
     if tags.get("snowmobile") == "designated" and not walks:
         return False
-    # Ski runs without a word about walking.
-    if tags.get("piste:type") in ("downhill", "nordic", "skitour") and not walks:
+    if not walks and is_ski_run(tags):
         return False
     # Tracks are for vehicles, and forests have thousands of them.
     if not walks:

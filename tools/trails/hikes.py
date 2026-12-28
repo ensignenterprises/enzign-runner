@@ -98,18 +98,43 @@ class Near:
         return away, min(((size, node) for node, size in along.items() if node >= 0), default=(0, stop))[1]
 
 
+def around(network, lines, size=0.02):
+    """The part of a network that hikes along these lines can use. Cutting up
+    a whole state such as Montana takes more memory than most computers have."""
+    cells = set()
+    for line in lines:
+        # As far as `matched` searches between two points, and a cell more.
+        reach = max(300, 3 * max(trails.meters(a, b) for a, b in zip(line, line[1:])))
+        for x, y in line:
+            high = reach / 111_195
+            wide = high / max(0.05, math.cos(math.radians(y)))
+            cells.update((column, row) for column in range(math.floor((x - wide) / size) - 1, math.floor((x + wide) / size) + 2)
+                         for row in range(math.floor((y - high) / size) - 1, math.floor((y + high) / size) + 2))
+    part = trails.Graph([])
+    for _, _, piece, _ in network.edges:
+        places = [network.places[node] for node in piece]
+        if any((math.floor(x / size), math.floor(y / size)) in cells for x, y in places):
+            part.places.update(zip(piece, places))
+            part.add(piece)
+    return part
+
+
 def entries(folder, region, paths, links, heights, areas):
     """What the app shows about each hike, and the problems found. Hikes begin
     and turn on `paths`, and can go along `links` in between."""
-    out, problems = [], []
-    files = sorted(folder.glob("*.geojson"))
-    if not files:
-        return out, problems
-    numbers = {}
-    near, fine = Near(trails.cut_everywhere(paths, numbers)), trails.cut_everywhere(links, numbers)
-    for file in files:
+    out, problems, found = [], [], []
+    for file in sorted(folder.glob("*.geojson")):
         try:
-            hike = read(file)
+            found.append((file, read(file)))
+        except ValueError as error:
+            problems.append(f"{file.name}: {error}")
+    if not found:
+        return out, problems
+    lines, numbers = [hike["line"] for _, hike in found], {}
+    near = Near(trails.cut_everywhere(around(paths, lines), numbers))
+    fine = trails.cut_everywhere(around(links, lines), numbers)
+    for file, hike in found:
+        try:
             line = matched(hike["line"], fine, near)
             entry = trails.described((f"{region}/{file.stem}", hike["name"], set(), line, []), heights, areas, turns=False)
             if entry is None:

@@ -1,0 +1,16 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Sacagawea Peak from Fairy Lake",
+    "notes": "The highest summit of the Bridger Range, along the ridge from Sacagawea Pass. The top is steep and rocky, and the road to Fairy Lake is closed by snow for much of the year."
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-110.96056, 45.90679],
+      [-110.96475, 45.90472],
+      [-110.97578, 45.90011],
+      [-110.96879, 45.89587]
+    ]
+  }
+}

@@ -62,7 +62,12 @@ class Reading(unittest.TestCase):
         self.assertLess(time.perf_counter() - started, 0.5)
         self.assertTrue(keeps(access="private", foot="yes"))
         self.assertTrue(keeps(snowmobile="designated", foot="yes"))
+        # Trails that are skied in winter, but not the runs of a ski area.
+        self.assertTrue(keeps("Bozeman Creek Trail", piste__type="nordic", piste__grooming="classic;skating"))
+        self.assertTrue(keeps("New World Gulch", piste__type="skitour"))
         for name, tags in [
+            ("Down River Loop", {"piste__type": "nordic"}), ("Avalanche Brook Ski Trail", {"piste__type": "nordic"}),
+            ("Mudgetts Pond Trail", {"piste__type": "nordic", "highway": "track"}),
             ("Old Mill Road", {"highway": "track"}), ("Corridor 18", {}), ("Ridge Trail", {"access": "private"}),
             ("Ridge Trail", {"foot": "no"}), ("Ridge Trail", {"footway": "sidewalk"}), ("Ridge Trail", {"golf": "cartpath"}),
             ("Ridge Trail", {"snowmobile": "designated"}), ("Ridge Trail", {"piste__type": "downhill"}), ("", {}),
@@ -231,6 +236,13 @@ class Hikes(unittest.TestCase):
         self.write([(0, 0), (500, 5), (1000, 0)])
         (entry,), problems = self.entries()
         self.assertEqual((problems, entry["meters"]), ([], 1000))
+
+    def test_cuts_up_only_the_paths_around_a_hike(self):
+        ways = {1: way(10, (0, 0, 1), (1000, 0, 2)), 2: way(20, (90_000, 0), (99_000, 0)),
+                # Passes by with its ends far away.
+                3: way(30, (500, -60_000), (500, 100), (500, 60_000))}
+        network = trails.network(ways)
+        self.assertEqual({edge[2][0] for edge in hikes.around(network, [[place(0, 0), place(1000, 0)]]).edges}, {1, 30})
 
     def test_leaves_out_what_is_not_on_a_path(self):
         self.write([(0, 0), (1000, 0), (1000, -400)])
