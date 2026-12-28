@@ -81,7 +81,7 @@ public struct HealthRunStore: Sendable {
             startedAt: workout.startDate,
             elapsed: workout.endDate.timeIntervalSince(workout.startDate),
             totalDistance: workout.runningDistance,
-            route: route, distance: distance, energy: energy,
+            route: route, barometerAccuracy: workout.barometerAccuracy, distance: distance, energy: energy,
             heartRate: heartRate,
             pauses: workout.pauses,
             weather: workout.weather
@@ -101,7 +101,7 @@ public struct HealthRunStore: Sendable {
             startedAt: workout.startDate,
             elapsed: workout.endDate.timeIntervalSince(workout.startDate),
             totalDistance: workout.runningDistance,
-            route: route, distance: distance, heartRate: heartRate, pauses: workout.pauses
+            route: route, barometerAccuracy: workout.barometerAccuracy, distance: distance, heartRate: heartRate, pauses: workout.pauses
         )
     }
 
@@ -124,7 +124,7 @@ public struct HealthRunStore: Sendable {
         return try await RunRecording(
             activity: workout.activity, startedAt: workout.startDate,
             elapsed: workout.endDate.timeIntervalSince(workout.startDate),
-            route: route(of: workout), pauses: workout.pauses
+            route: route(of: workout), barometerAccuracy: workout.barometerAccuracy, pauses: workout.pauses
         )
     }
 

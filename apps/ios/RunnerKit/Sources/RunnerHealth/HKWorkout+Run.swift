@@ -12,6 +12,14 @@ extension HKWorkout {
         (metadata?[HKMetadataKeyExternalUUID] as? String).flatMap(UUID.init)
     }
 
+    /// See `RunRecording.barometerAccuracy`. Every watch that runs a current
+    /// watchOS has a barometer behind its heights. For other apps on a phone,
+    /// nothing says where they come from.
+    var barometerAccuracy: Double? {
+        if sourceRevision.source == .default() { return RunRecorder.barometerAccuracy }
+        return sourceRevision.productType?.hasPrefix("Watch") == true ? RoutePoint.worstAltitude : nil
+    }
+
     var isIndoor: Bool { metadata?[HKMetadataKeyIndoorWorkout] as? Bool ?? false }
 
     var runningDistance: Double? {

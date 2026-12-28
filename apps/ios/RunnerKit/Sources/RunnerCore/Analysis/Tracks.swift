@@ -45,7 +45,9 @@ struct Tracks: Sendable {
             duration: duration
         )
 
-        let elevation = track.isMeasured ? Self.elevation(of: route, distance: distance, clock: clock) : nil
+        let elevation = track.isMeasured ? Self.elevation(
+            of: route, distance: distance, clock: clock, barometerAccuracy: recording.barometerAccuracy
+        ) : nil
         self.elevation = elevation
 
         let burned = clock.active(recording.energy.filter { $0.amount > 0 })
@@ -98,7 +100,7 @@ struct Tracks: Sendable {
         return ChartPoint(
             distance: position, time: time,
             speed: rate(of: distance, around: time, reach: 10),
-            altitude: elevation?.height(at: position),
+            altitude: elevation?.altitude(at: position),
             grade: elevation.map { $0.grades[min(max(Int(position / Elevation.step), 0), $0.grades.count - 1)] },
             heartRate: heartRate.stats(from: time, to: time)?.average,
             energyRate: energyCoverage.covers(from: time, to: time, share: 1)
@@ -111,12 +113,39 @@ struct Tracks: Sendable {
         return to > from ? (curve.value(at: to) - curve.value(at: from)) / (to - from) : 0
     }
 
+    /// Uses the barometer alone when it covers the run. Going from one source to
+    /// the other in the middle would look like a hill.
+    private static func elevation(
+        of route: [RoutePoint], distance: Curve, clock: ActiveClock, barometerAccuracy: Double?
+    ) -> Elevation? {
+        let points = route.filter(\.hasAltitude)
+        func isFromBarometer(_ point: RoutePoint) -> Bool { barometerAccuracy.map { point.altitudeAccuracy <= $0 } ?? false }
+        if let elevation = elevation(
+            of: points.filter(isFromBarometer), distance: distance, clock: clock, noise: Elevation.barometerNoise
+        ) { return elevation }
+        let accuracies = points.filter { !isFromBarometer($0) }.map(\.altitudeAccuracy).sorted()
+        guard !accuracies.isEmpty else { return nil }
+        let noise = Elevation.gpsNoise(accuracy: accuracies[accuracies.count / 2])
+        return elevation(of: points, distance: distance, clock: clock, noise: noise)
+    }
+
     /// Nil when a long part of the run has no altitude. Filling it in would
     /// turn unknown hills into flat ground.
-    private static func elevation(of route: [RoutePoint], distance: Curve, clock: ActiveClock) -> Elevation? {
-        var height = Curve()
-        for point in route where point.hasAltitude {
-            height.append(clock.active(point.time), point.altitude)
+    private static func elevation(
+        of points: [RoutePoint], distance: Curve, clock: ActiveClock, noise: Double
+    ) -> Elevation? {
+        var height = Curve(), lifts: [(at: Double, meters: Double)] = [], lift = 0.0, last: RoutePoint?
+        let parts = Dictionary(grouping: points) { point in clock.pauses.count { $0.end <= point.time } }
+        for part in parts.keys.sorted() {
+            let steady = withoutSpikes(parts[part] ?? [])
+            // Taking a cable car during a pause isn't climbing. Nor is what
+            // happened next to it without any readings.
+            if let last, let first = steady.first, abs(first.altitude - last.altitude) >= noise {
+                lift += first.altitude - last.altitude
+                lifts.append((distance.value(at: clock.active(last.time)), lift))
+            }
+            for point in steady { height.append(clock.active(point.time), point.altitude - lift) }
+            last = steady.last
         }
         let total = distance.last
         let places = height.x.map(distance.value(at:))
@@ -124,7 +153,20 @@ struct Tracks: Sendable {
               max(first, total - last) <= min(200, total * 0.1) else { return nil }
         let gaps = zip(places, places.dropFirst()).filter { $1 - $0 > 50 }.map { Span(start: $0, end: $1) }
         guard gaps.allSatisfy({ $0.end - $0.start <= min(500, total * 0.1) }) else { return nil }
-        return Elevation(totalDistance: total, gaps: gaps) { height.value(at: distance.position(of: $0)) }
+        return Elevation(totalDistance: total, noise: noise, gaps: gaps, lifts: lifts) { height.value(at: distance.position(of: $0)) }
+    }
+
+    /// Each height becomes the middle one of five in a row. A phone sometimes
+    /// sends one or two that are far off, up to a kilometer.
+    private static func withoutSpikes(_ points: [RoutePoint]) -> [RoutePoint] {
+        guard points.count >= 5 else { return points }
+        return points.indices.map { index in
+            let start = min(max(index - 2, 0), points.count - 5), near = points[start..<(start + 5)]
+            var point = points[index]
+            // Further apart, they can be on different sides of a hill.
+            if points[start + 4].time - points[start].time <= 15 { point.altitude = near.map(\.altitude).sorted()[2] }
+            return point
+        }
     }
 
     /// A minute, less the seconds at each end that are partly moving.

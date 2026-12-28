@@ -39,8 +39,9 @@ struct SectionFinder {
             Self.absorb(index, in: &pieces)
         }
 
+        let lowest = max(smallestHill, elevation.noise)
         for index in pieces.indices {
-            let isHill = abs(pieces[index].climb) >= smallestHill
+            let isHill = abs(pieces[index].climb) >= lowest
             pieces[index].terrain = isHill ? Self.terrain(for: pieces[index].grade) : .flat
         }
         return Self.joined(pieces)

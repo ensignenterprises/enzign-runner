@@ -5,7 +5,7 @@ import Foundation
 public struct RunSummary: Codable, Equatable, Sendable {
     /// Goes up with every change to the analysis or to what is saved. Older
     /// summaries are then made again.
-    public static let currentVersion = 3
+    public static let currentVersion = 4
 
     /// What a map that hides starts and finishes leaves out, of this run and of
     /// any other that passes there. Real coordinates, so never share them.
