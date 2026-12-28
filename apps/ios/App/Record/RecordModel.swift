@@ -30,7 +30,13 @@ final class RecordModel {
     }
 
     private(set) var phase = Phase.closed
-    var activity = Activity.run
+    var activity = Activity.run {
+        didSet {
+            guard activity != oldValue, let fix else { return }
+            lookedAt = .distantPast
+            lookForTrail(at: fix)
+        }
+    }
     private(set) var recorder: RunRecorder?
     /// The newest position, also before the start.
     private(set) var fix: Fix?

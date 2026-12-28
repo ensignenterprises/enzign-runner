@@ -105,7 +105,9 @@ def main():
     options = options.parse_args()
     path = options.state.strip("/")
     region = path.split("/", 1)[1] if "/" in path else path
-    slug, today = region.replace("/", "-"), datetime.date.today().strftime("%Y%m%d")
+    now = datetime.datetime.now(datetime.UTC)
+    # Later names sort after earlier ones, also on the same day.
+    slug, today, version = region.replace("/", "-"), now.strftime("%Y%m%d"), now.strftime("%Y%m%d%H%M%S")
     name = " ".join(word if word in ("of", "and") else word.capitalize() for word in region.split("/")[-1].split("-"))
     work, release = WORK / slug / today, WORK / "release"
     work.mkdir(parents=True, exist_ok=True)
@@ -141,7 +143,7 @@ def main():
     text = json.dumps({"version": VERSION, "region": region, "name": name, "trails": entries},
                       separators=(",", ":"), ensure_ascii=False)
     packed = gzip.compress(text.encode(), 9, mtime=0)
-    list_file = release / f"{slug}-{today}-{hashlib.sha256(packed).hexdigest()[:8]}.trails.json.gz"
+    list_file = release / f"{slug}-{version}-{hashlib.sha256(packed).hexdigest()[:8]}.trails.json.gz"
     list_file.write_bytes(packed)
     print(f"{len(entries)} trails ({len(added)} added by people), {list_file.stat().st_size / 1e6:.1f} MB")
     if options.no_map:
@@ -153,14 +155,14 @@ def main():
     run("pmtiles", "extract", newest_world(), "/d/map.pmtiles", "--region=/d/state.geojson", f"--maxzoom={MAX_ZOOM}", folder=work)
     # A name stands for one content for good, because phones and GitHub keep it.
     with open(work / "map.pmtiles", "rb") as file:
-        map_file = release / f"{slug}-{today}-{hashlib.file_digest(file, 'sha256').hexdigest()[:8]}.pmtiles"
+        map_file = release / f"{slug}-{version}-{hashlib.file_digest(file, 'sha256').hexdigest()[:8]}.pmtiles"
     (work / "map.pmtiles").replace(map_file)
     if map_file.stat().st_size >= 2 << 30:
         sys.exit("The map is over GitHub's 2 GiB limit. Split the state.")
     print(f"Map: {map_file.stat().st_size / 1e6:.0f} MB")
 
     entry = {
-        "id": region, "name": name, "count": len(entries), "made": datetime.datetime.now(datetime.UTC).isoformat(timespec="seconds"),
+        "id": region, "name": name, "count": len(entries), "made": now.isoformat(timespec="seconds"),
         "trails": {"name": list_file.name, "bytes": list_file.stat().st_size},
         "map": {"name": map_file.name, "bytes": map_file.stat().st_size},
         # About a kilometer, enough to tell which state someone is in.

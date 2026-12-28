@@ -516,13 +516,23 @@ def network(ways, roads=False):
                   and (roads or tags.get("footway") != "sidewalk") and tags.get("service") != "driveway"])
 
 
-def cut_everywhere(graph):
-    """The same paths with every bend as a stop, so that a way can begin there."""
+def cut_everywhere(graph, numbers, step=30):
+    """The same paths with a stop at every bend and every `step` meters, so that
+    a way can begin anywhere. Graphs that share `numbers` share their stops."""
     fine = Graph([])
-    fine.places = graph.places
+    fine.places = dict(graph.places)
     for _, _, piece, _ in graph.edges:
         for a, b in zip(piece, piece[1:]):
-            fine.add([a, b])
+            # The same stops whichever way the path is drawn.
+            low, high = min(a, b), max(a, b)
+            start, end = fine.places[low], fine.places[high]
+            count, stops = max(1, math.ceil(meters(start, end) / step)), [low]
+            for index in range(1, count):
+                stop = numbers.setdefault((low, high, index), -1 - len(numbers))
+                fine.places[stop] = tuple(p + (q - p) * index / count for p, q in zip(start, end))
+                stops.append(stop)
+            for one, other in zip(stops, stops[1:] + [high]):
+                fine.add([one, other])
     return fine
 
 

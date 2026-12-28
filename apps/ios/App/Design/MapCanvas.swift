@@ -73,8 +73,11 @@ struct MapCanvas: UIViewRepresentable {
     var insets = EdgeInsets()
     /// The person moved the map.
     var onMove: () -> Void = {}
-    /// The map came to rest after that. Gets the place in its middle.
-    var onSettle: ((_ latitude: Double, _ longitude: Double) -> Void)?
+    /// Where a map that opens as `.free` was left. Without it, it frames the lines.
+    var opening: Camera?
+    /// The map came to rest after that. Gets the place in the middle of what
+    /// isn't covered, and how to look there again.
+    var onSettle: ((_ latitude: Double, _ longitude: Double, _ camera: Camera) -> Void)?
     /// `reach` is how many meters from there a finger covers.
     var onTap: ((_ latitude: Double, _ longitude: Double, _ reach: Double) -> Void)?
 
@@ -134,6 +137,7 @@ struct MapCanvas: UIViewRepresentable {
         private var overlays: [(line: Line, overlay: any MKOverlay)] = []
         private var pins: [String: MarkerPin] = [:]
         private var tags = TagLayout()
+        private var hasAimed = false
         /// By the person, since the map last came to rest.
         private var wasMoved = false
 
@@ -286,7 +290,11 @@ struct MapCanvas: UIViewRepresentable {
             // What is covered by buttons and text isn't part of the middle.
             let area = mapView.bounds.inset(by: mapView.layoutMargins)
             let middle = mapView.convert(CGPoint(x: area.midX, y: area.midY), toCoordinateFrom: mapView)
-            shown.onSettle?(middle.latitude, middle.longitude)
+            let camera = mapView.camera
+            shown.onSettle?(middle.latitude, middle.longitude, .at(
+                latitude: camera.centerCoordinate.latitude, longitude: camera.centerCoordinate.longitude,
+                meters: camera.centerCoordinateDistance, heading: camera.heading, pitch: camera.pitch
+            ))
         }
 
         func mapViewDidChangeVisibleRegion(_ mapView: MKMapView) { placeLabels(on: mapView) }
@@ -304,7 +312,10 @@ struct MapCanvas: UIViewRepresentable {
 
         private func aim(_ map: MKMapView, _ canvas: MapCanvas, animated: Bool) {
             guard map.bounds.width > 0, map.bounds.height > 0 else { return }
-            switch canvas.camera {
+            var camera = canvas.camera
+            // A new map knows nothing about where the last one was.
+            if camera == .free, !hasAimed { camera = canvas.opening ?? .fit }
+            switch camera {
             case .free:
                 break
             case .at(let latitude, let longitude, let meters, let heading, let pitch):
@@ -313,12 +324,14 @@ struct MapCanvas: UIViewRepresentable {
                     lookingAtCenter: center, fromDistance: meters, pitch: pitch, heading: heading
                 )
                 map.setCamera(camera, animated: animated)
+                hasAimed = true
             case .fit:
                 let focus = canvas.focus.map(\.coordinate)
                 let area = focus.isEmpty
                     ? overlays.reduce(MKMapRect.null) { $0.union($1.overlay.boundingMapRect) }
                     : MKPolyline(coordinates: focus, count: focus.count).boundingMapRect
                 guard !area.isNull else { return }
+                hasAimed = true
                 fit(area, inside: canvas.insets, on: map, animated: animated)
             }
         }

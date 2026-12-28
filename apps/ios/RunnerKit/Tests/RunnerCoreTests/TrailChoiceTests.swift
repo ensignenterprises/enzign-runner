@@ -30,6 +30,10 @@ private func saved(_ name: String, east: Double = 0) -> SavedTrail {
 
     @Test func aRunThatPassesOneKeepsItsMap() {
         #expect(moved(TrailChoice(), east: 0, isHike: false) == TrailChoice())
+        // Also when it became a run only after the map was found.
+        #expect(moved(moved(TrailChoice(), east: 0), east: 0, isHike: false) == TrailChoice())
+        // Someone who started from the trail wants it either way.
+        #expect(moved(TrailChoice(ridge.trail, saved: ridge), east: 0, isHike: false).map == ridge)
     }
 
     @Test func leavesAMapThatEnds() {

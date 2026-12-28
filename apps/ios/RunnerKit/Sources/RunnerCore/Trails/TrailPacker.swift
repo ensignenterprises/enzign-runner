@@ -60,7 +60,7 @@ public struct TrailPacker: Sendable {
     private func ground(around trail: Trail, onProgress: (Double) -> Void) async throws -> [MapTile: Data] {
         let wanted = MapTile.around([trail.places], zooms: Self.ground.zooms, margin: Self.ground.margin)
             .sorted { $0.number < $1.number }
-        var found: [MapTile: Data] = [:], done = 0
+        var found: [MapTile: Data] = [:], done = 0, bytes = 0
         try await withThrowingTaskGroup(of: (MapTile, Data?).self) { group in
             var waiting = wanted.makeIterator()
             func addNext() {
@@ -71,6 +71,9 @@ public struct TrailPacker: Sendable {
             for _ in 0..<4 { addNext() }
             while let (tile, data) = try await group.next() {
                 found[tile] = data
+                bytes += data?.count ?? 0
+                // The longest trails need about a tenth of it.
+                guard bytes <= 100 << 20 else { throw TileArchive.Problem.tooLarge }
                 done += 1
                 onProgress(Double(done) / Double(wanted.count))
                 addNext()

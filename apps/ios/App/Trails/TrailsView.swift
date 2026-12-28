@@ -63,7 +63,7 @@ struct TrailsView: View {
             camera: model.wasMoved ? .free : .fit, fitKey: model.version, focus: model.focus,
             // The status bar with the switches, and the credit.
             insets: EdgeInsets(top: 110, leading: 12, bottom: 36, trailing: 12),
-            onMove: { model.moved() }, onSettle: { model.settled(latitude: $0, longitude: $1) },
+            onMove: { model.moved() }, opening: model.camera, onSettle: { model.settled(latitude: $0, longitude: $1, camera: $2) },
             onTap: { model.tap(latitude: $0, longitude: $1, reach: $2) }
         )
         .ignoresSafeArea(edges: .top)

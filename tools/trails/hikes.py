@@ -77,7 +77,7 @@ def matched(line, links, near):
 
 
 class Near:
-    """Finds the junction or bend closest to a place."""
+    """Finds the stop on a path closest to a place."""
     SIZE = 0.002
 
     def __init__(self, network):
@@ -89,7 +89,11 @@ class Near:
     def closest(self, place):
         column, row = math.floor(place[0] / self.SIZE), math.floor(place[1] / self.SIZE)
         nodes = [node for x in range(column - 2, column + 3) for y in range(row - 2, row + 3) for node in self.cells.get((x, y), ())]
-        return min(((trails.meters(self.places[node], place), node) for node in nodes), default=(math.inf, None))
+        near = sorted((trails.meters(self.places[node], place), node) for node in nodes)
+        # Someone who points close to a junction or a bend means that. Stops
+        # that were only put in between have numbers below zero.
+        mapped = next(((away, node) for away, node in near if away <= 40 and node >= 0), None)
+        return mapped or (near[0] if near else (math.inf, None))
 
 
 def entries(folder, region, paths, links, heights, areas):
@@ -99,7 +103,8 @@ def entries(folder, region, paths, links, heights, areas):
     files = sorted(folder.glob("*.geojson"))
     if not files:
         return out, problems
-    near, fine = Near(trails.cut_everywhere(paths)), trails.cut_everywhere(links)
+    numbers = {}
+    near, fine = Near(trails.cut_everywhere(paths, numbers)), trails.cut_everywhere(links, numbers)
     for file in files:
         try:
             hike = read(file)

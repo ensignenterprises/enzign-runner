@@ -37,6 +37,8 @@ public actor TileArchive {
     private var header: Header?
     private var root: [Entry] = []
     private var leaves: [Int: [Entry]] = [:]
+    /// Entries read so far. A state has about 40,000 in all.
+    private var held = 0
 
     public init(_ source: any ByteSource) { self.source = source }
 
@@ -99,7 +101,7 @@ public actor TileArchive {
         // The first entries always fit in here.
         let start = try await source.bytes(0..<16 << 10), header = try Self.header(start)
         guard header.root.upperBound <= start.count else { throw Problem.damaged }
-        root = try Self.entries(start.dropFirst(header.root.lowerBound).prefix(header.root.count), header.directories)
+        root = try hold(start.dropFirst(header.root.lowerBound).prefix(header.root.count), header)
         self.header = header
         return header
     }
@@ -114,15 +116,24 @@ public actor TileArchive {
                 entries = known
             } else {
                 let start = header.leaves.lowerBound + entry.offset
-                guard entry.offset >= 0, start + entry.length <= header.leaves.upperBound, entry.length < 16 << 20 else {
+                guard entry.offset >= 0, start + entry.length <= header.leaves.upperBound, entry.length < 4 << 20 else {
                     throw Problem.damaged
                 }
-                entries = try Self.entries(try await read(start..<start + entry.length), header.directories)
+                entries = try hold(try await read(start..<start + entry.length), header)
                 leaves[entry.offset] = entries
             }
         }
         throw Problem.damaged
     }
+
+    private func hold(_ data: Data, _ header: Header) throws -> [Entry] {
+        let entries = try Self.entries(data, header.directories, atMost: Self.mostEntries - held)
+        held += entries.count
+        return entries
+    }
+
+    /// Takes about 32 MB.
+    private static let mostEntries = 1_000_000
 
     private static func last(in entries: [Entry], upTo number: UInt64) -> Entry? {
         var low = 0, high = entries.count
@@ -155,8 +166,8 @@ public actor TileArchive {
         )
     }
 
-    static func entries(_ data: Data, _ compression: Compression) throws -> [Entry] {
-        let bytes = [UInt8](compression == .gzip ? try Gzip.unpacked(data, limit: 64 << 20) : data)
+    static func entries(_ data: Data, _ compression: Compression, atMost most: Int = 1_000_000) throws -> [Entry] {
+        let bytes = [UInt8](compression == .gzip ? try Gzip.unpacked(data, limit: 16 << 20) : data)
         var next = 0
         func number() throws -> UInt64 {
             var value: UInt64 = 0
@@ -175,7 +186,7 @@ public actor TileArchive {
         }
         let count = try small()
         // Each takes at least four bytes.
-        guard count <= bytes.count / 4 else { throw Problem.damaged }
+        guard count <= bytes.count / 4, count <= most else { throw Problem.damaged }
         var entries = [Entry](repeating: Entry(number: 0, run: 0, offset: 0, length: 0), count: count), last: UInt64 = 0
         for index in entries.indices {
             let (sum, isTooMuch) = last.addingReportingOverflow(try number())

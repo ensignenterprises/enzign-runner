@@ -51,6 +51,8 @@ final class TrailsModel {
     private(set) var spot: TrailList.Found?
     /// The person moved the map, so it stays there and the list follows it.
     private(set) var wasMoved = false
+    /// Where the map was left, for when it is opened again.
+    private(set) var camera: MapCanvas.Camera?
     /// The list is about a place on the map, not about where the phone is.
     var isElsewhere: Bool { wasMoved || center != nil }
     /// Goes up when the map should frame the trails again.
@@ -164,8 +166,10 @@ final class TrailsModel {
 
     /// The map came to rest somewhere else. While searching for a name, the
     /// place doesn't matter.
-    func settled(latitude: Double, longitude: Double) {
-        if wasMoved { center = (latitude, longitude) }
+    func settled(latitude: Double, longitude: Double, camera: MapCanvas.Camera) {
+        guard wasMoved else { return }
+        center = (latitude, longitude)
+        self.camera = camera
     }
 
     /// Back to the trails around the phone.
@@ -315,6 +319,13 @@ final class TrailsModel {
         // Its name comes from the web, so it must not lead anywhere else.
         let name = URL(filePath: region.trails.name).lastPathComponent
         try data.write(to: folder.appending(path: name, directoryHint: .notDirectory), options: .atomic)
+        // The one just downloaded is the one to keep, whatever its name.
+        for file in (try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)) ?? []
+        where file.lastPathComponent != name {
+            if let old = try? TrailList(data: Data(contentsOf: file)), old.region == region.id {
+                try? FileManager.default.removeItem(at: file)
+            }
+        }
     }
 
     private nonisolated static func search(_ list: TrailList, _ query: Query) async -> [TrailList.Found] {

@@ -200,6 +200,12 @@ class Hikes(unittest.TestCase):
         self.assertEqual((entry["id"], entry["meters"], entry["loop"], entry["notes"]), ("us/x/square-loop", 4000, True, "Bring water."))
         self.assertEqual(entry["line"], trails.packed([place(*at) for at in [(0, 0), (1000, 0), (1000, 1000), (0, 1000), (0, 0)]]))
 
+    def test_can_turn_in_the_middle_of_a_straight_path(self):
+        self.write([(0, 0), (510, 10), (0, 5)])
+        (entry,), problems = self.entries()
+        self.assertEqual(problems, [])
+        self.assertAlmostEqual(entry["meters"], 1020, delta=30)
+
     def test_leaves_out_what_is_not_on_a_path(self):
         self.write([(0, 0), (1000, 0), (1000, -400)])
         found, problems = self.entries()

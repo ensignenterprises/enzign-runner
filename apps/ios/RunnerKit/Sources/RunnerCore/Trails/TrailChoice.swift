@@ -30,7 +30,7 @@ public struct TrailChoice: Equatable, Sendable {
         }
         if let saved {
             isCovered = away(saved.trail) <= TrailPacker.reach
-            if !isCovered, !isChosen { (trail, self.saved, isCovered) = (nil, nil, true) }
+            if !isChosen, !isCovered || !isHike { (trail, self.saved, isCovered) = (nil, nil, true) }
         }
         guard saved == nil, isHike || isChosen else { return }
         let found = shelf.filter { !isChosen || $0.id == trail?.id }.map { ($0, away($0.trail)) }.min { $0.1 < $1.1 }

@@ -51,6 +51,8 @@ struct Contours {
                 out.append(contentsOf: #"{"type":"Feature","properties":{"height":\#(height),"bold":\#(level % Self.bold == 0)},"#.utf8)
                 out.append(contentsOf: #""geometry":{"type":"MultiLineString","coordinates":[\#(text)]}}"#.utf8)
                 isFirst = false
+                // Mountains take about a megabyte for ten tiles.
+                guard out.count <= 60 << 20 else { throw TileArchive.Problem.tooLarge }
             }
         }
         out.append(contentsOf: "]}".utf8)

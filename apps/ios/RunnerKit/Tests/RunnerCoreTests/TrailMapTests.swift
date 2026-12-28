@@ -170,6 +170,11 @@ private func place(_ latitude: Double, _ longitude: Double) -> RouteTrack.Place 
         await #expect(throws: TileArchive.Problem.self) {
             try await TileArchive(layered([[1, 0, 5, 1]], [[1, 0, 5, 1]], tiles: 10)).tiles(Set(first))
         }
+        // A directory that says it has more entries than any map.
+        let many = [[UInt64]](repeating: [1, 1, 1, 1], count: 1_000_001)
+        await #expect(throws: TileArchive.Problem.self) {
+            try await TileArchive(layered([[1, 0, 4_000_004, 1]], many, tiles: 10)).tiles(Set(first))
+        }
         // Few bytes in the file, but many in memory.
         let half = UInt64(40 << 20)
         await #expect(throws: TileArchive.Problem.self) {

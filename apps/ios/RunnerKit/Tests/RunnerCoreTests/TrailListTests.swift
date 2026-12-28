@@ -68,36 +68,43 @@ private func trail(
     }
 
     @Test func readsTheFileOfTheTool() throws {
+        let line = Polyline.packed([place(44, -71), place(44.005, -71), place(44.01, -71.0025)])
         let file = """
         {"version":1,"region":"us/x","name":"X","trails":[{"id":"w5","name":"Ridge","where":null,"meters":1200,"loop":true,
-        "up":310,"down":311,"heights":[1,2],"level":2,"line":"_p~iF~ps|U_ulLnnqC_mqNvxq`@","sides":["_p~iF~ps|U_ulLnnqC"]},
-        {"id":"w6","name":"Unknown","where":"Park","meters":900,"loop":false,"line":"_p~iF~ps|U_ulLnnqC","new":"field"}]}
+        "up":310,"down":311,"heights":[1,2],"level":2,"line":"\(line)","sides":["\(line)"]},
+        {"id":"w6","name":"Unknown","where":"Park","meters":1150,"loop":false,"line":"\(line)","new":"field"}]}
         """
         let trails = try TrailList(data: Data(file.utf8)).trails
         #expect(trails.map(\.id) == ["w5", "w6"])
         #expect(trails[0].level == .moderate && trails[0].isLoop && trails[0].climb == 310)
-        #expect(trails[0].places.map(\.latitude) == [38.5, 40.7, 43.252])
-        #expect(trails[0].places.map(\.longitude) == [-120.2, -120.95, -126.453])
+        // The example from Google's documentation.
+        let example = Polyline.places("_p~iF~ps|U_ulLnnqC_mqNvxq`@")
+        #expect(example.map(\.latitude) == [38.5, 40.7, 43.252])
+        #expect(example.map(\.longitude) == [-120.2, -120.95, -126.453])
         #expect(trails[0].sidePlaces.count == 1)
         #expect(trails[1].climb == nil && trails[1].level == nil && trails[1].heights.isEmpty)
         #expect(throws: (any Error).self) { try TrailList(data: Data(file.replacingOccurrences(of: #""version":1"#, with: #""version":2"#).utf8)) }
     }
 
     @Test func leavesOutDamagedTrails() throws {
-        func broken(_ key: String, _ value: String) throws -> TrailList {
-            var fields = ["id": #""w1""#, "name": #""T""#, "meters": "900", "loop": "false", "up": "5", "heights": "[1,2]",
-                          "line": #""_p~iF~ps|U_ulLnnqC""#]
+        let good = Polyline.packed([place(44, -71), place(44.01, -71)])
+        // Says 1 km, and crosses the world again and again.
+        let wild = Polyline.packed((0..<200).map { place($0 % 2 == 0 ? 60 : -60, $0 % 2 == 0 ? 170 : -10) })
+        func list(_ key: String, _ value: String) throws -> TrailList {
+            var fields = ["id": #""w1""#, "name": #""T""#, "meters": "1100", "loop": "false", "up": "5", "heights": "[1,2]", "line": "\"\(good)\""]
             fields[key] = value
             let text = fields.map { "\"\($0)\":\($1)" }.joined(separator: ",")
             return try TrailList(data: Data(#"{"version":1,"region":"us/x","name":"X","trails":[{\#(text)}]}"#.utf8))
         }
-        #expect(try broken("name", #""Fine""#).trails.count == 1)
-        for (key, value) in [("line", #""""#), ("line", #""!!!""#), ("line", #""_p~iF~ps|U""#), ("meters", "1e300"), ("meters", "-5"),
-                             ("up", "1e300"), ("up", "-3"), ("heights", "[1,1e300]"), ("name", #""""#)] {
-            #expect(throws: (any Error).self, "\(key): \(value)") { try broken(key, value) }
+        #expect(try list("name", #""Fine""#).trails.count == 1)
+        for (key, value) in [
+            ("line", #""""#), ("line", #""!!!""#), ("line", "\"\(good.prefix(8))\""), ("line", "\"\(wild)\""), ("sides", "[\"\(wild)\"]"),
+            ("meters", "1e300"), ("meters", "-5"), ("meters", "900000"), ("up", "1e300"), ("up", "-3"), ("heights", "[1,1e300]"), ("name", #""""#),
+        ] {
+            #expect(throws: (any Error).self, "\(key): \(value.prefix(20))") { try list(key, value) }
         }
         // Even if one got through, it can be written as text.
-        #expect(RunFormat(units: .miles).trailDistance(.infinity) == "~0 mi")
+        #expect(RunFormat(units: .miles).height(.infinity) == "0 ft")
         #expect(RunFormat(units: .miles).height(1e300).hasSuffix(" ft"))
     }
 

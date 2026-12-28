@@ -92,7 +92,8 @@ struct TrailRow: View {
     }
 }
 
-/// The height along a trail, with the heights of its ends and its top.
+/// The height along a trail, with the heights of its ends and its top. All of
+/// it is read from a map.
 struct TrailProfile: View {
     let heights: [Double]
     let format: RunFormat
@@ -112,14 +113,14 @@ struct TrailProfile: View {
                 }
                 .frame(height: 90)
                 HStack {
-                    Text(format.height(first))
+                    Text(format.trailClimb(first))
                     Spacer()
                     // The same as an end on a trail that only goes up.
                     if high - max(first, last) > 10 {
-                        Text(format.height(high))
+                        Text(format.trailClimb(high))
                         Spacer()
                     }
-                    Text(format.height(last))
+                    Text(format.trailClimb(last))
                 }
                 .font(.footnote)
                 .monospacedDigit()
@@ -127,7 +128,7 @@ struct TrailProfile: View {
             }
             .accessibilityElement(children: .ignore)
             .accessibilityLabel("Elevation")
-            .accessibilityValue("From \(format.height(first)) to \(format.height(last)), highest \(format.height(high))")
+            .accessibilityValue("From about \(format.height(first)) to \(format.height(last)), highest \(format.height(high))")
         }
     }
 
