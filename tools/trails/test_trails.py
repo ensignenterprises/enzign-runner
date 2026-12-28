@@ -206,6 +206,15 @@ class Hikes(unittest.TestCase):
         self.assertEqual(problems, [])
         self.assertAlmostEqual(entry["meters"], 1020, delta=30)
 
+    def test_another_path_close_by_changes_nothing(self):
+        # It ends 30 m from the middle of the creek trail and leads nowhere.
+        self.paths, self.links = [trails.network({
+            1: way(10, (0, 0, 1), (1000, 0, 2)), 2: way(20, (500, 30), (500, 900)),
+        }, roads=roads) for roads in (False, True)]
+        self.write([(0, 0), (500, 5), (1000, 0)])
+        (entry,), problems = self.entries()
+        self.assertEqual((problems, entry["meters"]), ([], 1000))
+
     def test_leaves_out_what_is_not_on_a_path(self):
         self.write([(0, 0), (1000, 0), (1000, -400)])
         found, problems = self.entries()

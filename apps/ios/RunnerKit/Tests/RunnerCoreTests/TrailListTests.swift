@@ -99,10 +99,16 @@ private func trail(
         #expect(try list("name", #""Fine""#).trails.count == 1)
         for (key, value) in [
             ("line", #""""#), ("line", #""!!!""#), ("line", "\"\(good.prefix(8))\""), ("line", "\"\(wild)\""), ("sides", "[\"\(wild)\"]"),
+            // Millions of times the same place, which is short to write.
+            ("line", "\"\(good)\(String(repeating: "?", count: 4_000_000))\""), ("sides", "[\"\(String(repeating: "?", count: 4_000_000))\"]"),
             ("meters", "1e300"), ("meters", "-5"), ("meters", "900000"), ("up", "1e300"), ("up", "-3"), ("heights", "[1,1e300]"), ("name", #""""#),
         ] {
             #expect(throws: (any Error).self, "\(key): \(value.prefix(20))") { try list(key, value) }
         }
+        // Many trails that are each just short enough.
+        let long = good + String(repeating: "?", count: 99_000)
+        let many = (0..<80).map { #"{"id":"w\#($0)","name":"T","meters":1100,"loop":false,"line":"\#(long)"}"# }.joined(separator: ",")
+        #expect(throws: (any Error).self) { try TrailList(data: Data(#"{"version":1,"region":"us/x","name":"X","trails":[\#(many)]}"#.utf8)) }
         // Even if one got through, it can be written as text.
         #expect(RunFormat(units: .miles).height(.infinity) == "0 ft")
         #expect(RunFormat(units: .miles).height(1e300).hasSuffix(" ft"))

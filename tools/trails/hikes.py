@@ -81,7 +81,7 @@ class Near:
     SIZE = 0.002
 
     def __init__(self, network):
-        self.places, self.cells = network.places, {}
+        self.network, self.places, self.cells = network, network.places, {}
         for node in network.at:
             x, y = self.places[node]
             self.cells.setdefault((math.floor(x / self.SIZE), math.floor(y / self.SIZE)), []).append(node)
@@ -89,11 +89,13 @@ class Near:
     def closest(self, place):
         column, row = math.floor(place[0] / self.SIZE), math.floor(place[1] / self.SIZE)
         nodes = [node for x in range(column - 2, column + 3) for y in range(row - 2, row + 3) for node in self.cells.get((x, y), ())]
-        near = sorted((trails.meters(self.places[node], place), node) for node in nodes)
-        # Someone who points close to a junction or a bend means that. Stops
-        # that were only put in between have numbers below zero.
-        mapped = next(((away, node) for away, node in near if away <= 40 and node >= 0), None)
-        return mapped or (near[0] if near else (math.inf, None))
+        away, stop = min(((trails.meters(self.places[node], place), node) for node in nodes), default=(math.inf, None))
+        if stop is None or stop >= 0:
+            return away, stop
+        # Someone who points close to a junction or a bend of this path means
+        # that. Stops that were only put in between have numbers below zero.
+        along, _ = self.network.search(stop, 40)
+        return away, min(((size, node) for node, size in along.items() if node >= 0), default=(0, stop))[1]
 
 
 def entries(folder, region, paths, links, heights, areas):

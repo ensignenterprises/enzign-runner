@@ -66,11 +66,14 @@ public struct Trail: Codable, Equatable, Identifiable, Sendable {
     /// Has a line on the map and numbers that a trail can have. Files from the
     /// web can be damaged, and an endless trail can't even be written as text.
     var isSound: Bool {
+        // Before anything is unpacked: two letters can be a place of 32 bytes.
+        // The longest line in New Hampshire has 1,900 letters.
+        guard line.utf8.count + (sides ?? []).reduce(0, { $0 + $1.utf8.count + 1 }) <= 100_000 else { return false }
         let heights = heights + [climb, descent].compactMap { $0 }, line = places, others = sidePlaces
         // Drawn with fewer points than it was measured with, but not another
         // trail. That also keeps its map from covering half the world.
         let drawn = line.last?.distance ?? 0, extra = others.reduce(0) { $0 + ($1.last?.distance ?? 0) }
-        return line.count > 1 && line.count + others.reduce(0) { $0 + $1.count } < 50_000
+        return line.count > 1
             && (1...Self.longest).contains(distance) && abs(drawn - distance) < 100 + distance / 4 && extra <= Self.longest
             && others.allSatisfy { side in side.first.map { line[0].meters(toLatitude: $0.latitude, longitude: $0.longitude) <= Self.longest } ?? true }
             && heights.count < 10_000 && heights.allSatisfy { (-1000...100_000).contains($0) } && [climb, descent].allSatisfy { $0 ?? 0 >= 0 }

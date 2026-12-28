@@ -39,7 +39,14 @@ public struct TrailList: Sendable {
     public init(data: Data) throws {
         let file = try JSONDecoder().decode(File.self, from: Gzip.isPacked(data) ? Gzip.unpacked(data, limit: 100 << 20) : data)
         guard file.version == Self.currentVersion else { throw CocoaError(.fileReadUnknown) }
-        let trails = file.trails.filter(\.isSound)
+        var places = 0
+        let trails = try file.trails.filter { trail in
+            guard trail.isSound else { return false }
+            places += trail.places.count
+            // They all stay in memory. New Hampshire has about 130,000.
+            guard places <= 3_000_000 else { throw CocoaError(.fileReadCorruptFile) }
+            return true
+        }
         guard !trails.isEmpty else { throw CocoaError(.fileReadCorruptFile) }
         self.init(region: file.region, name: file.name, trails: trails)
     }

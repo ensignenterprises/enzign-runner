@@ -53,7 +53,7 @@ struct VisitsView: View {
             fitKey: model.version, focus: shown.opening,
             // The status bar with the switches, and the legend.
             insets: EdgeInsets(top: 110, leading: 12, bottom: 56, trailing: 12),
-            onMove: { model.moved() },
+            onMove: { model.moved() }, opening: model.camera, onSettle: { _, _, camera in model.settled(camera) },
             onTap: { model.tap(latitude: $0, longitude: $1, reach: $2) }
         )
         .overlay(alignment: .bottomLeading) { VisitLegend().padding(.leading, 20).padding(.bottom, 12) }
