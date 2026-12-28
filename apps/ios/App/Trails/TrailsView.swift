@@ -45,7 +45,7 @@ struct TrailsView: View {
                 MapToggle(icon: "search", label: isSearching ? "End search" : "Search", isOn: isSearching) { toggleSearch() }
                 MapToggle(icon: "funnel", label: "Filter", isOn: model.filter.isOn) { showsFilter = true }
                 Spacer(minLength: 0)
-                if model.wasMoved, model.whereabouts.fix != nil {
+                if model.isElsewhere, model.whereabouts.fix != nil {
                     MapToggle(icon: "locate", label: "Near me") { model.showNearMe() }
                 }
                 MapToggle(icon: "layers", label: "Regions") { showsRegions = true }

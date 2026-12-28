@@ -32,19 +32,39 @@ struct WebTrailSource: TrailSource {
     func map(_ file: TrailCatalog.File) -> any ByteSource { WebFile(url: Self.files.appending(path: file.name), session: session) }
 
     func ground(_ tile: MapTile) async throws -> Data? {
-        let (data, response) = try await session.data(from: Self.heights.appending(path: "\(tile.zoom)/\(tile.x)/\(tile.y).png"))
-        switch (response as? HTTPURLResponse)?.statusCode {
-        case 200: return data
+        let address = Self.heights.appending(path: "\(tile.zoom)/\(tile.x)/\(tile.y).png")
+        let (data, response) = try await session.bytes(of: URLRequest(url: address), atMost: 2 << 20) { [200, 403, 404].contains($0.statusCode) }
         // Not there, or not there anymore. A map without hills still helps.
-        case 403, 404: return nil
-        default: throw URLError(.badServerResponse)
-        }
+        return response.statusCode == 200 ? data : nil
     }
 
     private func whole(_ name: String) async throws -> Data {
-        let (data, response) = try await session.data(from: Self.files.appending(path: name))
-        guard (response as? HTTPURLResponse)?.statusCode == 200 else { throw URLError(.badServerResponse) }
-        return data
+        // About ten times the list of the largest state.
+        try await session.bytes(of: URLRequest(url: Self.files.appending(path: name)), atMost: 40 << 20) { $0.statusCode == 200 }.data
+    }
+}
+
+extension URLSession {
+    /// Stops as soon as an answer is wrong or longer than it should be, so
+    /// that it can't fill the memory.
+    fileprivate func bytes(
+        of request: URLRequest, atMost most: Int, if isRight: @Sendable (HTTPURLResponse) -> Bool
+    ) async throws -> (data: Data, response: HTTPURLResponse) {
+        let (stream, response) = try await self.bytes(for: request)
+        guard let response = response as? HTTPURLResponse, isRight(response), response.expectedContentLength <= Int64(most) else {
+            stream.task.cancel()
+            throw URLError(.badServerResponse)
+        }
+        var data = Data()
+        data.reserveCapacity(max(0, Int(response.expectedContentLength)))
+        for try await byte in stream {
+            guard data.count < most else {
+                stream.task.cancel()
+                throw URLError(.dataLengthExceedsMaximum)
+            }
+            data.append(byte)
+        }
+        return (data, response)
     }
 }
 
@@ -75,22 +95,12 @@ private actor WebFile: ByteSource {
     private func part(_ range: Range<Int>, of address: URL) async throws -> Data {
         var request = URLRequest(url: address)
         request.setValue("bytes=\(range.lowerBound)-\(range.upperBound - 1)", forHTTPHeaderField: "Range")
-        let (bytes, response) = try await session.bytes(for: request)
-        // Anything else would be the map of the whole region.
-        guard let response = response as? HTTPURLResponse, response.statusCode == 206 else {
-            bytes.task.cancel()
-            throw URLError(.badServerResponse)
+        let (data, response) = try await session.bytes(of: request, atMost: range.count) { response in
+            // Anything else would be the map of the whole region, or another part of it.
+            response.statusCode == 206
+                && response.value(forHTTPHeaderField: "Content-Range")?.hasPrefix("bytes \(range.lowerBound)-") == true
         }
         place = response.url
-        var data = Data()
-        data.reserveCapacity(range.count)
-        for try await byte in bytes {
-            data.append(byte)
-            guard data.count <= range.count else {
-                bytes.task.cancel()
-                throw URLError(.badServerResponse)
-            }
-        }
         return data
     }
 }

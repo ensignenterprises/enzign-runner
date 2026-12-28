@@ -37,9 +37,11 @@ public struct TrailList: Sendable {
 
     /// The file as downloaded, packed or not.
     public init(data: Data) throws {
-        let file = try JSONDecoder().decode(File.self, from: Gzip.isPacked(data) ? Gzip.unpacked(data) : data)
+        let file = try JSONDecoder().decode(File.self, from: Gzip.isPacked(data) ? Gzip.unpacked(data, limit: 100 << 20) : data)
         guard file.version == Self.currentVersion else { throw CocoaError(.fileReadUnknown) }
-        self.init(region: file.region, name: file.name, trails: file.trails)
+        let trails = file.trails.filter(\.isSound)
+        guard !trails.isEmpty else { throw CocoaError(.fileReadCorruptFile) }
+        self.init(region: file.region, name: file.name, trails: trails)
     }
 
     public init(region: String, name: String, trails: [Trail]) {

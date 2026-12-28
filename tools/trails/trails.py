@@ -10,6 +10,9 @@ import math
 import re
 
 WALKABLE = {"path", "footway", "track", "bridleway", "steps", "cycleway", "pedestrian"}
+# May join the parts of a trail, but are no trails themselves.
+ROADS = {"living_street", "primary", "primary_link", "residential", "road", "secondary", "secondary_link", "service",
+         "tertiary", "tertiary_link", "unclassified"}
 OPEN = {"yes", "designated", "permissive", "official"}
 CLOSED = {"no", "private", "military", "customers", "permit", "discouraged"}
 # An old road drawn as a track is not a trail just because it has a name.
@@ -19,10 +22,13 @@ SNOWMOBILE_NAME = re.compile(r"^(snowmobile|corridor \d|(primary|secondary) \d|s
 SHORTEST = 400
 # Weeks on foot. The map still shows them; as one download they make no sense.
 LONGEST = 60_000
-# Two parts of a trail this close belong together, such as across a road.
-JOIN = 150
-# How far a trail may share the way with another one that carries the name there.
+# Paths that end this close to each other were meant to meet.
+GAP = 15
+# How far a trail may go on along other public ways, such as across a road or
+# where another trail carries the name.
 SHARED = 1500
+# The same for names that many trails have.
+SHARED_COMMON = 150
 # Many forests have one of these, so two in one place can be different trails.
 COMMON_NAME = re.compile(r"^(the )?(red|orange|yellow|green|blue|purple|white|black|brown|pink|gr[ae]y|silver|gold|nature|main|loop|access|spur|connector|cutoff)"
                          r"( (dot|diamond|blaze[ds]?|loop|nature))*( (trail|path|loop|connector|spur|cutoff))?$")
@@ -171,9 +177,10 @@ class Graph:
             parts.append(part)
         return parts
 
-    def join(self, reach, network=None):
-        """Connects parts that are close, along other paths if there are any
-        and else straight. Returns the parts left."""
+    def join(self, links, reach):
+        """Connects parts along other public ways of up to `reach` meters.
+        Never straight across land, which can be private or a cliff. Returns
+        the parts left."""
         parts = self.parts()
         if len(parts) == 1:
             return parts
@@ -184,17 +191,16 @@ class Graph:
         for i in range(len(parts)):
             for j in range(i + 1, len(parts)):
                 away, a, b = min((meters(self.places[a], self.places[b]), a, b) for a in ends[i] for b in ends[j])
-                if away <= reach:
+                if away <= GAP:
                     gaps.append((away, [a, b], i, j))
-        if network:
-            for i, nodes in enumerate(ends):
-                for end in nodes:
-                    away, came = network.search(end, SHARED)
-                    for node, distance in away.items():
-                        j = part_of.get(node, i)
-                        # A short piece far from the rest is more likely another trail.
-                        if j != i and distance <= max(reach, min(sizes[i], sizes[j]) / 2):
-                            gaps.append((distance, network.way_back(node, came), i, j))
+        for i, nodes in enumerate(ends):
+            for end in nodes:
+                away, came = links.search(end, reach)
+                for node, distance in away.items():
+                    j = part_of.get(node, i)
+                    # A short piece far from the rest is more likely another trail.
+                    if j != i and distance <= max(SHARED_COMMON, min(sizes[i], sizes[j]) / 2):
+                        gaps.append((distance, links.way_back(node, came), i, j))
         root = list(range(len(parts)))
 
         def find(i):
@@ -204,8 +210,7 @@ class Graph:
         for _, piece, i, j in sorted(gaps, key=lambda gap: gap[0]):
             if find(i) != find(j):
                 root[find(i)] = find(j)
-                if network:
-                    self.places.update((node, network.places[node]) for node in piece if node in network.places)
+                self.places.update((node, links.places[node]) for node in piece if node in links.places)
                 self.add(piece)
         return self.parts()
 
@@ -503,10 +508,12 @@ def plain(name):
     return re.sub(r"[^a-z0-9]+", " ", name.casefold()).strip()
 
 
-def network(ways):
-    """Every path that people may walk, for finding the way between two places."""
-    return Graph([nodes for tags, nodes in ways.values()
-                  if tags.get("highway") in WALKABLE and tags.get("footway") != "sidewalk" and is_open(tags)])
+def network(ways, roads=False):
+    """Every path that people may walk, for finding the way between two places.
+    With `roads`, also along those."""
+    kinds = WALKABLE | ROADS if roads else WALKABLE
+    return Graph([nodes for tags, nodes in ways.values() if tags.get("highway") in kinds and is_open(tags)
+                  and (roads or tags.get("footway") != "sidewalk") and tags.get("service") != "driveway"])
 
 
 def cut_everywhere(graph):
@@ -519,9 +526,9 @@ def cut_everywhere(graph):
     return fine
 
 
-def found_trails(ways, relations, paths):
+def found_trails(ways, relations, links):
     """(id, name, scales, main line, side lines) for each trail, as places.
-    `paths` is the network of all of them."""
+    `links` is the network that may join their parts."""
     groups, names = collections.defaultdict(set), collections.defaultdict(collections.Counter)
     for number, (tags, members) in relations.items():
         name = tags.get("name", "")
@@ -544,7 +551,7 @@ def found_trails(ways, relations, paths):
     out = {}
     for key, members in sorted(groups.items()):
         graph = Graph([ways[way][1] for way in sorted(members)])
-        for part in graph.join(JOIN, None if COMMON_NAME.match(key) else paths):
+        for part in graph.join(links, SHARED_COMMON if COMMON_NAME.match(key) else SHARED):
             line, sides = graph.main(part)
             if len(line) < 2:
                 continue

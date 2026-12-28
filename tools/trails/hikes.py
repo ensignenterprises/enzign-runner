@@ -51,12 +51,15 @@ def read(file):
     return {"name": name.strip(), "notes": notes.strip(), "line": [tuple(point) for point in line]}
 
 
-def matched(line, network, near):
-    """The hike along mapped paths. Only they are published, never the points
-    in the file, so nobody's own recording can get through."""
+def matched(line, links, near):
+    """The hike along mapped ways. Only they are published, never the points
+    in the file, so nobody's own recording can get through. Each point has to be
+    at a path, so a way from someone's door doesn't get through either."""
     stops = []
     for place in line:
         away, node = near.closest(place)
+        if node is None:
+            raise ValueError(f"{place[1]:.5f}, {place[0]:.5f} is far from any mapped path")
         if away > REACH:
             raise ValueError(f"{place[1]:.5f}, {place[0]:.5f} is {round(away)} m from any mapped path")
         if not stops or stops[-1] != node:
@@ -65,12 +68,12 @@ def matched(line, network, near):
         raise ValueError("is too short")
     nodes = stops[:1]
     for a, b in zip(stops, stops[1:]):
-        straight = trails.meters(network.places[a], network.places[b])
-        away, came = network.search(b, max(300, 3 * straight))
+        straight = trails.meters(links.places[a], links.places[b])
+        away, came = links.search(b, max(300, 3 * straight))
         if a not in away:
-            raise ValueError(f"no mapped path leads on from {network.places[a][1]:.5f}, {network.places[a][0]:.5f}")
-        nodes += network.way_back(a, came)[1:]
-    return [network.places[node] for node in nodes]
+            raise ValueError(f"no mapped path leads on from {links.places[a][1]:.5f}, {links.places[a][0]:.5f}")
+        nodes += links.way_back(a, came)[1:]
+    return [links.places[node] for node in nodes]
 
 
 class Near:
@@ -89,19 +92,19 @@ class Near:
         return min(((trails.meters(self.places[node], place), node) for node in nodes), default=(math.inf, None))
 
 
-def entries(folder, network, heights, areas):
-    """What the app shows about each hike, and the problems found."""
+def entries(folder, region, paths, links, heights, areas):
+    """What the app shows about each hike, and the problems found. Hikes begin
+    and turn on `paths`, and can go along `links` in between."""
     out, problems = [], []
     files = sorted(folder.glob("*.geojson"))
     if not files:
         return out, problems
-    fine = trails.cut_everywhere(network)
-    near = Near(fine)
+    near, fine = Near(trails.cut_everywhere(paths)), trails.cut_everywhere(links)
     for file in files:
         try:
             hike = read(file)
             line = matched(hike["line"], fine, near)
-            entry = trails.described((f"h{file.stem}", hike["name"], set(), line, []), heights, areas, turns=False)
+            entry = trails.described((f"{region}/{file.stem}", hike["name"], set(), line, []), heights, areas, turns=False)
             if entry is None:
                 raise ValueError("is too short or too long")
         except ValueError as error:

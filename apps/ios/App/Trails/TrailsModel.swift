@@ -3,12 +3,6 @@ import Observation
 import OSLog
 import RunnerCore
 
-/// A trail to walk along, with its offline map if there is one.
-struct TrailGuide: Equatable {
-    let trail: Trail
-    let saved: SavedTrail?
-}
-
 /// The trails on this phone, and what can be downloaded. Searching happens
 /// here, so nobody learns what someone looks for or where they are.
 @MainActor @Observable
@@ -57,6 +51,8 @@ final class TrailsModel {
     private(set) var spot: TrailList.Found?
     /// The person moved the map, so it stays there and the list follows it.
     private(set) var wasMoved = false
+    /// The list is about a place on the map, not about where the phone is.
+    var isElsewhere: Bool { wasMoved || center != nil }
     /// Goes up when the map should frame the trails again.
     private(set) var version = 0
     /// False until the lists on the phone are read.
@@ -109,8 +105,14 @@ final class TrailsModel {
         await reload()
     }
 
+    private var reloads = 0
+
     private func reload() async {
+        reloads += 1
+        let mine = reloads
         let (regions, all, regionOf) = await Self.read(listFolder)
+        // Another one began later, so it knows about more changes.
+        guard mine == reloads else { return }
         (self.regions, self.all, self.regionOf) = (regions, all, regionOf)
         isLoaded = true
         revision += 1
@@ -128,9 +130,9 @@ final class TrailsModel {
         // A name can be anywhere, so the map goes there. Other choices keep the
         // place that someone moved it to.
         if query.filter.text != framed?.filter.text || query.showsSaved != framed?.showsSaved { wasMoved = false }
-        let isElsewhere = query.filter != framed?.filter || query.showsSaved != framed?.showsSaved
+        let isNew = query.filter != framed?.filter || query.showsSaved != framed?.showsSaved
             || query.revision != framed?.revision || (framed?.latitude == nil && query.latitude != nil)
-        if isElsewhere {
+        if isNew {
             framed = query
             version += 1
         }
@@ -187,13 +189,6 @@ final class TrailsModel {
 
     func trail(_ id: String) -> Trail? { saved(id)?.trail ?? all.trail(id) }
     func saved(_ id: String) -> SavedTrail? { saved.first { $0.id == id } }
-
-    /// The saved trail that someone is standing on, for a recording.
-    func guide(near fix: Fix) -> TrailGuide? {
-        TrailList(region: "", name: "", trails: saved.map(\.trail)).search(near: (fix.latitude, fix.longitude), limit: 1).first
-            .flatMap { ($0.away ?? .infinity) < 100 ? saved($0.id) : nil }
-            .map { TrailGuide(trail: $0.trail, saved: $0) }
-    }
 
     // MARK: Downloads
 

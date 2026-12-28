@@ -93,10 +93,14 @@ struct Contours {
             self.heights = heights
         }
 
-        /// Lines by their number, which times `step` is their height.
+        /// Steeper than any mountain, so the heights are damaged.
+        private static let most = 6 * Ground.side * Ground.side
+
+        /// Lines by their number, which times `step` is their height. None when
+        /// the heights can't be real.
         func lines(every step: Double) -> [(level: Int, lines: [[Point]])] {
             // From one edge between two heights to the next one.
-            var pieces: [Int: [(Int, Int)]] = [:]
+            var pieces: [Int: [(Int, Int)]] = [:], count = 0
             for row in 0..<depth - 1 {
                 for column in 0..<width - 1 {
                     let at = row * width + column
@@ -107,6 +111,8 @@ struct Contours {
                     let first = Int((Double(low - Self.hair) / step).rounded(.up))
                     let last = Int((Double(high - Self.hair) / step).rounded(.down))
                     guard first <= last else { continue }
+                    count += last - first + 1
+                    guard count <= Self.most else { return [] }
                     for level in first...last {
                         let height = Self.height(level, step)
                         // Top, right, bottom and left edge of the square.

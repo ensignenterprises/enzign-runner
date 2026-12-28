@@ -22,7 +22,7 @@ struct EnzignRunnerApp: App {
             let trails = isHiking ? TrailsModel.forSamples() : TrailsModel.onThisPhone()
             let sensors = isHiking ? SampleSensors(latitude: 44.2512, longitude: -71.2513) : SampleSensors()
             _trails = State(initialValue: trails)
-            _record = State(initialValue: RecordModel(sensors: sensors, shelf: shelf, keeper: SampleKeeper(), findGuide: trails.guide(near:)))
+            _record = State(initialValue: RecordModel(sensors: sensors, shelf: shelf, keeper: SampleKeeper(), savedTrails: { trails.saved }))
             return
         }
         #endif
@@ -33,7 +33,7 @@ struct EnzignRunnerApp: App {
         let trails = TrailsModel.onThisPhone()
         _trails = State(initialValue: trails)
         _record = State(initialValue: RecordModel(
-            sensors: PhoneSensors(), shelf: shelf, keeper: HealthRunWriter(), findGuide: trails.guide(near:)
+            sensors: PhoneSensors(), shelf: shelf, keeper: HealthRunWriter(), savedTrails: { trails.saved }
         ))
     }
 

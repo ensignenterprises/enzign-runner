@@ -37,16 +37,15 @@ final class RecordModel {
     private(set) var access: LocationAccess
     /// False while the phone has no room to save what is being recorded.
     private(set) var isSaved = true
-    /// The trail this hike goes along.
-    private(set) var guide: TrailGuide?
+    /// The trail this hike goes along, and its offline map.
+    private(set) var choice = TrailChoice()
     /// The run that was just finished, for the list to open.
     private(set) var finished: UUID?
 
     private let sensors: any RunSensors
     private let shelf: RecordingShelf
     private let keeper: any RunKeeper
-    /// The saved trail at a place.
-    private let findGuide: @MainActor (Fix) -> TrailGuide?
+    private let savedTrails: @MainActor () -> [SavedTrail]
     private var lookedAt = Date.distantPast
     private var id = UUID()
     private var journal: RecordingJournal?
@@ -63,9 +62,9 @@ final class RecordModel {
 
     init(
         sensors: any RunSensors, shelf: RecordingShelf, keeper: any RunKeeper,
-        findGuide: @escaping @MainActor (Fix) -> TrailGuide?
+        savedTrails: @escaping @MainActor () -> [SavedTrail]
     ) {
-        self.findGuide = findGuide
+        self.savedTrails = savedTrails
         self.sensors = sensors
         self.shelf = shelf
         self.keeper = keeper
@@ -110,10 +109,10 @@ final class RecordModel {
 
     // MARK: Before the start
 
-    func open(along guide: TrailGuide? = nil) {
+    func open(along choice: TrailChoice = TrailChoice()) {
         guard phase == .closed else { return }
-        self.guide = guide
-        if guide != nil { activity = .hike }
+        self.choice = choice
+        if choice.trail != nil { activity = .hike }
         phase = .ready
         sensors.start()
         sensors.requestAccess()
@@ -126,7 +125,7 @@ final class RecordModel {
         sensors.stop()
         (phase, fix, lastUsable, recorder, journal, isSaved) = (.closed, nil, nil, nil, nil, true)
         correction = 0
-        (guide, lookedAt) = (nil, .distantPast)
+        (choice, lookedAt) = (TrailChoice(), .distantPast)
     }
 
     func start() {
@@ -288,12 +287,14 @@ final class RecordModel {
         )))
     }
 
-    /// Someone on a trail they saved gets its offline map without asking, also
-    /// after the app was closed in the middle of a hike.
+    /// Someone hiking on a trail they saved gets its offline map without asking,
+    /// also after the app was closed in the middle of the hike.
     private func lookForTrail(at fix: Fix) {
-        guard guide?.saved == nil, fix.isUsable, abs(fix.date.timeIntervalSince(lookedAt)) > 20 else { return }
+        guard fix.isUsable, abs(fix.date.timeIntervalSince(lookedAt)) > 20 else { return }
         lookedAt = fix.date
-        if let found = findGuide(fix), guide == nil || guide?.trail.id == found.trail.id { guide = found }
+        var new = choice
+        new.move(latitude: fix.latitude, longitude: fix.longitude, isHike: activity == .hike, among: savedTrails())
+        if new != choice { choice = new }
     }
 
     private func receive(height: Double) {

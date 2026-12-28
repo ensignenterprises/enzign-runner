@@ -21,9 +21,10 @@ public struct TrailPacker: Sendable {
 
     /// How far around the trail the map goes, in meters: far for the way there,
     /// closer for every path.
-    private static let far = (zooms: 9...11, margin: 5000.0), close = (zooms: 12...15, margin: 1500.0)
+    private static let far = (zooms: 9...11, margin: 5000.0), close = (zooms: 12...15, margin: reach)
+    static let reach = 1500.0
     /// About 14 m from one height to the next in New Hampshire.
-    private static let ground = (zooms: 10...13, margin: 1500.0)
+    private static let ground = (zooms: 10...13, margin: reach)
 
     /// The tiles of the region's map that go with a trail.
     static func tiles(for trail: Trail) -> Set<MapTile> {

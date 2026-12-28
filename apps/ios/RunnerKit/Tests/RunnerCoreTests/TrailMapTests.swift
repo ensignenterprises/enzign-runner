@@ -124,6 +124,59 @@ private func place(_ latitude: Double, _ longitude: Double) -> RouteTrack.Place 
         }
     }
 
+    /// An archive with a root and one more level, as large ones have. The
+    /// numbers are the entries' number, run, length and offset, all as written.
+    private func layered(_ root: [[UInt64]], _ leaf: [[UInt64]], tiles: Int) throws -> MemorySource {
+        func packed(_ entries: [[UInt64]]) -> Data {
+            var bytes: [UInt8] = []
+            func add(_ value: UInt64) {
+                var value = value
+                while value >= 0x80 {
+                    bytes.append(UInt8(value & 0x7F) | 0x80)
+                    value >>= 7
+                }
+                bytes.append(UInt8(value))
+            }
+            add(UInt64(entries.count))
+            for column in 0..<4 { for entry in entries { add(entry[column]) } }
+            return Data(bytes)
+        }
+        var file = try TileArchive.file([MapTile(zoom: 0, x: 0, y: 0): Data([1])], kind: .png, compression: .none).prefix(127)
+        let (rootData, leafData) = (packed(root), packed(leaf))
+        for (at, value) in [(8, 127), (16, rootData.count), (40, 127 + rootData.count), (48, leafData.count),
+                            (56, 127 + rootData.count + leafData.count), (64, tiles)] {
+            withUnsafeBytes(of: UInt64(value).littleEndian) { file.replaceSubrange(at..<at + 8, with: $0) }
+        }
+        return MemorySource(file + rootData + leafData + Data((0..<min(tiles, 1000)).map { UInt8($0 % 251) }))
+    }
+
+    private let first = (0..<4).map { MapTile(zoom: 1, x: [0, 0, 1, 1][$0], y: [0, 1, 1, 0][$0]) }
+
+    @Test func followsEntriesThatPointToMore() async throws {
+        // Tiles 1 and 2 are the same, 3 is right behind them, and 4 is missing.
+        let source = try layered([[1, 0, 9, 1]], [[1, 2, 10, 1], [2, 1, 5, 0]], tiles: 15)
+        let tiles = try await TileArchive(source).tiles(Set(first))
+        #expect(tiles.mapValues { [UInt8]($0) } == [
+            first[0]: Array(0..<10), first[1]: Array(0..<10), first[2]: Array(10..<15),
+        ])
+    }
+
+    @Test func refusesNumbersThatDontFit() async throws {
+        // Lengths that add up to more than a number holds.
+        let large = UInt64(1) << 59
+        let endless = [[1, 1, large, 1]] + (0..<40).map { _ in [1, 1, large, 0] }
+        await #expect(throws: TileArchive.Problem.self) { try await TileArchive(layered(endless, [], tiles: 10)).tiles(Set(first)) }
+        // One that points to itself.
+        await #expect(throws: TileArchive.Problem.self) {
+            try await TileArchive(layered([[1, 0, 5, 1]], [[1, 0, 5, 1]], tiles: 10)).tiles(Set(first))
+        }
+        // Few bytes in the file, but many in memory.
+        let half = UInt64(40 << 20)
+        await #expect(throws: TileArchive.Problem.self) {
+            try await TileArchive(layered([[1, 4, half, 1]], [], tiles: 40 << 20)).tiles(Set(first))
+        }
+    }
+
     @Test func aShortTrailGetsARectangleAndALongOneAStrip() {
         let short = [place(44.26, -71.25), place(44.27, -71.28)]
         let box = MapTile.around([short], zooms: 14...14, margin: 1500)
@@ -192,6 +245,8 @@ private func place(_ latitude: Double, _ longitude: Double) -> RouteTrack.Place 
         let ground = try #require(Contours.Ground(rgba: colors))
         #expect(ground.heights[0] == 1917.5)
         #expect(Contours.Ground(rgba: [1, 2, 3]) == nil)
+        // Damaged: up and down by thousands of meters with every square.
+        #expect(try lines([tile: Contours.Ground { column, row in (column + row) % 2 == 0 ? 0 : 8000 }]).isEmpty)
         // Nothing there, which isn't a place 32 km below the sea.
         #expect(try lines([tile: Contours.Ground { _, _ in -32768 }]).isEmpty)
     }

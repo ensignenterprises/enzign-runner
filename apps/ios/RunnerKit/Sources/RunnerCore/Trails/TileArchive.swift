@@ -54,7 +54,9 @@ public actor TileArchive {
             found.append((tile, start..<start + entry.length))
         }
         let parts = Self.merged(found.map(\.range)), all = parts.reduce(0) { $0 + $1.count }
-        guard all <= Self.most else { throw Problem.tooLarge }
+        // Many tiles can point to the same bytes, so count them as they come out.
+        let unpacked = found.reduce(0) { $0 + min($1.range.count, Self.most) }
+        guard all <= Self.most, unpacked <= Self.most else { throw Problem.tooLarge }
         var loaded: [(range: Range<Int>, data: Data)] = [], done = 0
         onProgress(0, all)
         for part in parts {
@@ -72,8 +74,8 @@ public actor TileArchive {
         return tiles
     }
 
-    /// Far more than any trail needs.
-    private static let most = 200 << 20
+    /// Bytes. The longest trails need about a tenth of it.
+    private static let most = 60 << 20
 
     /// One request for tiles that are nearly next to each other.
     static func merged(_ ranges: [Range<Int>], gap: Int = 32 << 10) -> [Range<Int>] {
@@ -191,6 +193,8 @@ public actor TileArchive {
                 guard index > 0 else { throw Problem.damaged }
                 entries[index].offset = entries[index - 1].offset + entries[index - 1].length
             }
+            // Many of these in a row could add up to more than a number holds.
+            guard entries[index].offset < 1 << 60 else { throw Problem.damaged }
         }
         return entries
     }

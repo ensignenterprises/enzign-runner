@@ -141,7 +141,8 @@ public struct RunFormat: Sendable {
     public func heartRate(_ bpm: Double) -> String { "\(whole(bpm)) bpm" }
     public func energy(_ kilocalories: Double) -> String { "\(grouped(kilocalories)) cal" }
 
-    private func whole(_ value: Double) -> Int { Int(value.rounded()) }
+    /// Never crashes on a number that is too large to be one.
+    private func whole(_ value: Double) -> Int { value.isFinite ? Int(min(max(value, -1e15), 1e15).rounded()) : 0 }
     /// With a comma every three digits.
     private func grouped(_ value: Double) -> String {
         let number = whole(value), digits = String(abs(number))

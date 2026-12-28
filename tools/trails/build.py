@@ -4,11 +4,12 @@
     tools/trails/build.py north-america/us/new-hampshire
 
 The name is the state's path on download.geofabrik.de. Needs Docker, and puts
-the files in out/trails/release for publish.sh.
+the files in out/trails/release for publish.py.
 """
 import argparse
 import datetime
 import gzip
+import hashlib
 import json
 import os
 import pathlib
@@ -23,7 +24,6 @@ import trails
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 WORK = ROOT / "out" / "trails"
 IMAGE = "enzign-trails"
-RELEASE = "https://github.com/ensignenterprises/enzign-runner/releases/download/trail-maps"
 ELEVATION = "https://elevation-tiles-prod.s3.amazonaws.com/skadi"
 WORLD = "https://build.protomaps.com"
 # Deeper zooms double the size without adding paths.
@@ -98,17 +98,6 @@ def read_lines(file):
         yield from lines
 
 
-def published():
-    """The catalog that apps use now, so that other states stay in it."""
-    try:
-        with ask(f"{RELEASE}/catalog.json") as response:
-            return json.load(response)["regions"]
-    except urllib.error.HTTPError as error:
-        if error.code == 404:
-            return []
-        raise
-
-
 def main():
     options = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     options.add_argument("state", help="such as north-america/us/new-hampshire")
@@ -129,7 +118,7 @@ def main():
 
     print("Reading OpenStreetMap")
     run("osmium", "tags-filter", "--overwrite", "-o", "/d/paths.osm.pbf", "/d/state.osm.pbf",
-        "w/highway=" + ",".join(sorted(trails.WALKABLE)), "r/route=hiking,foot,walking", folder=work)
+        "w/highway=" + ",".join(sorted(trails.WALKABLE | trails.ROADS)), "r/route=hiking,foot,walking", folder=work)
     run("osmium", "tags-filter", "--overwrite", "-o", "/d/areas.osm.pbf", "/d/state.osm.pbf",
         "wr/leisure=park,nature_reserve", "wr/boundary=protected_area,national_park", "wr/landuse=recreation_ground",
         "n/place=city,town,village", folder=work)
@@ -140,19 +129,20 @@ def main():
 
     print("Measuring trails")
     ground = heights()
-    network = trails.network(ways)
-    found = trails.found_trails(ways, relations, network)
+    paths, links = trails.network(ways), trails.network(ways, roads=True)
+    found = trails.found_trails(ways, relations, links)
     # One elevation file after the other, because few fit in memory.
     found.sort(key=lambda trail: (int(trail[3][0][1]), int(trail[3][0][0]), trail[0]))
     entries = [entry for entry in (trails.described(trail, ground, areas) for trail in found) if entry]
-    added, problems = hikes.entries(ROOT / "trails" / region, network, ground, areas)
+    added, problems = hikes.entries(ROOT / "trails" / region, region, paths, links, ground, areas)
     for problem in problems:
         print(f"Left out: {problem}", file=sys.stderr)
     entries = added + entries
     text = json.dumps({"version": VERSION, "region": region, "name": name, "trails": entries},
                       separators=(",", ":"), ensure_ascii=False)
-    list_file = release / f"{slug}-{today}.trails.json.gz"
-    list_file.write_bytes(gzip.compress(text.encode(), 9, mtime=0))
+    packed = gzip.compress(text.encode(), 9, mtime=0)
+    list_file = release / f"{slug}-{today}-{hashlib.sha256(packed).hexdigest()[:8]}.trails.json.gz"
+    list_file.write_bytes(packed)
     print(f"{len(entries)} trails ({len(added)} added by people), {list_file.stat().st_size / 1e6:.1f} MB")
     if options.no_map:
         return 1 if problems else 0
@@ -161,23 +151,22 @@ def main():
     shape = {"type": "MultiPolygon", "coordinates": [[ring] for ring in rings]}
     (work / "state.geojson").write_text(json.dumps({"type": "Feature", "properties": {}, "geometry": shape}))
     run("pmtiles", "extract", newest_world(), "/d/map.pmtiles", "--region=/d/state.geojson", f"--maxzoom={MAX_ZOOM}", folder=work)
-    map_file = release / f"{slug}-{today}.pmtiles"
+    # A name stands for one content for good, because phones and GitHub keep it.
+    with open(work / "map.pmtiles", "rb") as file:
+        map_file = release / f"{slug}-{today}-{hashlib.file_digest(file, 'sha256').hexdigest()[:8]}.pmtiles"
     (work / "map.pmtiles").replace(map_file)
     if map_file.stat().st_size >= 2 << 30:
         sys.exit("The map is over GitHub's 2 GiB limit. Split the state.")
     print(f"Map: {map_file.stat().st_size / 1e6:.0f} MB")
 
     entry = {
-        "id": region, "name": name, "count": len(entries),
+        "id": region, "name": name, "count": len(entries), "made": datetime.datetime.now(datetime.UTC).isoformat(timespec="seconds"),
         "trails": {"name": list_file.name, "bytes": list_file.stat().st_size},
         "map": {"name": map_file.name, "bytes": map_file.stat().st_size},
         # About a kilometer, enough to tell which state someone is in.
         "outline": [trails.packed(trails.simplified(ring, 1000)) for ring in rings],
     }
-    catalog = release / "catalog.json"
-    known = json.loads(catalog.read_text())["regions"] if catalog.exists() else published()
-    regions = sorted([one for one in known if one["id"] != region] + [entry], key=lambda one: one["name"])
-    catalog.write_text(json.dumps({"version": VERSION, "regions": regions}, separators=(",", ":"), ensure_ascii=False))
+    (release / f"{slug}.region.json").write_text(json.dumps(entry, ensure_ascii=False))
     return 1 if problems else 0
 
 

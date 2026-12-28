@@ -5,7 +5,7 @@ import SwiftUI
 struct TrailView: View {
     let id: String
     let model: TrailsModel
-    let start: (TrailGuide) -> Void
+    let start: (TrailChoice) -> Void
     @State private var isAsking = false
     @State private var isMapOpen = false
     private let format = RunFormat.current
@@ -60,7 +60,7 @@ struct TrailView: View {
             .padding(20)
         }
         .safeAreaInset(edge: .bottom) {
-            Button { start(TrailGuide(trail: trail, saved: saved)) } label: { GoldCircle(icon: "navigation", size: 60) }
+            Button { start(TrailChoice(trail, saved: saved)) } label: { GoldCircle(icon: "navigation", size: 60) }
                 .buttonStyle(.plain)
                 .accessibilityLabel("Start")
                 .frame(maxWidth: .infinity)

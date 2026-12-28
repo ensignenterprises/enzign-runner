@@ -56,4 +56,4 @@ Run the `ios-release` workflow on `main` to send a build to TestFlight.
 
 For newer trails, or another state, run `tools/trails/build.py` with its name on
 download.geofabrik.de, such as `north-america/us/new-hampshire`, and then
-`tools/trails/publish.sh`. Every app sees them at once, without an update.
+`tools/trails/publish.py`. Every app sees them at once, without an update.

@@ -7,6 +7,7 @@ import unittest
 
 import build
 import hikes
+import publish
 import trails
 
 DEGREE = 111_195
@@ -23,7 +24,7 @@ def way(first, *places, **tags):
 
 
 def names(ways, relations=None):
-    found = trails.found_trails(ways, relations or {}, trails.network(ways))
+    found = trails.found_trails(ways, relations or {}, trails.network(ways, roads=True))
     return sorted((name, round(trails.length(line)), len(sides)) for _, name, _, line, sides in found)
 
 
@@ -61,12 +62,26 @@ class Joining(unittest.TestCase):
         ways = {
             1: way(10, (1000, 0, 2), (2000, 0, 3), name="Ridge Trail"),
             2: way(20, (3000, 0, 4), (2000, 0, 3), name="Ridge trail"),
-            # Across a road.
-            3: way(30, (3100, 0), (4000, 0), name="Ridge Trail"),
+            # Along a road for a bit.
+            3: way(30, (3100, 0, 5), (4000, 0), name="Ridge Trail"),
+            5: way(50, (3000, 0, 4), (3100, 0, 5), highway="residential"),
             # The same name far away is another trail.
             4: way(40, (90_000, 0), (91_000, 0), name="Ridge Trail"),
         }
         self.assertEqual(names(ways), [("Ridge Trail", 1000, 0), ("Ridge Trail", 3000, 0)])
+
+    def test_never_makes_up_a_way(self):
+        ways = {1: way(10, (0, 0), (2000, 0, 1), name="Ridge Trail"), 2: way(20, (2060, 0, 2), (4000, 0), name="Ridge Trail")}
+        apart = [("Ridge Trail", 1940, 0), ("Ridge Trail", 2000, 0)]
+        self.assertEqual(names(ways), apart)
+        for tags in [{"access": "private"}, {"foot": "no"}, {"highway": "service", "service": "driveway"}, {"highway": "motorway"}]:
+            self.assertEqual(names(ways | {3: way(30, (2000, 0, 1), (2060, 0, 2), **tags)}), apart, tags)
+        # Around it on a public path.
+        around = way(40, (2000, 0, 1), (2030, 40), (2060, 0, 2))
+        self.assertEqual(names(ways | {4: around}), [("Ridge Trail", 4040, 0)])
+        # Two ends that were meant to meet.
+        ways[2] = way(20, (2010, 0, 2), (4000, 0), name="Ridge Trail")
+        self.assertEqual(names(ways), [("Ridge Trail", 4000, 0)])
 
     def test_follows_the_trail_that_carries_it(self):
         ways = {
@@ -89,7 +104,7 @@ class Joining(unittest.TestCase):
 
     def test_a_loop_comes_back(self):
         ways = {1: way(10, (0, 0, 1), (1000, 0), (1000, 1000), (0, 1000), (0, 0, 1), name="Lake Loop")}
-        (_, _, _, line, _), = trails.found_trails(ways, {}, trails.network(ways))
+        (_, _, _, line, _), = trails.found_trails(ways, {}, trails.network(ways, roads=True))
         self.assertEqual(line[0], line[-1])
         self.assertEqual(round(trails.length(line)), 4000)
 
@@ -107,7 +122,7 @@ class Joining(unittest.TestCase):
                 3: way(30, (2000, 0, 20), (4000, 0), name="Falls Trail")}
         ski = ({"type": "route", "route": "hiking", "name": "Ledge X-C"}, [("w", 1, ""), ("w", 2, "")])
         both = ({"type": "route", "route": "hiking", "name": "Grand Traverse"}, [("w", 1, ""), ("w", 2, ""), ("w", 3, "")])
-        found = trails.found_trails(ways, {8: ski, 9: both}, trails.network(ways))
+        found = trails.found_trails(ways, {8: ski, 9: both}, trails.network(ways, roads=True))
         self.assertEqual({name for _, name, *_ in found}, {"Ledge Trail", "Falls Trail", "Grand Traverse"})
         self.assertEqual(len({key for key, *_ in found}), 3)
 
@@ -162,7 +177,9 @@ class Hikes(unittest.TestCase):
             1: way(10, (0, 0, 1), (1000, 0, 2), name="Creek Trail"), 2: way(20, (1000, 0, 2), (1000, 1000, 3)),
             3: way(30, (1000, 1000, 3), (0, 1000), (0, 0, 1)), 4: way(40, (5000, 0), (6000, 0)),
         }
-        self.network = trails.network(ways)
+        # A street from someone's door to the creek.
+        ways[5] = way(50, (0, -900), (0, 0, 1), highway="residential")
+        self.paths, self.links = trails.network(ways), trails.network(ways, roads=True)
 
     def write(self, line, properties=None, **change):
         shape = {"type": "LineString", "coordinates": [list(place(*point)) for point in line]}
@@ -173,14 +190,14 @@ class Hikes(unittest.TestCase):
         class Flat:
             def at(self, place):
                 return 100
-        return hikes.entries(self.folder, self.network, Flat(), trails.Areas({}, {}, []))
+        return hikes.entries(self.folder, "us/x", self.paths, self.links, Flat(), trails.Areas({}, {}, []))
 
     def test_follows_mapped_paths_and_not_the_points_given(self):
         # Up to 40 m off, as a recording would be.
         self.write([(5, 30), (990, -40), (1030, 980), (20, 1010), (0, 20)], {"name": "Square Loop", "notes": "Bring water."})
         (entry,), problems = self.entries()
         self.assertEqual(problems, [])
-        self.assertEqual((entry["id"], entry["meters"], entry["loop"], entry["notes"]), ("hsquare-loop", 4000, True, "Bring water."))
+        self.assertEqual((entry["id"], entry["meters"], entry["loop"], entry["notes"]), ("us/x/square-loop", 4000, True, "Bring water."))
         self.assertEqual(entry["line"], trails.packed([place(*at) for at in [(0, 0), (1000, 0), (1000, 1000), (0, 1000), (0, 0)]]))
 
     def test_leaves_out_what_is_not_on_a_path(self):
@@ -190,6 +207,14 @@ class Hikes(unittest.TestCase):
         self.assertIn("from any mapped path", problems[0])
         self.write([(0, 0), (1000, 0), (5000, 0)])
         self.assertIn("no mapped path leads on", self.entries()[1][0])
+        self.write([(0, 0), (50_000, 0)])
+        self.assertIn("far from any mapped path", self.entries()[1][0])
+
+    def test_leaves_out_the_way_from_home(self):
+        self.write([(0, -900), (0, 0), (1000, 0)])
+        found, problems = self.entries()
+        self.assertEqual(found, [])
+        self.assertRegex(problems[0], "from any mapped path")
 
     def test_refuses_anything_from_a_recording(self):
         line = [(0, 0), (1000, 0)]
@@ -206,6 +231,16 @@ class Hikes(unittest.TestCase):
 
     def test_the_hikes_in_the_repo_are_fine(self):
         self.assertEqual(hikes.main(), 0)
+
+
+class Publishing(unittest.TestCase):
+    def test_keeps_other_states_and_the_newest_of_each(self):
+        def state(name, made, file):
+            return {"id": f"us/{name.lower()}", "name": name, "made": made, "trails": {"name": file}}
+        there = [state("Vermont", "2026-12-02", "v2"), state("Maine", "2026-12-01", "m1")]
+        here = [state("Maine", "2026-12-03", "m3"), state("Vermont", "2026-12-01", "v1"), state("Alaska", "2026-12-01", "a1")]
+        self.assertEqual([one["trails"]["name"] for one in publish.merged(there, here)], ["a1", "m3", "v2"])
+        self.assertEqual(publish.merged([], here[:1]), here[:1])
 
 
 if __name__ == "__main__":

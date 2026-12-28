@@ -83,6 +83,24 @@ private func trail(
         #expect(throws: (any Error).self) { try TrailList(data: Data(file.replacingOccurrences(of: #""version":1"#, with: #""version":2"#).utf8)) }
     }
 
+    @Test func leavesOutDamagedTrails() throws {
+        func broken(_ key: String, _ value: String) throws -> TrailList {
+            var fields = ["id": #""w1""#, "name": #""T""#, "meters": "900", "loop": "false", "up": "5", "heights": "[1,2]",
+                          "line": #""_p~iF~ps|U_ulLnnqC""#]
+            fields[key] = value
+            let text = fields.map { "\"\($0)\":\($1)" }.joined(separator: ",")
+            return try TrailList(data: Data(#"{"version":1,"region":"us/x","name":"X","trails":[{\#(text)}]}"#.utf8))
+        }
+        #expect(try broken("name", #""Fine""#).trails.count == 1)
+        for (key, value) in [("line", #""""#), ("line", #""!!!""#), ("line", #""_p~iF~ps|U""#), ("meters", "1e300"), ("meters", "-5"),
+                             ("up", "1e300"), ("up", "-3"), ("heights", "[1,1e300]"), ("name", #""""#)] {
+            #expect(throws: (any Error).self, "\(key): \(value)") { try broken(key, value) }
+        }
+        // Even if one got through, it can be written as text.
+        #expect(RunFormat(units: .miles).trailDistance(.infinity) == "~0 mi")
+        #expect(RunFormat(units: .miles).height(1e300).hasSuffix(" ft"))
+    }
+
     @Test func linesSurviveTheirTextFormat() {
         let line = [place(44.26001, -71.25), place(44.27, -71.28006), place(-0.00001, 179.99999)]
         let back = Polyline.places(Polyline.packed(line))

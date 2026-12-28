@@ -60,6 +60,15 @@ public struct Trail: Codable, Equatable, Identifiable, Sendable {
         distance = Polyline.places(self.line).last?.distance ?? 0
     }
 
+    /// Has a line on the map and numbers that a trail can have. Files from the
+    /// web can be damaged, and an endless trail can't even be written as text.
+    var isSound: Bool {
+        let heights = heights + [climb, descent].compactMap { $0 }
+        return places.count > 1 && (1...1_000_000).contains(distance) && heights.count < 10_000
+            && heights.allSatisfy { (-1000...100_000).contains($0) } && [climb, descent].allSatisfy { $0 ?? 0 >= 0 }
+            && !id.isEmpty && !name.isEmpty
+    }
+
     /// From end to end, starting at the lower one. Distances are along the line.
     public var places: [RouteTrack.Place] { Polyline.places(line) }
 
