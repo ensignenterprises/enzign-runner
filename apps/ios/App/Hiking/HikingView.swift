@@ -124,10 +124,11 @@ struct HikingView: View {
         switch shelf {
         case .recent: if past.isEmpty { noHikes } else { strip { ForEach(past.prefix(12)) { card($0) } } }
         case .favorites:
-            if trails.favorites.all.isEmpty {
+            let favorites = trails.favoriteTrails
+            if favorites.isEmpty {
                 NothingHere(icon: "heart", text: "No favorites")
             } else {
-                strip { ForEach(trails.favorites.all, id: \.trail.id) { card($0.trail) } }
+                strip { ForEach(favorites) { card($0) } }
             }
         }
     }

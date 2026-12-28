@@ -67,6 +67,7 @@ struct PublishView: View {
     let trails: TrailsModel
     let onSent: () -> Void
     @State private var problem: String?
+    @State private var isAsking = false
     @Environment(\.openURL) private var openURL
 
     var body: some View {
@@ -81,6 +82,14 @@ struct PublishView: View {
         .background(Theme.paper)
         .navigationTitle(Text(verbatim: ""))
         .navigationBarTitleDisplayMode(.inline)
+        // Nobody tells the app what happened on GitHub.
+        .confirmationDialog("Did you create it on GitHub?", isPresented: $isAsking, titleVisibility: .visible) {
+            Button("Yes, it's sent") {
+                trails.markSent(id)
+                onSent()
+            }
+            Button("Not yet", role: .cancel) {}
+        }
         // GitHub needs to know the state it is in.
         .task { if trails.catalog == nil { await trails.loadCatalog() } }
     }
@@ -138,12 +147,12 @@ struct PublishView: View {
         do {
             let page = try HikeFile.page(for: trail, region: region, repository: "ensignenterprises/enzign-runner")
             openURL(page) { isOpen in
-                guard isOpen else { return problem = "Can't open GitHub" }
-                trails.markSent(id)
-                onSent()
+                if isOpen { isAsking = true } else { problem = "Can't open GitHub" }
             }
         } catch HikeFile.Refusal.link {
             problem = "No links or @ in it"
+        } catch HikeFile.Refusal.long {
+            problem = "Needs shorter notes"
         } catch {
             problem = "Needs a longer name"
         }

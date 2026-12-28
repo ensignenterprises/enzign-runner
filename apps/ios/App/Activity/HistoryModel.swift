@@ -174,9 +174,13 @@ final class HistoryModel {
 
     // MARK: Hikes
 
-    /// Where a hike went, between its pauses. Empty when that isn't known yet.
-    func lines(of hike: HealthRun) async -> [[RouteTrack.Place]] {
-        await index.routes(of: [hike], hidingEnds: false).first?.track.lines ?? []
+    /// Where a hike went, between its pauses. Without the area around every
+    /// start and finish, unless it is only to find the map. Nil when that isn't
+    /// known yet, and empty when all of it is hidden.
+    func lines(of hike: HealthRun, hidingEnds: Bool) async -> [[RouteTrack.Place]]? {
+        // Only one copy of a hike that two devices saved was read.
+        guard let hike = history.copies(of: hike).first, history.summaries[hike.id]?.hasRoute == true else { return nil }
+        return await index.routes(of: [hike], hidingEnds: hidingEnds).first?.track.lines ?? []
     }
 
     /// The trail that each hike went along, if any. Leaves out hikes whose

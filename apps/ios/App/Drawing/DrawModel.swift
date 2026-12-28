@@ -22,16 +22,37 @@ final class DrawModel {
         case failed(TrailsModel.Problem)
     }
 
+    /// A drawing with all that a change to it means, worked out together.
+    private struct Page: Sendable {
+        var draft: HikeDraft
+        var line: [RouteTrack.Place] = []
+        var stops: [RouteTrack.Place] = []
+        var steps: [HikeDraft.Step] = []
+        var trail: Trail?
+
+        init(_ draft: HikeDraft, id: String) {
+            self.draft = draft
+            (line, stops, steps) = (draft.line, draft.stops, draft.steps)
+            trail = draft.trail(id: id, name: "")
+        }
+    }
+
+    private struct LostStops: Error {}
+
     private(set) var state = State.loading(0)
     /// The map to draw on. Stays while a larger one is on its way.
     private(set) var board: SavedTrail?
     private(set) var drawing = TrailMap.Drawing()
     /// What is drawn so far, measured. Nil while it is too short.
     private(set) var trail: Trail?
+    /// The ways on from its end, for people who can't point at the map.
+    private(set) var steps: [HikeDraft.Step] = []
     /// What to show first.
     private(set) var framing: [RouteTrack.Place] = []
     /// The middle of the map is beyond the paths on the phone.
     private(set) var isFar = false
+    /// The person changed something, which would be lost.
+    private(set) var hasChanged = false
     var name = ""
     var notes = ""
     let isNew: Bool
@@ -41,6 +62,7 @@ final class DrawModel {
     private let trails: TrailsModel
     private let history: HistoryModel
     private var draft: HikeDraft?
+    private var isBusy = false
     private var middle: (latitude: Double, longitude: Double)?
 
     init(_ start: Start, trails: TrailsModel, history: HistoryModel) {
@@ -55,6 +77,11 @@ final class DrawModel {
     }
 
     var isEmpty: Bool { drawing.stops.isEmpty }
+    /// Not while a larger map is on its way, or it would undo the change.
+    var isReady: Bool { state == .ready }
+    /// The hike as it was before. Its line stays until someone changes it, also
+    /// where the map has other paths by now.
+    private var original: Trail? { hasChanged ? nil : trails.own.hike(id)?.trail }
 
     // MARK: The map
 
@@ -69,14 +96,17 @@ final class DrawModel {
             framing = [RouteTrack.Place(latitude: place.latitude, longitude: place.longitude)]
             await open(.board(aroundLatitude: place.latitude, longitude: place.longitude))
         case .along(let hike):
-            let lines = await lines(of: hike)
-            guard !lines.isEmpty else { return state = .failed(.failed) }
-            framing = lines.flatMap { $0 }
-            await open(.board(along: lines), following: lines)
+            // The whole way is only for finding the map. What the app hides
+            // never gets onto it.
+            guard let whole = await whole(hike), !whole.isEmpty else { return state = .failed(.failed) }
+            let shown = await history.lines(of: hike, hidingEnds: true) ?? []
+            framing = (shown.isEmpty ? whole : shown).flatMap { $0 }
+            drawing.recorded = shown
+            await open(.board(along: whole), following: shown, hidesEnds: true)
         case .edit:
             guard let line = trails.own.hike(id)?.trail.places else { return state = .failed(.failed) }
             framing = line
-            await open(.board(along: [line]), following: [line], isRecorded: false)
+            await open(.board(along: [line]), following: [line])
         }
     }
 
@@ -88,39 +118,33 @@ final class DrawModel {
     }
 
     /// A hike that just ended may still be on its way to the map of all hikes.
-    private func lines(of hike: HealthRun) async -> [[RouteTrack.Place]] {
+    private func whole(_ hike: HealthRun) async -> [[RouteTrack.Place]]? {
         for _ in 0..<20 where !Task.isCancelled {
-            let lines = await history.lines(of: hike)
-            if !lines.isEmpty { return lines }
+            if let lines = await history.lines(of: hike, hidingEnds: false) { return lines }
             try? await Task.sleep(for: .milliseconds(500))
         }
-        return []
+        return nil
     }
 
     /// Adds the paths around the middle of the map.
     func loadMore() async {
-        guard let middle, let board, state == .ready else { return }
+        guard let middle, let board, isReady, !isBusy else { return }
         framing = [RouteTrack.Place(latitude: middle.latitude, longitude: middle.longitude)]
         await open(board.trail.board(withLatitude: middle.latitude, longitude: middle.longitude))
     }
 
-    private func open(_ area: Trail, following lines: [[RouteTrack.Place]] = [], isRecorded: Bool = true) async {
+    private func open(_ area: Trail, following lines: [[RouteTrack.Place]] = [], hidesEnds: Bool = false) async {
         state = .loading(0)
         do {
             let new = try await trails.board(area) { share in
                 // The last ones can arrive after the end.
                 if case .loading = self.state { self.state = .loading(share) }
             }
-            let stops = drawing.stops
-            let (draft, missing) = try await Self.draft(on: new, following: lines, adding: stops)
+            let (page, missing) = try await Self.page(on: new, following: lines, hidesEnds: hidesEnds, adding: drawing.stops, id: id)
             guard !Task.isCancelled else { return }
-            self.draft = draft
-            board = new
-            drawing.missing = isRecorded ? missing : []
-            if isRecorded { drawing.recorded = drawing.recorded.isEmpty ? lines : drawing.recorded }
-            isFar = false
-            state = .ready
-            refresh()
+            if board == nil { drawing.missing = missing }
+            (board, isFar, state) = (new, false, .ready)
+            show(page)
         } catch {
             guard !Task.isCancelled else { return }
             // The smaller map still works.
@@ -129,13 +153,16 @@ final class DrawModel {
     }
 
     /// Off the main thread, because an area has thousands of paths.
-    private nonisolated static func draft(
-        on board: SavedTrail, following lines: [[RouteTrack.Place]], adding stops: [RouteTrack.Place]
-    ) async throws -> (HikeDraft, missing: [RouteTrack.Place]) {
+    private nonisolated static func page(
+        on board: SavedTrail, following lines: [[RouteTrack.Place]], hidesEnds: Bool, adding stops: [RouteTrack.Place], id: String
+    ) async throws -> (Page, missing: [RouteTrack.Place]) {
         var draft = try await board.draft { HeightPicture.colors($0) }
-        let missing = lines.isEmpty ? [] : draft.follow(lines)
-        for stop in stops { _ = draft.add(latitude: stop.latitude, longitude: stop.longitude, within: 5) }
-        return (draft, missing)
+        let missing = lines.isEmpty ? [] : draft.follow(lines, hidesEnds: hidesEnds)
+        for stop in stops {
+            // The paths are the same on the larger map.
+            guard draft.add(latitude: stop.latitude, longitude: stop.longitude, within: 5) else { throw LostStops() }
+        }
+        return (Page(draft, id: id), missing)
     }
 
     func settled(latitude: Double, longitude: Double) {
@@ -146,23 +173,42 @@ final class DrawModel {
 
     // MARK: Drawing
 
-    /// Goes on along the paths to a place. False when no path leads there.
-    func tap(latitude: Double, longitude: Double, reach: Double) -> Bool {
-        guard state == .ready, draft?.add(latitude: latitude, longitude: longitude, within: reach) == true else { return false }
-        refresh()
+    /// Goes on along the paths to a place. False when no path leads there, and
+    /// nil while something else is worked out.
+    func tap(latitude: Double, longitude: Double, reach: Double) async -> Bool? {
+        await change { $0.add(latitude: latitude, longitude: longitude, within: reach) }
+    }
+
+    func undo() async {
+        _ = await change { draft in
+            draft.undo()
+            return true
+        }
+    }
+
+    private func change(_ edit: @escaping @Sendable (inout HikeDraft) -> Bool) async -> Bool? {
+        guard isReady, !isBusy, let draft else { return nil }
+        isBusy = true
+        defer { isBusy = false }
+        guard let page = await Self.changed(draft, id: id, by: edit) else { return false }
+        hasChanged = true
+        show(page)
         return true
     }
 
-    func undo() {
-        draft?.undo()
-        refresh()
+    /// Off the main thread: finding the way can mean looking at every path.
+    private nonisolated static func changed(
+        _ draft: HikeDraft, id: String, by edit: @Sendable (inout HikeDraft) -> Bool
+    ) async -> Page? {
+        var draft = draft
+        return edit(&draft) ? Page(draft, id: id) : nil
     }
 
-    private func refresh() {
-        guard let draft else { return }
-        drawing.line = draft.line
-        drawing.stops = draft.stops
-        trail = draft.trail(id: id, name: "")
+    private func show(_ page: Page) {
+        (draft, steps) = (page.draft, page.steps)
+        drawing.line = original?.places ?? page.line
+        drawing.stops = page.stops
+        trail = original ?? page.trail
     }
 
     // MARK: Saving
@@ -171,9 +217,14 @@ final class DrawModel {
 
     /// Keeps the hike on the phone, and returns its id.
     func save() -> String? {
-        guard let name = HikeFile.cleaned(name, longest: HikeFile.longestName), let start = drawing.line.first,
-              let hike = draft?.trail(id: id, name: name, area: area(near: start), notes: HikeFile.cleaned(notes, longest: HikeFile.longestNotes)),
-              trails.keep(hike, region: board?.region, isMine: trails.own.hike(id)?.isMine ?? true) else { return nil }
+        let notes = HikeFile.cleaned(notes, longest: HikeFile.longestNotes)
+        guard let name = HikeFile.cleaned(name, longest: HikeFile.longestName) else { return nil }
+        if let original, let own = trails.own.hike(id) {
+            return trails.keep(original.renamed(name, notes: notes), region: own.region, isMine: own.isMine) ? id : nil
+        }
+        // From here on it goes only along mapped paths, whoever drew it first.
+        guard let start = drawing.line.first, let hike = draft?.trail(id: id, name: name, area: area(near: start), notes: notes),
+              trails.keep(hike, region: board?.region, isMine: true) else { return nil }
         return id
     }
 
@@ -183,7 +234,8 @@ final class DrawModel {
             .first { !OwnHikes.isOwn($0.id) && $0.trail.area != nil && $0.away ?? .infinity < 3000 }?.trail.area
     }
 
-    func delete() { trails.removeOwn(id) }
+    /// False when the hike is still there.
+    func delete() -> Bool { trails.removeOwn(id) }
 
     func close() { trails.clearBoards() }
 }

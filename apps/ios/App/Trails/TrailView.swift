@@ -79,7 +79,11 @@ struct TrailView: View {
                         .buttonStyle(.plain)
                         .accessibilityLabel("Edit")
                 }
-                RoundBarItem { MapToggle(icon: "share", label: "Share") { isSharing = true } }
+                // A file can be someone's recording. Drawing it again leaves only
+                // the mapped paths.
+                if model.own.hike(trail.id)?.isMine == true {
+                    RoundBarItem { MapToggle(icon: "share", label: "Share") { isSharing = true } }
+                }
             }
             RoundBarItem {
                 let isFavorite = model.favorites.contains(trail.id)

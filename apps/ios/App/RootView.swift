@@ -37,6 +37,8 @@ struct RootView: View {
     @State private var path: [Page] = []
     /// A file that is no hike was opened.
     @State private var isUnreadable = false
+    /// A file was opened in the middle of a drawing.
+    @State private var isAdded = false
     @Environment(\.scenePhase) private var scenePhase
 
     init(activity: ActivityModel, history: HistoryModel, record: RecordModel, trails: TrailsModel) {
@@ -96,6 +98,7 @@ struct RootView: View {
         }
         .onOpenURL { open($0) }
         .alert("This isn't a hike", isPresented: $isUnreadable) {}
+        .alert("Added to your favorites", isPresented: $isAdded) {}
         .onChange(of: record.finished) { _, id in
             guard let id else { return }
             Task {
@@ -125,6 +128,11 @@ struct RootView: View {
         let size = (try? file.resourceValues(forKeys: [.fileSizeKey]))?.fileSize ?? .max
         guard size <= HikeFile.largest, let data = try? Data(contentsOf: file), let id = try? trails.open(data) else {
             isUnreadable = true
+            return
+        }
+        // Someone who is drawing finds it under their favorites later.
+        if path.contains(where: { if case .draw = $0 { true } else { false } }) {
+            isAdded = true
             return
         }
         tab = .hiking

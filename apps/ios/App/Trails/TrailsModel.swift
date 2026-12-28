@@ -154,7 +154,10 @@ final class TrailsModel {
 
     /// Adds what isn't in a region on the phone.
     private func combine(isNew: Bool = false) {
-        let new = listed.adding(own.all.map(\.trail) + saved.map(\.trail) + favorites.all.map(\.trail))
+        // Own hikes come from nowhere else, so one that was deleted or changed
+        // can't come back from an older copy.
+        let copies = (saved.map(\.trail) + favorites.all.map(\.trail)).filter { !OwnHikes.isOwn($0.id) }
+        let new = listed.adding(own.all.map(\.trail) + copies)
         if isNew || new.count != list.count { revision += 1 }
         list = new
         listedOwn = Set(own.all.filter { OwnHikes.isListed($0.trail, in: listed) }.map(\.id))
@@ -168,7 +171,7 @@ final class TrailsModel {
     }
 
     func results(of query: Query) async -> [TrailList.Found] {
-        await Self.search(query.showsSaved ? TrailList(region: "", name: "", trails: saved.map(\.trail)) : list, query)
+        await Self.search(query.showsSaved ? TrailList(region: "", name: "", trails: saved.compactMap { trail($0.id) }) : list, query)
     }
 
     // MARK: One trail
@@ -178,6 +181,11 @@ final class TrailsModel {
     func saved(_ id: String) -> SavedTrail? { saved.first { $0.id == id } }
 
     // MARK: Favorites
+
+    /// As they are now. An own hike that was deleted is no favorite anymore.
+    var favoriteTrails: [Trail] {
+        favorites.all.compactMap { OwnHikes.isOwn($0.trail.id) ? own.hike($0.trail.id)?.trail : trail($0.trail.id) ?? $0.trail }
+    }
 
     /// Adds a trail or takes it out. Nothing changes when it can't be saved.
     func toggleFavorite(_ trail: Trail) {
@@ -219,18 +227,27 @@ final class TrailsModel {
     /// Keeps a new hike, or a changed one. False when it can't be saved.
     func keep(_ trail: Trail, region: String?, isMine: Bool) -> Bool {
         // Its offline map shows the old line.
-        let old = saved(trail.id), isOutdated = old.map { $0.trail.places != trail.places } ?? false
+        let old = saved(trail.id), isOutdated = own.hike(trail.id)?.trail.places != trail.places, isNew = own.hike(trail.id) == nil
         guard change({ $0.keep(trail, region: region, isMine: isMine) }) else { return false }
-        if let old, isOutdated { remove(old) }
+        if isOutdated {
+            cancel(trail.id)
+            if let old { remove(old) }
+        }
+        // Otherwise it would be somewhere between all trails.
+        if isNew { toggleFavorite(trail) }
         return true
     }
 
     func markSent(_ id: String) { _ = change { $0.markSent(id) } }
 
-    func removeOwn(_ id: String) {
-        guard change({ $0.remove(id) }) else { return }
+    /// False when that can't be saved. Then the hike is still there.
+    func removeOwn(_ id: String) -> Bool {
+        guard change({ $0.remove(id) }) else { return false }
+        cancel(id)
         if let saved = saved(id) { remove(saved) }
+        // Doesn't show without the hike, so it may also fail.
         if let trail = favorites.all.first(where: { $0.trail.id == id })?.trail { toggleFavorite(trail) }
+        return true
     }
 
     private func change(_ edit: (inout OwnHikes) -> Void) -> Bool {
@@ -254,6 +271,9 @@ final class TrailsModel {
         do {
             own = try ownFile.load()
             hasOwn = true
+            // Left over when the app was closed in between.
+            for old in saved where OwnHikes.isOwn(old.id) && own.hike(old.id)?.trail.places != old.trail.places { try? shelf.remove(old) }
+            saved = shelf.saved()
         } catch {
             log.error("Loading own hikes failed: \((error as NSError).code)")
         }
@@ -339,12 +359,14 @@ final class TrailsModel {
         run(id, "Saving a trail") { [source, shelf] in
             if self.catalog == nil { self.catalog = try TrailCatalog(data: await source.catalog()) }
             guard let region = region.flatMap({ self.catalog?.region($0) }) ?? self.region(around: trail) else { throw Nowhere() }
-            _ = try await self.packer(for: region).pack(trail, region: region.id, units: RunFormat.current.units, into: shelf) { share in
+            let new = try await self.packer(for: region).pack(trail, region: region.id, units: RunFormat.current.units, into: shelf) { share in
                 Task { @MainActor in
                     // The last ones can arrive after the end.
                     if self.downloads[id] != nil { self.downloads[id] = share }
                 }
             }
+            // The hike was changed or deleted on the way.
+            if OwnHikes.isOwn(id), self.own.hike(id)?.trail.places != trail.places { try? shelf.remove(new) }
             self.savedChanged()
         }
     }

@@ -7,6 +7,7 @@ struct DrawView: View {
     @State private var isNaming = false
     @State private var isAskingToLeave = false
     @State private var isAskingToDelete = false
+    @State private var isStillThere = false
     /// Where a tap found no path. It shows for a moment.
     @State private var lost: CGPoint?
     @Environment(\.dismiss) private var dismiss
@@ -68,6 +69,8 @@ struct DrawView: View {
             .overlay(alignment: .bottomTrailing) { MapCredit().padding(8) }
             .accessibilityElement()
             .accessibilityLabel("Map")
+            .accessibilityValue(spoken)
+            .accessibilityActions { spokenSteps }
             .accessibilityIdentifier("drawing map")
         } else if case .failed(let problem) = model.state {
             EmptyStateView(icon: "triangle-alert", action: "Try again", text: problem.text, isMain: false) { Task { await model.load() } }
@@ -81,19 +84,50 @@ struct DrawView: View {
     }
 
     private func tap(_ latitude: Double, _ longitude: Double, _ reach: Double, _ point: CGPoint) {
-        guard !model.tap(latitude: latitude, longitude: longitude, reach: reach) else { return lost = nil }
-        lost = point
-        AccessibilityNotification.Announcement("No path there").post()
         Task {
+            lost = nil
+            guard await model.tap(latitude: latitude, longitude: longitude, reach: reach) == false else { return }
+            lost = point
+            AccessibilityNotification.Announcement("No path there").post()
             try? await Task.sleep(for: .seconds(1.2))
             if lost == point { lost = nil }
+        }
+    }
+
+    // MARK: Without seeing the map
+
+    private var spoken: String {
+        var parts = [model.trail.map(format.spokenTrail) ?? (model.isEmpty ? "Nothing drawn" : "Too short so far")]
+        if !model.drawing.missing.isEmpty {
+            parts.append("\(model.drawing.missing.count) parts of the recording are left out, such as around its start")
+        }
+        return parts.joined(separator: ". ")
+    }
+
+    /// The paths to choose from, instead of pointing at them.
+    @ViewBuilder private var spokenSteps: some View {
+        if model.isEmpty {
+            if let fix = whereabouts.fix {
+                Button("Start on the closest path") { go(to: fix.latitude, fix.longitude, reach: HikeDraft.reach) }
+            }
+        } else {
+            ForEach(model.steps, id: \.place.latitude) { step in
+                Button("\(format.total(step.meters)) \(step.direction)") { go(to: step.place.latitude, step.place.longitude, reach: 5) }
+            }
+        }
+    }
+
+    private func go(to latitude: Double, _ longitude: Double, reach: Double) {
+        Task {
+            let isDone = await model.tap(latitude: latitude, longitude: longitude, reach: reach) == true
+            AccessibilityNotification.Announcement(isDone ? spoken : "No path there").post()
         }
     }
 
     private var buttons: some View {
         HStack(spacing: 8) {
             MapToggle(icon: "x", label: "Close") {
-                if model.isEmpty { dismiss() } else { isAskingToLeave = true }
+                if model.hasChanged || (model.isNew && !model.isEmpty) { isAskingToLeave = true } else { dismiss() }
             }
             .confirmationDialog("Discard the changes?", isPresented: $isAskingToLeave, titleVisibility: .visible) {
                 Button("Discard", role: .destructive) { dismiss() }
@@ -108,10 +142,10 @@ struct DrawView: View {
                 MapToggle(icon: "trash-2", label: "Delete hike") { isAskingToDelete = true }
                     .confirmationDialog("Delete this hike?", isPresented: $isAskingToDelete, titleVisibility: .visible) {
                         Button("Delete hike", role: .destructive) {
-                            model.delete()
-                            onDone(nil)
+                            if model.delete() { onDone(nil) } else { isStillThere = true }
                         }
                     }
+                    .alert("Storage full", isPresented: $isStillThere) {}
             }
         }
         .padding(.horizontal, 20)
@@ -148,14 +182,14 @@ struct DrawView: View {
             }
             .frame(height: 118)
             HStack(spacing: 0) {
-                IconToggle(icon: "undo-2", label: "Undo", isOn: false) { model.undo() }
-                    .disabled(model.isEmpty)
-                    .opacity(model.isEmpty ? 0.4 : 1)
+                IconToggle(icon: "undo-2", label: "Undo", isOn: false) { Task { await model.undo() } }
+                    .disabled(model.isEmpty || !model.isReady)
+                    .opacity(model.isEmpty || !model.isReady ? 0.4 : 1)
                     .frame(maxWidth: .infinity, alignment: .leading)
                 Button { isNaming = true } label: { GoldCircle(icon: "check", size: 60) }
                     .buttonStyle(.plain)
-                    .disabled(model.trail == nil)
-                    .opacity(model.trail == nil ? 0.4 : 1)
+                    .disabled(model.trail == nil || !model.isReady)
+                    .opacity(model.trail == nil || !model.isReady ? 0.4 : 1)
                     .accessibilityLabel("Done")
                 Color.clear.frame(maxWidth: .infinity, maxHeight: 1)
             }
@@ -204,7 +238,7 @@ private struct NameHikeView: View {
                 field(TextField("Name", text: $model.name), font: Theme.serif(.title2))
                     .submitLabel(.done)
                     .onChange(of: model.name) { _, name in
-                        if name.count > HikeFile.longestName { model.name = String(name.prefix(HikeFile.longestName)) }
+                        if name.unicodeScalars.count > HikeFile.longestName { model.name = HikeFile.cleaned(name, longest: HikeFile.longestName) ?? "" }
                     }
                 if let level = trail.level {
                     HStack(spacing: 6) {
@@ -217,7 +251,7 @@ private struct NameHikeView: View {
                 TrailFigures(trail: trail, format: format).font(.title3)
                 field(TextField("Notes", text: $model.notes, axis: .vertical).lineLimit(3...8), font: .body)
                     .onChange(of: model.notes) { _, notes in
-                        if notes.count > HikeFile.longestNotes { model.notes = String(notes.prefix(HikeFile.longestNotes)) }
+                        if notes.unicodeScalars.count > HikeFile.longestNotes { model.notes = HikeFile.cleaned(notes, longest: HikeFile.longestNotes) ?? "" }
                     }
                 if hasFailed { Figure(icon: "triangle-alert", label: "Problem", value: "Storage full") }
             }

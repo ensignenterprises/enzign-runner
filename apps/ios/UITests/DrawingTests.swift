@@ -40,6 +40,8 @@ final class DrawingTests: XCTestCase {
         saveMap("102-name-hike")
         save.tap()
         XCTAssertTrue(app.staticTexts["Quiet Pond Walk"].waitForExistence(timeout: 10))
+        // Otherwise nobody would find it among all trails.
+        XCTAssertTrue(app.buttons["Favorite"].isSelected)
         saveMap("103-own-hike")
         share(in: app)
         change(in: app)
@@ -62,9 +64,10 @@ final class DrawingTests: XCTestCase {
         let make = app.buttons["Make a trail"]
         XCTAssertTrue(make.waitForExistence(timeout: 30))
         make.tap()
-        _ = drawingMap(in: app)
-        let done = app.buttons["Done"]
+        let map = drawingMap(in: app), done = app.buttons["Done"]
         waitUntil("The hike isn't on the map") { done.isEnabled }
+        // Its start and finish are hidden, and the map says so.
+        XCTAssertEqual((map.value as? String)?.contains("2 parts of the recording are left out"), true, "\(map.value ?? "")")
         saveMap("105-draw-from-hike")
         app.buttons["Close"].tap()
         let discard = app.buttons["Discard"].firstMatch
@@ -109,7 +112,10 @@ final class DrawingTests: XCTestCase {
         let confirm = app.buttons.matching(NSPredicate(format: "label == 'Delete hike'")).element(boundBy: 1)
         XCTAssertTrue(confirm.waitForExistence(timeout: 5))
         confirm.tap()
-        XCTAssertTrue(app.buttons["Hiking"].waitForExistence(timeout: 10))
-        XCTAssertFalse(app.buttons["Quiet Pond Walk"].exists)
+        let field = app.textFields["Trail or park"]
+        XCTAssertTrue(field.waitForExistence(timeout: 10))
+        field.tap()
+        field.typeText("quiet pond")
+        XCTAssertTrue(app.staticTexts["No trails"].waitForExistence(timeout: 10), "The hike is still there")
     }
 }
