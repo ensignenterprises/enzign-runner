@@ -102,9 +102,12 @@ struct HikingView: View {
 
     @ViewBuilder private var shelves: some View {
         let past = past
-        HStack(spacing: 20) {
-            shelfButton(.recent, icon: "history", word: "Recent")
-            shelfButton(.favorites, icon: "heart", word: "Favorites")
+        HStack(spacing: 0) {
+            // Side by side they are too wide for the largest text.
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 20) { shelfButtons }
+                VStack(alignment: .leading, spacing: 0) { shelfButtons }
+            }
             Spacer(minLength: 0)
             if shelf == .recent, !past.isEmpty {
                 NavigationLink(value: Page.hikes) {
@@ -127,6 +130,11 @@ struct HikingView: View {
                 strip { ForEach(trails.favorites.all, id: \.trail.id) { card($0.trail) } }
             }
         }
+    }
+
+    @ViewBuilder private var shelfButtons: some View {
+        shelfButton(.recent, icon: "history", word: "Recent")
+        shelfButton(.favorites, icon: "heart", word: "Favorites")
     }
 
     private func shelfButton(_ choice: Shelf, icon: String, word: String) -> some View {

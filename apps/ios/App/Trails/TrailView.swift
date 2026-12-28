@@ -41,20 +41,7 @@ struct TrailView: View {
             VStack(alignment: .leading, spacing: 20) {
                 VStack(alignment: .leading, spacing: 4) {
                     Text(trail.name).font(Theme.serif(.largeTitle)).accessibilityAddTraits(.isHeader)
-                    HStack(spacing: 6) {
-                        if let level = trail.level {
-                            Icon(level.icon, size: 16)
-                            Text(level.name)
-                        }
-                        if let area = trail.area { Text(area).padding(.leading, trail.level == nil ? 0 : 10) }
-                        Spacer(minLength: 8)
-                        if let fix = model.whereabouts.fix {
-                            let away = trail.away(fromLatitude: fix.latitude, longitude: fix.longitude)
-                            Figure(icon: "navigation", label: "Away", value: format.total(away)).fixedSize()
-                        }
-                    }
-                    .foregroundStyle(Theme.muted)
-                    .accessibilityElement(children: .combine)
+                    about(trail).foregroundStyle(Theme.muted).accessibilityElement(children: .combine)
                 }
                 TrailFigures(trail: trail, format: format).font(.title3)
                 DownloadRow(
@@ -93,6 +80,43 @@ struct TrailView: View {
         }
         .fullScreenCover(isPresented: $isMapOpen) {
             if let saved { OfflineMapView(saved: saved, whereabouts: model.whereabouts) }
+        }
+    }
+
+    /// On one line, or with a long name of a park below the rest.
+    private func about(_ trail: Trail) -> some View {
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: 16) {
+                level(trail)
+                if let area = trail.area { Text(area).lineLimit(1) }
+                Spacer(minLength: 0)
+                away(trail)
+            }
+            VStack(alignment: .leading, spacing: 4) {
+                HStack(spacing: 16) {
+                    level(trail)
+                    Spacer(minLength: 0)
+                    away(trail)
+                }
+                if let area = trail.area { Text(area) }
+            }
+        }
+    }
+
+    @ViewBuilder private func level(_ trail: Trail) -> some View {
+        if let level = trail.level {
+            HStack(spacing: 6) {
+                Icon(level.icon, size: 16)
+                Text(level.name)
+            }
+            .fixedSize()
+        }
+    }
+
+    @ViewBuilder private func away(_ trail: Trail) -> some View {
+        if let fix = model.whereabouts.fix {
+            let meters = trail.away(fromLatitude: fix.latitude, longitude: fix.longitude)
+            Figure(icon: "navigation", label: "Away", value: format.total(meters)).fixedSize()
         }
     }
 
