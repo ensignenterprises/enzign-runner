@@ -177,6 +177,13 @@ struct DrawView: View {
             Group {
                 if let heights = model.trail?.heights, heights.count > 1 {
                     TrailProfile(heights: heights, format: format)
+                } else if model.isEmpty, model.isReady {
+                    HStack(spacing: 10) {
+                        Icon("pointer", size: 24)
+                        Text("Tap a path")
+                    }
+                    .foregroundStyle(Theme.muted)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
                 } else {
                     // Keeps its height, so the map doesn't jump.
                     Theme.line.frame(height: 1).frame(maxHeight: .infinity, alignment: .bottom)

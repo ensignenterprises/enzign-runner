@@ -248,12 +248,40 @@ private let road = ["kind": "minor_road", "kind_detail": "residential"]
         var draft = HikeDraft(on: network)
         let marks = draft.follow(shown, hidesEnds: true)
         func away() -> Double { draft.line.map { $0.meters(toLatitude: door.latitude, longitude: door.longitude) }.min() ?? 0 }
-        #expect(marks.count == 2 && away() > 255 && near(draft.line.last?.distance, 2 * (length(ridge) - 300), by: 0.04))
-        // The trailhead, on purpose: at both ends, as one change.
+        // There and back is one trail, one way, as in the list.
+        #expect(marks.count == 2 && away() > 255 && near(draft.line.last?.distance, length(ridge) - 300, by: 0.04))
+        // The trailhead, on purpose.
         let isDone = draft.add(latitude: 44, longitude: -71)
-        #expect(isDone && away() < 20 && near(draft.line.last?.distance, 2 * length(ridge), by: 0.02))
+        #expect(isDone && away() < 20 && near(draft.line.last?.distance, length(ridge), by: 0.02))
+        #expect(draft.trail(id: "own/1", name: "Ridge")?.isLoop == false)
         draft.undo()
         #expect(away() > 255)
+    }
+
+    /// Around a loop and back over a part of it isn't there and back.
+    @Test func onlyTheSameWayBackIsLeftOut() {
+        let loop = Self.ways[0].corners + Self.ways[1].corners.dropFirst()
+        for corners in [loop, loop + [(300, 900)], loop + loop.dropFirst()] {
+            var draft = HikeDraft(on: network)
+            _ = draft.follow([recorded(corners)])
+            #expect(near(draft.line.last?.distance, length(corners), by: 0.03))
+        }
+        // Up, back over most of it, and home another way.
+        let side: [Corner] = Self.ways[0].corners + [(100, 2000), (300, 900), (149, 450), (-800, 450)]
+        var draft = HikeDraft(on: network)
+        _ = draft.follow([recorded(side)])
+        #expect(near(draft.line.last?.distance, length(side), by: 0.03))
+    }
+
+    /// The ends of a loop lie apart once they are hidden, and one tap closes it.
+    @Test func bothEndsOfALoopComeBack() throws {
+        let loop = Self.ways[0].corners + Self.ways[1].corners.dropFirst(), outing = recorded(loop)
+        let whole = try #require(RouteTrack(lines: [outing])), hidden = HiddenAreas([.init(latitude: 44, longitude: -71, radius: 260)])
+        var draft = HikeDraft(on: network)
+        _ = draft.follow(try #require(hidden.cut(whole)).lines, hidesEnds: true)
+        #expect(draft.trail(id: "own/1", name: "Loop")?.isLoop == false)
+        for _ in 0..<2 { _ = draft.add(latitude: 44, longitude: -71) }
+        #expect(draft.trail(id: "own/1", name: "Loop")?.isLoop == true && near(draft.line.last?.distance, length(loop), by: 0.02))
     }
 
     @Test func aHiddenStartComesBackAtTheStart() {
@@ -310,7 +338,7 @@ private let road = ["kind": "minor_road", "kind_detail": "residential"]
         #expect(near(moved.line.last?.distance, draft.line.last?.distance ?? 0, by: 0.001))
         #expect(moved.line.first?.meters(toLatitude: 44, longitude: -71) ?? .infinity < 5)
         moved.undo()
-        #expect(moved.stops.count == draft.stops.count - 2)
+        #expect(moved.stops.count == draft.stops.count - 1)
         // Along a road in between, and not without the paths.
         var road = draw([(-2000, 800), (300, 900)]).draft
         #expect(near(road.moved(to: HikeDraft(on: larger))?.line.last?.distance, road.line.last?.distance ?? 0, by: 0.001))

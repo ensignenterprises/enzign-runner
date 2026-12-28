@@ -150,7 +150,7 @@ public struct HikeDraft: Sendable {
             (open, last, isMissing) = (next, sample, near.isEmpty)
         }
         finish()
-        legs = Self.joined(matches, on: network).map(cut) ?? []
+        legs = Self.joined(matches, on: network).map { cut(oneWay($0)) } ?? []
         past = legs.indices.map { Array(legs.prefix($0)) }
         growsBothWays = hidesEnds
         let ends = hidesEnds ? [recorded.first { !$0.isEmpty }?.first, recorded.last { !$0.isEmpty }?.last].compactMap { $0 } : []
@@ -200,6 +200,25 @@ public struct HikeDraft: Sendable {
             }
         }
         return kept
+    }
+
+    /// Trails that go there and back are in the list only one way. Keeps the
+    /// part up to the furthest place when the rest is the same way again.
+    private func oneWay(_ stops: [PathNetwork.Stop]) -> [PathNetwork.Stop] {
+        guard let first = stops.first, stops.count > 4 else { return stops }
+        let start = network.place(first)
+        func away(_ stop: PathNetwork.Stop) -> Double {
+            let place = network.place(stop)
+            return start.meters(toLatitude: place.latitude, longitude: place.longitude)
+        }
+        // By when each place came first, because a path can bend back on a map.
+        let seen = Dictionary(stops.enumerated().map { ($0.element, $0.offset) }) { first, _ in first }
+        let turn = seen.values.max() ?? 0, back = stops[(turn + 1)...].map { seen[$0] ?? 0 }
+        // A second time around a loop passes the same places, but not backwards.
+        let backwards = zip(back, back.dropFirst()).count { $0 > $1 }
+        guard let last = stops.last, back.count > 2, away(last) < 150, back.count * 10 >= 9 * turn,
+              backwards * 10 >= 9 * (back.count - 1) else { return stops }
+        return Array(stops[...turn])
     }
 
     /// Cuts a way into legs that are each the shortest, as if drawn by hand.
