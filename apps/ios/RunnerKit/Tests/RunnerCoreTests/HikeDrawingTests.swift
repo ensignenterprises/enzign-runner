@@ -284,6 +284,54 @@ private let road = ["kind": "minor_road", "kind_detail": "residential"]
         #expect(draft.trail(id: "own/1", name: "Loop")?.isLoop == true && near(draft.line.last?.distance, length(loop), by: 0.02))
     }
 
+    /// Two loops that meet at someone's door. The way between them would show it.
+    @Test func neverLeadsPastAHomeHalfway() throws {
+        let west: [Corner] = [(0, 0), (-900, 300), (-1200, 1200), (-300, 1300), (0, 0)], east = west.map { (east: -$0.east * 1.4, north: $0.north * 1.4) }
+        let network = try PathNetwork(MapMaker.tiles([.init(corners: west), .init(corners: east)]))
+        let whole = try #require(RouteTrack(lines: [recorded(west + east.dropFirst())]))
+        let shown = try #require(HiddenAreas([.init(latitude: 44, longitude: -71, radius: 260)]).cut(whole)).lines
+        #expect(shown.count == 2)
+        var draft = HikeDraft(on: network)
+        let marks = draft.follow(shown, hidesEnds: true)
+        let away = draft.line.map { $0.meters(toLatitude: 44, longitude: -71) }.min() ?? 0
+        // Only the longer loop, and marks where both of them are cut.
+        #expect(away > 255 && near(draft.line.last?.distance, length(east) - 600, by: 0.05) && marks.count == 4)
+        // A pause in one place doesn't split a hike.
+        let ridge = recorded(Self.ways[0].corners)
+        var paused = HikeDraft(on: self.network)
+        _ = paused.follow([Array(ridge[..<150]), Array(ridge[150...])], hidesEnds: true)
+        #expect(near(paused.line.last?.distance, length(Self.ways[0].corners) - 120, by: 0.03))
+    }
+
+    /// A small loop at the top is a part of the hike, whichever way it goes.
+    @Test func keepsALoopAtTheTop() throws {
+        let up: [Corner] = [(0, 0), (0, 4000)], top: [Corner] = [(0, 4000), (50, 4050), (0, 4100), (-50, 4050), (0, 4000)]
+        let network = try PathNetwork(MapMaker.tiles([.init(corners: up), .init(corners: top)])), way = up + top.dropFirst() + [(0, 0)]
+        var draft = HikeDraft(on: network)
+        _ = draft.follow([recorded(way)])
+        #expect(near(draft.line.last?.distance, length(way), by: 0.03))
+    }
+
+    /// GPS found the start late, so the way back is longer than the way there.
+    @Test func aLateStartIsStillThereAndBack() {
+        let ridge = Self.ways[0].corners
+        for (start, end) in [((60.0, 180.0), (0.0, 0.0)), ((0, 0), (60, 180))] {
+            var draft = HikeDraft(on: network)
+            _ = draft.follow([recorded([start] + ridge.dropFirst() + ridge.reversed().dropFirst().dropLast() + [end])])
+            #expect(near(draft.line.last?.distance, length(ridge), by: 0.08))
+        }
+    }
+
+    @Test func undoStillWorksOnALargerMap() throws {
+        var draft = HikeDraft(on: network)
+        _ = draft.follow([recorded([(100, 300)] + Self.ways[0].corners.dropFirst())], hidesEnds: true)
+        let before = draft.line.last?.distance ?? 0
+        _ = draft.add(latitude: 44, longitude: -71)
+        var moved = try #require(draft.moved(to: HikeDraft(on: network)))
+        moved.undo()
+        #expect(near(moved.line.last?.distance, before, by: 0.001) && moved.line.first?.meters(toLatitude: 44, longitude: -71) ?? 0 > 250)
+    }
+
     @Test func aHiddenStartComesBackAtTheStart() {
         let ridge = Self.ways[0].corners
         var draft = HikeDraft(on: network)

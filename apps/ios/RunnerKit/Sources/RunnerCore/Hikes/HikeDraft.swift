@@ -99,13 +99,24 @@ public struct HikeDraft: Sendable {
         return true
     }
 
-    /// The same drawing on a larger map. Nil when a part of it isn't there.
+    /// The same drawing on a larger map, with every change to take back. Nil
+    /// when a part of it isn't there.
     public func moved(to other: HikeDraft) -> HikeDraft? {
-        var new = HikeDraft(on: other.network, ground: other.ground)
-        for leg in legs {
-            guard let way = network.moved(leg, to: other.network) else { return nil }
-            new.change(new.legs + [way])
+        var known: [[PathNetwork.Stop]: [PathNetwork.Stop]] = [:]
+        func move(_ legs: [[PathNetwork.Stop]]) -> [[PathNetwork.Stop]]? {
+            var moved: [[PathNetwork.Stop]] = []
+            for leg in legs {
+                guard let way = known[leg] ?? network.moved(leg, to: other.network) else { return nil }
+                known[leg] = way
+                moved.append(way)
+            }
+            return moved
         }
+        var new = HikeDraft(on: other.network, ground: other.ground)
+        guard let legs = move(legs) else { return nil }
+        new.legs = legs
+        // What was taken back from the drawing long ago may be gone, too.
+        for before in past { if let before = move(before) { new.past.append(before) } }
         new.growsBothWays = growsBothWays
         return new
     }
@@ -122,11 +133,48 @@ public struct HikeDraft: Sendable {
     /// such as the way from a car or a front door. Returns where the longer
     /// parts that are missing begin.
     ///
-    /// With `hidesEnds`, the lines end where the app hides the start and finish
-    /// of the recording. Paths are up to 40 m away, so the hike stays that much
-    /// further from them, and the person has to add them on purpose.
+    /// With `hidesEnds`, the lines end where the app hides the start or finish of
+    /// a recording. Paths are up to 40 m away, so the hike stays that much
+    /// further from them, and the person has to add them on purpose. A hike can
+    /// also pass its own start halfway. It then keeps only its longest part,
+    /// because the way in between would lead past that door.
     public mutating func follow(_ recorded: [[RouteTrack.Place]], hidesEnds: Bool = false) -> [RouteTrack.Place] {
-        let recorded = hidesEnds ? recorded.map { Self.evenly([$0], every: 40).dropFirst().dropLast(2) }.map(Array.init) : recorded
+        let groups = hidesEnds ? Self.apart(recorded).map { $0.map(Self.trimmed) } : [recorded]
+        var best: Match?, marks: [RouteTrack.Place] = []
+        for group in groups {
+            let (whole, missing) = match(group)
+            if whole?.meters ?? 0 > best?.meters ?? 0 { best = whole }
+            if hidesEnds { marks += [group.first { !$0.isEmpty }?.first, group.last { !$0.isEmpty }?.last].compactMap { $0 } }
+            marks += missing
+        }
+        legs = best.map { cut(oneWay($0.stops)) } ?? []
+        past = legs.indices.map { Array(legs.prefix($0)) }
+        growsBothWays = hidesEnds
+        return marks
+    }
+
+    /// Lines that go on where the one before ended, such as after a pause, stay
+    /// together. A hidden area is wider than that.
+    private static func apart(_ lines: [[RouteTrack.Place]]) -> [[[RouteTrack.Place]]] {
+        var groups: [[[RouteTrack.Place]]] = [], last: RouteTrack.Place?
+        for line in lines {
+            guard let first = line.first else { continue }
+            if let last, last.meters(toLatitude: first.latitude, longitude: first.longitude) < 60 {
+                groups[groups.count - 1].append(line)
+            } else {
+                groups.append([line])
+            }
+            last = line.last
+        }
+        return groups
+    }
+
+    private static func trimmed(_ line: [RouteTrack.Place]) -> [RouteTrack.Place] {
+        Array(evenly([line], every: 40).dropFirst().dropLast(2))
+    }
+
+    /// The paths that go with some lines, and where longer parts are missing.
+    private func match(_ recorded: [[RouteTrack.Place]]) -> (whole: Match?, missing: [RouteTrack.Place]) {
         let samples = Self.evenly(recorded, every: 40)
         var matches: [Match] = [], missing: [(start: RouteTrack.Place, meters: Double)] = [], isMissing = false
         /// The best ways to each of the paths near the last sample.
@@ -150,11 +198,7 @@ public struct HikeDraft: Sendable {
             (open, last, isMissing) = (next, sample, near.isEmpty)
         }
         finish()
-        legs = Self.joined(matches, on: network).map { cut(oneWay($0)) } ?? []
-        past = legs.indices.map { Array(legs.prefix($0)) }
-        growsBothWays = hidesEnds
-        let ends = hidesEnds ? [recorded.first { !$0.isEmpty }?.first, recorded.last { !$0.isEmpty }?.last].compactMap { $0 } : []
-        return ends + missing.filter { $0.meters >= 80 }.map(\.start)
+        return (joined(matches), missing.filter { $0.meters >= 80 }.map(\.start))
     }
 
     struct Candidate {
@@ -168,7 +212,7 @@ public struct HikeDraft: Sendable {
 
     /// Goes from one part to the next along the paths when that is about as
     /// far, and keeps the longest whole otherwise.
-    private static func joined(_ matches: [Match], on network: PathNetwork) -> [PathNetwork.Stop]? {
+    private func joined(_ matches: [Match]) -> Match? {
         var wholes: [Match] = []
         for match in matches {
             if let last = wholes.last, let from = last.stops.last, let to = match.stops.first {
@@ -181,7 +225,7 @@ public struct HikeDraft: Sendable {
             }
             wholes.append(match)
         }
-        return wholes.max { $0.meters < $1.meters }.map { withoutSpurs($0.stops) }
+        return wholes.max { $0.meters < $1.meters }.map { Match(stops: Self.withoutSpurs($0.stops), meters: $0.meters) }
     }
 
     /// A few steps into another path and back are GPS error, not a hike.
@@ -203,21 +247,21 @@ public struct HikeDraft: Sendable {
     }
 
     /// Trails that go there and back are in the list only one way. Keeps the
-    /// part up to the furthest place when the rest is the same way again.
+    /// way out when the rest is the same way again.
     private func oneWay(_ stops: [PathNetwork.Stop]) -> [PathNetwork.Stop] {
-        guard let first = stops.first, stops.count > 4 else { return stops }
-        let start = network.place(first)
-        func away(_ stop: PathNetwork.Stop) -> Double {
-            let place = network.place(stop)
-            return start.meters(toLatitude: place.latitude, longitude: place.longitude)
+        /// How many places before and after one are the same.
+        func mirrored(_ turn: Int) -> Int {
+            var reach = 0
+            while turn - reach > 0, turn + reach + 1 < stops.count, stops[turn - reach - 1] == stops[turn + reach + 1] { reach += 1 }
+            return reach
         }
-        // By when each place came first, because a path can bend back on a map.
-        let seen = Dictionary(stops.enumerated().map { ($0.element, $0.offset) }) { first, _ in first }
-        let turn = seen.values.max() ?? 0, back = stops[(turn + 1)...].map { seen[$0] ?? 0 }
-        // A second time around a loop passes the same places, but not backwards.
-        let backwards = zip(back, back.dropFirst()).count { $0 > $1 }
-        guard let last = stops.last, back.count > 2, away(last) < 150, back.count * 10 >= 9 * turn,
-              backwards * 10 >= 9 * (back.count - 1) else { return stops }
+        // Someone who takes a small loop at the top turns around nowhere.
+        guard let turn = stops.indices.max(by: { mirrored($0) < mirrored($1) }), mirrored(turn) >= 3 else { return stops }
+        let there = Dictionary(stops[...turn].enumerated().map { ($0.element, $0.offset) }) { first, _ in first }
+        let back = stops[(turn + 1)...].map { there[$0] }, known = back.compactMap { $0 }
+        // The ends can be a little apart, and so can be what GPS makes of them.
+        let slack = max(4, turn / 10), backwards = zip(known, known.dropFirst()).count { $0 > $1 }
+        guard abs(back.count - turn) <= slack, back.count - known.count <= slack, known.count - 1 - backwards <= slack else { return stops }
         return Array(stops[...turn])
     }
 
