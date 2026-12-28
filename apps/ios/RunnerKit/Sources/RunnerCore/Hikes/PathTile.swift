@@ -29,7 +29,7 @@ struct PathTile {
     // As in tools/trails, so that a hike drawn here is one there.
     private static let roads: Set<String> = [
         "living_street", "primary", "primary_link", "residential", "road", "secondary", "secondary_link", "service", "tertiary",
-        "tertiary_link", "unclassified",
+        "tertiary_link", "trunk", "trunk_link", "unclassified",
     ]
     private static let closed: Set<String> = ["no", "private", "military", "customers", "permit", "discouraged"]
     private static let sidewalks: Set<String> = ["sidewalk", "crossing", "traffic_island", "access_aisle"]

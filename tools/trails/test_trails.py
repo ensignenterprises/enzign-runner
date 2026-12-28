@@ -92,6 +92,13 @@ class Joining(unittest.TestCase):
         }
         self.assertEqual(names(ways), [("Ridge Trail", 1000, 0), ("Ridge Trail", 3000, 0)])
 
+    def test_crosses_a_highway_but_no_motorway(self):
+        for kind, joins in (("trunk", True), ("motorway", False)):
+            ways = {1: way(10, (0, 0, 1), (1000, 0, 2), name="Pond Trail"), 2: way(20, (1060, 0, 3), (2000, 0, 4), name="Pond Trail"),
+                    3: way(30, (1000, 0, 2), (1060, 0, 3), highway=kind)}
+            graph = trails.network(ways, roads=True)
+            self.assertEqual(4 in graph.search(1)[0], joins, kind)
+
     def test_never_makes_up_a_way(self):
         ways = {1: way(10, (0, 0), (2000, 0, 1), name="Ridge Trail"), 2: way(20, (2060, 0, 2), (4000, 0), name="Ridge Trail")}
         apart = [("Ridge Trail", 1940, 0), ("Ridge Trail", 2000, 0)]

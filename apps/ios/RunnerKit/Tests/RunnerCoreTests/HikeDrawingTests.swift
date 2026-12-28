@@ -148,6 +148,20 @@ private let road = ["kind": "minor_road", "kind_detail": "residential"]
         #expect(draw([(-1000, -150)]).isDone == [false])
     }
 
+    /// Such as New Hampshire's Route 16, which cuts trails off from their
+    /// parking lots. Nobody walks across a motorway.
+    @Test func crossesAHighwayButNoMotorway() throws {
+        let paths: [MapMaker.Way] = [.init(corners: [(-900, 0), (-10, 0)]), .init(corners: [(10, 40), (900, 40)])]
+        for (kind, isDone) in [("trunk", true), ("motorway", false)] {
+            let highway = MapMaker.Way(corners: [(-10, -500), (-10, 0), (10, 40), (10, 600)], tags: ["kind": "major_road", "kind_detail": kind])
+            var draft = HikeDraft(on: try PathNetwork(MapMaker.tiles(paths + [highway])))
+            let start = place((-900, 0)), end = place((900, 40))
+            let begins = draft.add(latitude: start.latitude, longitude: start.longitude)
+            let crosses = draft.add(latitude: end.latitude, longitude: end.longitude)
+            #expect(begins && crosses == isDone)
+        }
+    }
+
     @Test func staysOffWhatIsNotAPath() {
         #expect(draw([(-500, 2000), (0, -900), (850, -50)]).isDone == [false, false, false])
         // Nothing far away counts, whatever the zoom of the map.
