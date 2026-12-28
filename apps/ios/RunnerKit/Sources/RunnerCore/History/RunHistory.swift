@@ -31,6 +31,14 @@ public struct RunHistory: Sendable {
 
     public init() {}
 
+    /// The same with only the runs or only the hikes in everything that adds up.
+    public func only(_ activity: Activity) -> RunHistory {
+        var history = self
+        history.all.removeAll { $0.activity != activity }
+        history.runs.removeAll { $0.activity != activity }
+        return history
+    }
+
     /// Also finds a run by the id it had before Health took it over.
     public func run(_ id: UUID) -> HealthRun? { all.first { $0.id == id } ?? all.first { $0.recordedID == id } }
 
@@ -94,7 +102,7 @@ public struct RunHistory: Sendable {
             .max { ($0.amount, $1.run.startedAt) < ($1.amount, $0.run.startedAt) }
     }
 
-    /// Runs and hikes together, as in the weekly goal.
+    /// The week that went the farthest.
     public func biggestWeek(calendar: Calendar = .current) -> (week: DateInterval, meters: Double)? {
         // The first of two equal weeks holds it.
         runs.weeks(calendar: calendar).filter { $0.value > 0 }

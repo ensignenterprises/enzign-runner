@@ -3,6 +3,8 @@ import Foundation
 /// One week, month or year to look back on.
 public struct Recap: Sendable {
     public let period: Period
+    /// Nil when runs and hikes are in it together.
+    public let activity: Activity?
     public let totals: PeriodTotals
     /// The whole period before, not only up to the same day. Nil when there was
     /// nothing then.
@@ -26,10 +28,14 @@ public struct Recap: Sendable {
     public let later: Date?
     private let current: Date?
 
-    /// The week, month or year with a date in it.
+    /// The week, month or year with a date in it, of only the runs or only the
+    /// hikes, or of both.
     public init(
-        _ period: Period, around date: Date, findings: Findings, now: Date = .now, calendar: Calendar = .current
+        _ period: Period, of activity: Activity? = nil, around date: Date, findings all: Findings, now: Date = .now,
+        calendar: Calendar = .current
     ) {
+        let findings = activity.map(all.only) ?? all
+        self.activity = activity
         let history = findings.history, runs = history.runs
         self.period = period
         let totals = PeriodTotals(period, of: runs, now: date, calendar: calendar), span = totals.span
@@ -62,7 +68,7 @@ public struct Recap: Sendable {
     /// its ends hidden.
     public func picture(outline: SharedOutline?) -> RecapPicture {
         RecapPicture(
-            period: period, span: totals.span, meters: totals.meters, previousMeters: previousMeters, change: change,
+            period: period, activity: activity, span: totals.span, meters: totals.meters, previousMeters: previousMeters, change: change,
             bars: totals.bars, current: current, count: totals.count, time: totals.time, climb: climb,
             best: best.map { RecapPicture.Best($0.finding) }, outline: outline
         )

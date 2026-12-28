@@ -180,18 +180,7 @@ public struct RunChoicesFile: Sendable {
 
     /// Throws when the file is there but can't be read right now. Don't save
     /// then, because that would replace choices nobody has seen.
-    public func load() throws -> RunChoices {
-        switch try file.read() {
-        case .value(let choices): return choices
-        case .missing: return RunChoices()
-        case .damaged:
-            // Keep it, in case it can still be repaired by hand.
-            let aside = url.appendingPathExtension("damaged")
-            try? FileManager.default.removeItem(at: aside)
-            try? FileManager.default.moveItem(at: url, to: aside)
-            return RunChoices()
-        }
-    }
+    public func load() throws -> RunChoices { try file.load(orNew: RunChoices()) }
 
     public func save(_ choices: RunChoices) throws { try file.write(choices) }
 

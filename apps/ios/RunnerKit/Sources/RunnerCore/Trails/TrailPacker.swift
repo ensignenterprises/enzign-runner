@@ -33,6 +33,13 @@ public struct TrailPacker: Sendable {
             .union(MapTile.around(lines, zooms: close.zooms, margin: close.margin))
     }
 
+    /// About what a saved trail will take up. A mountain near a town has fuller
+    /// tiles than these averages from New Hampshire, so say that it's a guess.
+    public static func expectedBytes(for trail: Trail) -> Int {
+        let ground = MapTile.around([trail.places], zooms: ground.zooms, margin: ground.margin)
+        return tiles(for: trail).count * 2900 + ground.count * 122_000 + ground.count { $0.zoom == Self.ground.zooms.upperBound } * 103_000
+    }
+
     /// `onProgress` gets a share from 0 to 1.
     public func pack(
         _ trail: Trail, region: String, units: RunFormat.Units, into shelf: TrailShelf,

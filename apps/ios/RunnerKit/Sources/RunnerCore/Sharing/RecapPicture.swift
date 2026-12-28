@@ -12,6 +12,8 @@ public struct RecapPicture: Equatable, Sendable {
     }
 
     public let period: Period
+    /// Nil when runs and hikes are in it together.
+    public let activity: Activity?
     public let span: DateInterval
     /// Nil when there were runs but none has a distance.
     public let meters: Double?
