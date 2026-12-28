@@ -43,6 +43,15 @@ class Reading(unittest.TestCase):
             return trails.is_trail(way(1, (0, 0), (1, 0), name=name, **tags)[0])
         self.assertTrue(keeps())
         self.assertTrue(keeps("Old Mill Road", foot="designated"))
+        for name in ["Reserve Street Trail", "Railroad Creek Trail", "Road to Mars", "Highway 12 Trail", "Beaten Path", "Eagle Peak"]:
+            self.assertTrue(keeps(name), name)
+        self.assertTrue(keeps("Yogo Trail", highway="track"))
+        self.assertTrue(keeps("Fish Creek Divide", highway="track", foot="yes"))
+        for name in ["171st Avenue Southwest", "Old Mill Road (Class VI)", "National Forest Development Road 7205", "Forest Service Road 2401A",
+                     "FS 4019", "FSR 78000", "#2144", "73468", "County Road 118", "Jeep Trail", "Old B&M Railroad", "Milwaukee Road Railroad Grade",
+                     "Ex Milwaukee Road ROW", "Road 16457", "3rd Street North"]:
+            self.assertFalse(keeps(name), name)
+        self.assertFalse(keeps("Fish Creek Divide", highway="track"))
         self.assertTrue(keeps(access="private", foot="yes"))
         self.assertTrue(keeps(snowmobile="designated", foot="yes"))
         for name, tags in [
