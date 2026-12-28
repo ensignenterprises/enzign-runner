@@ -79,7 +79,11 @@ final class TrailPictures {
         let snapshotter = MLNMapSnapshotter(options: options)
         let image = await withCheckedContinuation { waiting in
             let answer = Answer(waiting)
-            snapshotter.start(completionHandler: { snapshot, _ in answer.give(snapshot?.image) })
+            snapshotter.start(completionHandler: { snapshot, _ in
+                let image = snapshot?.image
+                // MapLibre answers on the main thread.
+                MainActor.assumeIsolated { answer.give(image) }
+            })
             Task { [weak snapshotter] in
                 // The ones after it must not wait forever.
                 try? await Task.sleep(for: .seconds(20))

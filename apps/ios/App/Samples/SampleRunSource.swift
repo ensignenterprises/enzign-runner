@@ -73,17 +73,17 @@ struct SampleRunSource: RunSource {
             )
         }
         let lap = Array(Self.hilly.prefix(4))
-        let long = Self.record(.run, Self.hilly, along: .long), short = Self.record(.run, lap, along: .short)
-        let hike = Self.record(.hike, Self.mountain, along: .winding)
+        let long = Self.record(.run, Self.hilly, along: SampleLoop.long), short = Self.record(.run, lap, along: SampleLoop.short)
+        let hike = Self.record(.hike, Self.mountain, along: SampleLoop.winding)
         guard hasMany else {
             let few = [sample(long, daysAgo: 0), sample(hike, daysAgo: 1.2), sample(short, daysAgo: 2.1)]
             let hikes = trails.enumerated().map { sample(Self.hike(along: $0.element), daysAgo: 16 + 23 * Double($0.offset)) }
             samples = few + hikes
             return
         }
-        let threeLaps = Self.record(.run, lap + lap + lap, along: .short, laps: 3)
+        let threeLaps = Self.record(.run, lap + lap + lap, along: SampleLoop.short, laps: 3)
         let even = Leg(meters: 4760, grade: 0, speed: 3.3, bpm: 155, burn: 12)
-        let reservoir = Self.record(.run, [even], along: .reservoir, laps: 2)
+        let reservoir = Self.record(.run, [even], along: SampleLoop.reservoir, laps: 2)
         let usual = [long, short, reservoir, short, threeLaps, short, short]
         let recent = (0..<56).map { index in
             // They get faster over the months, with good and bad days.
@@ -101,7 +101,7 @@ struct SampleRunSource: RunSource {
         let old = [385.0, 392, 410].map { sample(short, daysAgo: $0, slowdown: 1.3, strain: 8) }
         // Never far from its start, so a map that hides starts shows nothing of it.
         let easy = Leg(meters: 450, grade: 0, speed: 3, bpm: 140, burn: 11)
-        let brief = sample(Self.record(.run, [easy], along: .short, laps: 0.1), daysAgo: 411)
+        let brief = sample(Self.record(.run, [easy], along: SampleLoop.short, laps: 0.1), daysAgo: 411)
         samples = recent + earlier + old + [brief]
     }
 
