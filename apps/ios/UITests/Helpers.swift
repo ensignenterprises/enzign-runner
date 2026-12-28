@@ -10,11 +10,11 @@ extension XCTestCase {
 
     /// The records push the list down once every run is read.
     @MainActor func waitUntilRead(_ app: XCUIApplication) {
-        XCTAssertTrue(app.buttons["Records"].waitForExistence(timeout: 60))
+        XCTAssertTrue(app.buttons["Records"].waitForExistence(timeout: 60), "No run was read")
         let reading = app.descendants(matching: .any)
             .matching(NSPredicate(format: "label BEGINSWITH 'Reading runs'")).firstMatch
         for _ in 0..<180 where reading.exists { sleep(1) }
-        XCTAssertFalse(reading.exists)
+        XCTAssertFalse(reading.exists, "Still reading runs")
     }
 
     /// The other page of the first screen.

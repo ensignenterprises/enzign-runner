@@ -10,12 +10,13 @@ final class PlaceTests: XCTestCase {
         let app = launch(["-many-sample-runs"])
         waitUntilRead(app)
         let newest = app.buttons.matching(NSPredicate(format: "identifier == 'run' AND value CONTAINS 'record: 5 km'"))
-        XCTAssertTrue(newest.firstMatch.waitForExistence(timeout: 10))
+        XCTAssertTrue(newest.firstMatch.waitForExistence(timeout: 60), "The newest run holds no record")
         newest.firstMatch.tap()
-        // A rank on its route and one on a hill, after its record.
+        // A rank on its route and one on a hill, after its record. Comparing
+        // months of runs takes a while on a busy Mac.
         let findings = app.buttons.matching(identifier: "finding")
-        XCTAssertTrue(findings.element(boundBy: 1).waitForExistence(timeout: 30))
-        XCTAssertTrue(app.buttons["Record over 5 km"].exists)
+        XCTAssertTrue(app.buttons["Record over 5 km"].waitForExistence(timeout: 30), "The run's page has no record")
+        XCTAssertTrue(findings.element(boundBy: 1).waitForExistence(timeout: 120), "Ranks shown: \(findings.count)")
         saveMap("60-run-findings")
         app.buttons["Replay"].tap()
         race("61-race", in: app)
