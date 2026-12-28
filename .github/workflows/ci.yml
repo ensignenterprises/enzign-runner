@@ -1,4 +1,4 @@
-# Logic is tested on Linux. macOS builds the app, which is the only place the
+# Logic and the trail tools are tested on Linux. macOS builds the app, which is the only place the
 # Apple Health code compiles, and walks through it with made-up runs.
 name: ci
 
@@ -25,6 +25,17 @@ jobs:
         with:
           persist-credentials: false
       - run: swift test --package-path apps/ios/RunnerKit
+
+  trails:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Check the hikes that people added
+        run: python3 tools/trails/hikes.py
+      - run: python3 -m unittest discover tools/trails
 
   ios:
     runs-on: macos-26
@@ -53,6 +64,14 @@ jobs:
             NSHealthShareUsageDescription NSHealthUpdateUsageDescription NSLocationTemporaryUsageDescriptionDictionary.Record; do
             [ -n "$(setting "$name")" ] || { echo "::error::$name is missing"; exit 1; }
           done
+      - name: Check the offline map's files
+        run: |
+          app=out/ios/derived/Build/Products/Release-iphoneos/EnzignRunner.app
+          for file in TrailMap.json Letters/regular/0-255.pbf Letters/medium/0-255.pbf Frameworks/MapLibre.framework; do
+            [ -e "$app/$file" ] || { echo "::error::$file is missing"; exit 1; }
+          done
+          # They are for UI tests only.
+          [ -z "$(find "$app" -name 'sample-*')" ] || { echo "::error::Samples are in the release"; exit 1; }
       - name: Walk through the app on a simulator
         env:
           # xcodebuild passes TEST_RUNNER_ variables to the tests without the prefix.
@@ -80,7 +99,7 @@ jobs:
 
   gate:
     if: always()
-    needs: [core, ios]
+    needs: [core, trails, ios]
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
@@ -88,4 +107,4 @@ jobs:
           RESULTS: ${{ join(needs.*.result, ' ') }}
         run: |
           echo "$RESULTS"
-          [ "$RESULTS" = "success success" ]
+          [ "$RESULTS" = "success success success" ]

@@ -7,6 +7,7 @@ struct EnzignRunnerApp: App {
     @State private var activity: ActivityModel
     @State private var history: HistoryModel
     @State private var record: RecordModel
+    @State private var trails: TrailsModel
 
     init() {
         #if DEBUG
@@ -16,7 +17,12 @@ struct EnzignRunnerApp: App {
             let source = AppRunSource(health: SampleRunSource(hasMany: hasMany), shelf: shelf)
             _activity = State(initialValue: ActivityModel(source: source))
             _history = State(initialValue: HistoryModel(source: source, folder: .emptyForSamples("SampleHistory")))
-            _record = State(initialValue: RecordModel(sensors: SampleSensors(), shelf: shelf, keeper: SampleKeeper()))
+            // The hike goes along one of the made-up region's trails.
+            let isHiking = arguments.contains("-sample-trails")
+            let trails = isHiking ? TrailsModel.forSamples() : TrailsModel.onThisPhone()
+            let sensors = isHiking ? SampleSensors(latitude: 44.2512, longitude: -71.2513) : SampleSensors()
+            _trails = State(initialValue: trails)
+            _record = State(initialValue: RecordModel(sensors: sensors, shelf: shelf, keeper: SampleKeeper(), savedTrails: { trails.saved }))
             return
         }
         #endif
@@ -24,12 +30,16 @@ struct EnzignRunnerApp: App {
         let source = AppRunSource(health: HealthRunStore(), shelf: shelf)
         _activity = State(initialValue: ActivityModel(source: source))
         _history = State(initialValue: HistoryModel(source: source, folder: .privateFolder("History")))
-        _record = State(initialValue: RecordModel(sensors: PhoneSensors(), shelf: shelf, keeper: HealthRunWriter()))
+        let trails = TrailsModel.onThisPhone()
+        _trails = State(initialValue: trails)
+        _record = State(initialValue: RecordModel(
+            sensors: PhoneSensors(), shelf: shelf, keeper: HealthRunWriter(), savedTrails: { trails.saved }
+        ))
     }
 
     var body: some Scene {
         WindowGroup {
-            RootView(activity: activity, history: history, record: record)
+            RootView(activity: activity, history: history, record: record, trails: trails)
                 .preferredColorScheme(.dark)
         }
     }

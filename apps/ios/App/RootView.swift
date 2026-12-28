@@ -10,6 +10,7 @@ enum Page: Hashable {
     case place(PlaceID, hidesEnds: Bool)
     /// It opens on the current week, month or year.
     case recap(Period)
+    case trail(String)
 }
 
 private enum RootTab { case activity, map }
@@ -18,6 +19,7 @@ struct RootView: View {
     let activity: ActivityModel
     let history: HistoryModel
     let record: RecordModel
+    let trails: TrailsModel
     @State private var tab = RootTab.activity
     /// Kept here, because the home screen goes away while the map is open.
     @State private var period = Period.week
@@ -41,6 +43,8 @@ struct RootView: View {
                         PlaceView(id: id, history: history, source: activity.source, hidesEnds: hidesEnds)
                     case .recap(let period):
                         RecapView(period, history: history, source: activity.source)
+                    case .trail(let id):
+                        TrailView(id: id, model: trails) { record.open(along: $0) }
                     }
                 }
         }
@@ -77,7 +81,12 @@ struct RootView: View {
     @ViewBuilder private var tabs: some View {
         switch tab {
         case .activity: ActivityView(model: activity, history: history, period: $period)
-        case .map: VisitsView(model: map, history: history, activity: activity)
+        case .map:
+            if trails.isOpen {
+                TrailsView(model: trails)
+            } else {
+                VisitsView(model: map, history: history, activity: activity) { trails.isOpen = true }
+            }
         }
     }
 }

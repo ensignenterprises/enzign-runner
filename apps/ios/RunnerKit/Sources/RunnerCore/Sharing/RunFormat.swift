@@ -99,6 +99,39 @@ public struct RunFormat: Sendable {
         units == .miles ? "\(grouped(meters / 0.3048)) ft" : "\(grouped(meters)) m"
     }
 
+    // Trails are measured on a map, so all of this is marked as an estimate.
+
+    public func trailDistance(_ meters: Double) -> String { "~\(total(meters))" }
+
+    /// To the nearest 10 feet or 5 meters. More would only look exact.
+    public func trailClimb(_ meters: Double) -> String { "~\(height(roundedClimb(meters)))" }
+
+    /// To the nearest 5 minutes, such as "~3:20".
+    public func trailTime(_ seconds: Double) -> String {
+        let minutes = max(5, 5 * whole(seconds / 300))
+        return "~\(minutes / 60):\(padded(minutes % 60))"
+    }
+
+    /// Everything about a trail in words.
+    public func spokenTrail(_ trail: Trail) -> String {
+        let minutes = max(5, 5 * whole(trail.walkingTime / 300))
+        var parts = ["about \(totalNumber(trail.distance)) \(units.rawValue)\(trail.isLoop ? ", a loop" : " one way")"]
+        if let climb = trail.climb { parts.append("\(height(roundedClimb(climb))) of climb") }
+        parts.append(spokenDuration(Double(minutes * 60)))
+        return parts.joined(separator: ", ")
+    }
+
+    private func roundedClimb(_ meters: Double) -> Double {
+        let step = units == .miles ? 10 * 0.3048 : 5
+        return (meters / step).rounded() * step
+    }
+
+    /// The size of a download, such as "0.7 MB".
+    public func size(_ bytes: Int) -> String {
+        let amount = Double(bytes) / 1e6
+        return "\(amount < 9.95 ? decimal(max(amount, 0.1), places: 1) : grouped(amount)) MB"
+    }
+
     /// Fahrenheit with miles, Celsius with kilometers.
     public func temperature(_ celsius: Double) -> String {
         units == .miles ? "\(whole(celsius * 9 / 5 + 32))°F" : "\(whole(celsius))°C"
@@ -108,7 +141,8 @@ public struct RunFormat: Sendable {
     public func heartRate(_ bpm: Double) -> String { "\(whole(bpm)) bpm" }
     public func energy(_ kilocalories: Double) -> String { "\(grouped(kilocalories)) cal" }
 
-    private func whole(_ value: Double) -> Int { Int(value.rounded()) }
+    /// Never crashes on a number that is too large to be one.
+    private func whole(_ value: Double) -> Int { value.isFinite ? Int(min(max(value, -1e15), 1e15).rounded()) : 0 }
     /// With a comma every three digits.
     private func grouped(_ value: Double) -> String {
         let number = whole(value), digits = String(abs(number))

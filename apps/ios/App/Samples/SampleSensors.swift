@@ -2,7 +2,8 @@
 import Foundation
 import RunnerCore
 
-/// A made-up run around a lawn in Central Park, 20 times as fast as real life.
+/// A made-up run around a lawn in Central Park, or another place, 20 times as
+/// fast as real life.
 @MainActor
 final class SampleSensors: RunSensors {
     let access = LocationAccess.allowed
@@ -12,6 +13,12 @@ final class SampleSensors: RunSensors {
     var onHeight: ((Double) -> Void)?
     private var ticking: Task<Void, Never>?
     private var ran = 0.0
+    private let latitude: Double
+    private let longitude: Double
+
+    init(latitude: Double = 40.7812, longitude: Double = -73.9665) {
+        (self.latitude, self.longitude) = (latitude, longitude)
+    }
 
     func requestAccess() {}
     func keepRunning() {}
@@ -32,7 +39,7 @@ final class SampleSensors: RunSensors {
         ran += 3 + 0.3 * sin(ran / 200)
         let angle = ran / 130, height = 6 * sin(ran / 300)
         onFix?(Fix(
-            date: now, latitude: 40.7812 + 130 * sin(angle) / 111_195, longitude: -73.9665 + 90 * cos(angle) / 84_200,
+            date: now, latitude: latitude + 130 * sin(angle) / 111_195, longitude: longitude + 90 * cos(angle) / 84_200,
             altitude: 35 + height, accuracy: 5, altitudeAccuracy: 4
         ))
         onHeight?(height)

@@ -7,6 +7,7 @@ struct VisitsView: View {
     @Bindable var model: MapModel
     let history: HistoryModel
     let activity: ActivityModel
+    let openTrails: () -> Void
     private let format = RunFormat.current
 
     /// What the map depends on. While runs are being read, it changes only each
@@ -52,7 +53,7 @@ struct VisitsView: View {
             fitKey: model.version, focus: shown.opening,
             // The status bar with the switches, and the legend.
             insets: EdgeInsets(top: 110, leading: 12, bottom: 56, trailing: 12),
-            onMove: { model.moved() },
+            onMove: { model.moved() }, opening: model.camera, onSettle: { _, _, camera in model.settled(camera) },
             onTap: { model.tap(latitude: $0, longitude: $1, reach: $2) }
         )
         .overlay(alignment: .bottomLeading) { VisitLegend().padding(.leading, 20).padding(.bottom, 12) }
@@ -79,9 +80,10 @@ struct VisitsView: View {
         }
     }
 
-    @ViewBuilder private var switches: some View {
-        if !history.history.runs.isEmpty {
-            HStack(spacing: 8) {
+    private var switches: some View {
+        HStack(spacing: 8) {
+            MapToggle(icon: "signpost", label: "Trails", isOn: false, action: openTrails)
+            if !history.history.runs.isEmpty {
                 MapToggle(icon: "route", label: "Runs", isOn: model.filter.showsRuns) { model.filter.showsRuns.toggle() }
                 MapToggle(icon: "footprints", label: "Hikes", isOn: model.filter.showsHikes) {
                     model.filter.showsHikes.toggle()
@@ -92,10 +94,12 @@ struct VisitsView: View {
                     icon: model.filter.hidesEnds ? "eye-off" : "eye", label: "Hide starts and finishes",
                     isOn: model.filter.hidesEnds
                 ) { model.filter.hidesEnds.toggle() }
+            } else {
+                Spacer(minLength: 0)
             }
-            .padding(.horizontal, 20)
-            .padding(.top, 8)
         }
+        .padding(.horizontal, 20)
+        .padding(.top, 8)
     }
 
     @ViewBuilder private var yearMenu: some View {

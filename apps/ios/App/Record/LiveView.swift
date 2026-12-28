@@ -40,9 +40,29 @@ struct LiveView: View {
         .sensoryFeedback(.impact(weight: .heavy), trigger: isPaused)
     }
 
-    private var map: some View {
+    @ViewBuilder private var map: some View {
+        if let saved = model.choice.map {
+            TrailMap(
+                saved: saved, fix: model.fix, walked: model.recorder?.trail ?? [], isFollowing: isFollowing,
+                insets: EdgeInsets(top: 60, leading: 12, bottom: 24, trailing: 12), onMove: { isFollowing = false }
+            )
+            .id(saved.folder)
+            .ignoresSafeArea(edges: .top)
+            .accessibilityHidden(true)
+            .overlay(alignment: .bottomLeading) { MapCredit().padding(8) }
+        } else {
+            appleMap
+        }
+    }
+
+    /// The trail to follow, when its map isn't on the phone.
+    private var guideLines: [MapCanvas.Line] {
+        model.choice.trail.map { [MapCanvas.Line(parts: [$0.places], color: Theme.lineStrong, width: 4)] } ?? []
+    }
+
+    private var appleMap: some View {
         MapCanvas(
-            lines: (model.recorder?.trail ?? []).filter { $0.count > 1 }.map {
+            lines: guideLines + (model.recorder?.trail ?? []).filter { $0.count > 1 }.map {
                 MapCanvas.Line(places: $0, color: Theme.ink, width: 6)
             },
             markers: model.fix.map { [$0.marker] } ?? [],
@@ -51,6 +71,7 @@ struct LiveView: View {
         )
         .ignoresSafeArea(edges: .top)
         .accessibilityHidden(true)
+        .overlay(alignment: .bottomTrailing) { if model.choice.trail != nil { MapCredit().padding(8) } }
     }
 
     private var numbers: some View {

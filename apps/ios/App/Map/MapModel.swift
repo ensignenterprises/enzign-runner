@@ -29,6 +29,8 @@ final class MapModel {
     private(set) var spot: VisitMap.Spot?
     /// The person moved the map, so it stays where they left it.
     private(set) var wasMoved = false
+    /// Where the map was left, for when it is opened again.
+    private(set) var camera: MapCanvas.Camera?
     /// Goes up with each new map.
     private(set) var version = 0
     private var drawing: Drawing?
@@ -72,6 +74,10 @@ final class MapModel {
 
     func moved() {
         if !wasMoved { wasMoved = true }
+    }
+
+    func settled(_ camera: MapCanvas.Camera) {
+        if wasMoved { self.camera = camera }
     }
 
     /// Anywhere without a street shows all runs again.

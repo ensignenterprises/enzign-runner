@@ -28,3 +28,6 @@ design-mockups/
 *.jks
 *.gpx
 *.fit
+
+# Python
+__pycache__/

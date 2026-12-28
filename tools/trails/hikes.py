@@ -1,0 +1,149 @@
+#!/usr/bin/env python3
+"""Hikes that people added, such as a loop over several trails.
+
+Each is a GeoJSON file in trails/<country>/<state>, which GitHub shows as a map.
+Run this file to check them all: tools/trails/hikes.py
+"""
+import json
+import math
+import pathlib
+import re
+import sys
+
+import trails
+
+# From a point of the file to the closest mapped path.
+REACH = 75
+FOLDER = pathlib.Path(__file__).resolve().parents[2] / "trails"
+
+
+def read(file):
+    """The hike in a file. Raises ValueError with what is wrong."""
+    try:
+        data = json.loads(file.read_text(encoding="utf8"))
+    except (UnicodeDecodeError, json.JSONDecodeError) as error:
+        raise ValueError(f"not a JSON file ({error})") from None
+    if not isinstance(data, dict) or data.get("type") != "Feature":
+        raise ValueError('must be one GeoJSON "Feature"')
+    extra = set(data) - {"type", "properties", "geometry"}
+    about, shape = data.get("properties"), data.get("geometry")
+    if not isinstance(about, dict) or not isinstance(shape, dict):
+        raise ValueError("needs properties and a geometry")
+    # Times, heights or a device name would come from a recording.
+    extra |= set(about) - {"name", "notes"} | set(shape) - {"type", "coordinates"}
+    if extra:
+        raise ValueError(f"has more than a name, notes and a line: {', '.join(sorted(extra))}")
+    name, notes = about.get("name"), about.get("notes", "")
+    if not isinstance(name, str) or not 3 <= len(name.strip()) <= 80 or not trails.plain(name):
+        raise ValueError("needs a name of 3 to 80 letters")
+    if not isinstance(notes, str) or len(notes) > 500:
+        raise ValueError("notes can have 500 letters at most")
+    if re.search(r"https?:|www\.|@", name + notes):
+        raise ValueError("has a link or an address in its text")
+    line = shape.get("coordinates")
+    if shape.get("type") != "LineString" or not isinstance(line, list) or not 2 <= len(line) <= 2000:
+        raise ValueError("needs a LineString of 2 to 2000 points")
+    for point in line:
+        if not isinstance(point, list) or len(point) != 2 or not all(type(n) in (int, float) and math.isfinite(n) for n in point):
+            raise ValueError("each point needs a longitude and a latitude, and nothing else")
+        if abs(point[0]) > 180 or abs(point[1]) > 85:
+            raise ValueError("has a point that is not on the map")
+    return {"name": name.strip(), "notes": notes.strip(), "line": [tuple(point) for point in line]}
+
+
+def matched(line, links, near):
+    """The hike along mapped ways. Only they are published, never the points
+    in the file, so nobody's own recording can get through. Each point has to be
+    at a path, so a way from someone's door doesn't get through either."""
+    stops = []
+    for place in line:
+        away, node = near.closest(place)
+        if node is None:
+            raise ValueError(f"{place[1]:.5f}, {place[0]:.5f} is far from any mapped path")
+        if away > REACH:
+            raise ValueError(f"{place[1]:.5f}, {place[0]:.5f} is {round(away)} m from any mapped path")
+        if not stops or stops[-1] != node:
+            stops.append(node)
+    if len(stops) < 2:
+        raise ValueError("is too short")
+    nodes = stops[:1]
+    for a, b in zip(stops, stops[1:]):
+        straight = trails.meters(links.places[a], links.places[b])
+        away, came = links.search(b, max(300, 3 * straight))
+        if a not in away:
+            raise ValueError(f"no mapped path leads on from {links.places[a][1]:.5f}, {links.places[a][0]:.5f}")
+        nodes += links.way_back(a, came)[1:]
+    return [links.places[node] for node in nodes]
+
+
+class Near:
+    """Finds the stop on a path closest to a place."""
+    SIZE = 0.002
+
+    def __init__(self, network):
+        self.network, self.places, self.cells = network, network.places, {}
+        for node in network.at:
+            x, y = self.places[node]
+            self.cells.setdefault((math.floor(x / self.SIZE), math.floor(y / self.SIZE)), []).append(node)
+
+    def closest(self, place):
+        column, row = math.floor(place[0] / self.SIZE), math.floor(place[1] / self.SIZE)
+        nodes = [node for x in range(column - 2, column + 3) for y in range(row - 2, row + 3) for node in self.cells.get((x, y), ())]
+        away, stop = min(((trails.meters(self.places[node], place), node) for node in nodes), default=(math.inf, None))
+        if stop is None or stop >= 0:
+            return away, stop
+        # Someone who points close to a junction or a bend of this path means
+        # that. Stops that were only put in between have numbers below zero.
+        along, _ = self.network.search(stop, 40)
+        return away, min(((size, node) for node, size in along.items() if node >= 0), default=(0, stop))[1]
+
+
+def entries(folder, region, paths, links, heights, areas):
+    """What the app shows about each hike, and the problems found. Hikes begin
+    and turn on `paths`, and can go along `links` in between."""
+    out, problems = [], []
+    files = sorted(folder.glob("*.geojson"))
+    if not files:
+        return out, problems
+    numbers = {}
+    near, fine = Near(trails.cut_everywhere(paths, numbers)), trails.cut_everywhere(links, numbers)
+    for file in files:
+        try:
+            hike = read(file)
+            line = matched(hike["line"], fine, near)
+            entry = trails.described((f"{region}/{file.stem}", hike["name"], set(), line, []), heights, areas, turns=False)
+            if entry is None:
+                raise ValueError("is too short or too long")
+        except ValueError as error:
+            problems.append(f"{file.name}: {error}")
+            continue
+        if hike["notes"]:
+            entry["notes"] = hike["notes"]
+        out.append(entry)
+    return out, problems
+
+
+def main():
+    problems, names = [], {}
+    files = sorted(path for path in FOLDER.rglob("*") if path.is_file() and path.name != "README.md")
+    for file in files:
+        where = file.relative_to(FOLDER)
+        if file.suffix != ".geojson" or not re.fullmatch(r"[a-z0-9]+(-[a-z0-9]+)*", file.stem) or len(where.parts) < 3:
+            problems.append(f"{where}: put it in <country>/<state>, with a name like eagle-peak-loop.geojson")
+            continue
+        try:
+            key = (where.parent, trails.plain(read(file)["name"]))
+        except ValueError as error:
+            problems.append(f"{where}: {error}")
+            continue
+        if key in names:
+            problems.append(f"{where}: has the same name as {names[key]}")
+        names[key] = where
+    for problem in problems:
+        print(f"::error::{problem}" if "GITHUB_ACTIONS" in __import__("os").environ else problem)
+    print(f"{len(files)} hikes, {len(problems)} problems")
+    return 1 if problems else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
