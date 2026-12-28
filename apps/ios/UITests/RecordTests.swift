@@ -60,19 +60,19 @@ final class RecordTests: XCTestCase {
         XCTAssertTrue(confirm.waitForExistence(timeout: 5))
         save("26-discard")
         confirm.tap()
-        XCTAssertTrue(app.buttons["Record"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.buttons["Record run"].waitForExistence(timeout: 10))
 
         // It doesn't come back as an interrupted run either.
         app.terminate()
         app.launchArguments.append("-keep-recordings")
         app.launch()
-        XCTAssertTrue(app.buttons["Record"].waitForExistence(timeout: 30))
+        XCTAssertTrue(app.buttons["Record run"].waitForExistence(timeout: 30))
         XCTAssertFalse(app.buttons["Resume"].waitForExistence(timeout: 5))
     }
 
     /// Leaves a run going, about two minutes in.
     @MainActor private func startRun(in app: XCUIApplication) {
-        let record = app.buttons["Record"]
+        let record = app.buttons["Record run"]
         XCTAssertTrue(record.waitForExistence(timeout: 30))
         record.tap()
         let start = app.buttons["Start"]

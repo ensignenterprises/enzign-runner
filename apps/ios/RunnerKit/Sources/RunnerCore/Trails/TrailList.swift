@@ -50,6 +50,7 @@ public struct TrailList: Sendable {
     let known: [Known]
 
     public var trails: [Trail] { known.map(\.trail) }
+    public var count: Int { known.count }
 
     public func trail(_ id: String) -> Trail? { known.first { $0.trail.id == id }?.trail }
 
@@ -125,7 +126,7 @@ public struct TrailList: Sendable {
             .filter { $0.1 <= reach }.min { $0.1 < $1.1 }?.0
     }
 
-    private static func meters(from place: (latitude: Double, longitude: Double), to line: [RouteTrack.Place]) -> Double {
+    static func meters(from place: (latitude: Double, longitude: Double), to line: [RouteTrack.Place]) -> Double {
         guard let first = line.first else { return .infinity }
         let start = RouteTrack.Place(latitude: place.latitude, longitude: place.longitude, distance: 0, time: 0)
         var best = first.meters(toLatitude: place.latitude, longitude: place.longitude)

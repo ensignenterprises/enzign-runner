@@ -86,6 +86,11 @@ public struct Trail: Codable, Equatable, Identifiable, Sendable {
     /// Short ways off it, such as to a view.
     public var sidePlaces: [[RouteTrack.Place]] { (sides ?? []).map(Polyline.places) }
 
+    /// Meters from a place to the closest part of it.
+    public func away(fromLatitude latitude: Double, longitude: Double) -> Double {
+        TrailList.meters(from: (latitude, longitude), to: places)
+    }
+
     /// Its shape for a list, without a map.
     public var outline: RouteShape? { RouteShape.whole([places]) }
 

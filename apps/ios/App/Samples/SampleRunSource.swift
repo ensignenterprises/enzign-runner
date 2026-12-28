@@ -61,7 +61,8 @@ struct SampleRunSource: RunSource {
     private let samples: [Sample]
 
     /// Three outings, or months of them with the same few loops again and again.
-    init(hasMany: Bool = false) {
+    /// With `trails` there are also hikes along those.
+    init(hasMany: Bool = false, hikesAlong trails: [Trail] = []) {
         let now = Date.now
         func sample(_ outing: RunRecording, daysAgo: Double, slowdown: Double = 1, strain: Double = 0) -> Sample {
             // Warmest half a year ago.
@@ -75,7 +76,9 @@ struct SampleRunSource: RunSource {
         let long = Self.record(.run, Self.hilly, along: .long), short = Self.record(.run, lap, along: .short)
         let hike = Self.record(.hike, Self.mountain, along: .winding)
         guard hasMany else {
-            samples = [sample(long, daysAgo: 0), sample(hike, daysAgo: 1.2), sample(short, daysAgo: 2.1)]
+            let few = [sample(long, daysAgo: 0), sample(hike, daysAgo: 1.2), sample(short, daysAgo: 2.1)]
+            let hikes = trails.enumerated().map { sample(Self.hike(along: $0.element), daysAgo: 16 + 23 * Double($0.offset)) }
+            samples = few + hikes
             return
         }
         let threeLaps = Self.record(.run, lap + lap + lap, along: .short, laps: 3)
@@ -126,7 +129,14 @@ struct SampleRunSource: RunSource {
     func movement(of id: UUID) async throws -> RunRecording { try await recording(of: id) }
     func routeOnly(of id: UUID) async throws -> RunRecording { try await recording(of: id) }
 
-    private static func record(_ activity: Activity, _ legs: [Leg], along loop: SampleLoop, laps: Double = 1) -> RunRecording {
+    /// There and back, unless the trail comes back by itself.
+    private static func hike(along trail: Trail) -> RunRecording {
+        let way = SampleTrail(trail), half = way.length / 2, climb = (trail.climb ?? 0) / half
+        let there = Leg(meters: half, grade: climb, speed: 0.9, bpm: 132, burn: 8), back = Leg(meters: half, grade: -climb, speed: 1.2, bpm: 114, burn: 5.5)
+        return record(.hike, [there, back], along: way)
+    }
+
+    private static func record(_ activity: Activity, _ legs: [Leg], along loop: any SampleWay, laps: Double = 1) -> RunRecording {
         var run = RunRecording(activity: activity, startedAt: .now, elapsed: 0)
         let length = legs.reduce(0) { $0 + $1.meters }
         var time = 0.0, height = 40.0, total = 0.0, speed = legs[0].speed, bpm = 118.0
@@ -167,9 +177,33 @@ struct SampleRunSource: RunSource {
     }
 }
 
+/// Where someone is after a share of an outing, from 0 to 1.
+private protocol SampleWay {
+    func place(at share: Double) -> (latitude: Double, longitude: Double)
+}
+
+/// Along a trail from the app's sample files, there and back unless it is a loop.
+private struct SampleTrail: SampleWay {
+    private let places: [RouteTrack.Place]
+    private let isLoop: Bool
+    let length: Double
+
+    init(_ trail: Trail) {
+        (places, isLoop) = (trail.places, trail.isLoop)
+        length = (places.last?.distance ?? 0) * (isLoop ? 1 : 2)
+    }
+
+    func place(at share: Double) -> (latitude: Double, longitude: Double) {
+        let way = share * length, target = isLoop || way <= length / 2 ? way : length - way
+        let next = max(1, places.firstIndex { $0.distance >= target } ?? places.count - 1), a = places[next - 1], b = places[next]
+        let part = b.distance > a.distance ? (target - a.distance) / (b.distance - a.distance) : 0
+        return (a.latitude + (b.latitude - a.latitude) * part, a.longitude + (b.longitude - a.longitude) * part)
+    }
+}
+
 /// A smooth loop through a few corners. They are meters along the park, from
 /// south to north, and across it, from west to east.
-private struct SampleLoop {
+private struct SampleLoop: SampleWay {
     static let long = SampleLoop([
         (-1000, -370), (-700, -330), (-400, -375), (0, -355), (300, -375), (700, -370), (1000, -340), (1250, -300),
         (1450, -180), (1500, 20), (1430, 200), (1250, 310), (1000, 300), (700, 355), (350, 365), (50, 350),

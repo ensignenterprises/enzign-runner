@@ -27,7 +27,7 @@ final class TrailsModel {
         let file: URL
     }
 
-    /// What the search depends on.
+    /// What a search depends on.
     struct Query: Equatable {
         let filter: TrailFilter
         let showsSaved: Bool
@@ -36,27 +36,22 @@ final class TrailsModel {
         let revision: Int
     }
 
-    /// Covers the map of runs.
-    var isOpen = false
     var filter = TrailFilter(units: RunFormat.current.units)
+    /// Only the trails whose map is on the phone.
     var showsSaved = false
+    /// The map asks to go back and type a name.
+    var wantsSearch = false
     private(set) var catalog: TrailCatalog?
     private(set) var regions: [Region] = []
     private(set) var saved: [SavedTrail] = []
+    private(set) var favorites = FavoriteTrails()
+    /// The trails for the text and the filter, the closest first.
     private(set) var found: [TrailList.Found] = []
-    /// Made with the search, because it reads every trail's line.
-    private(set) var lines: [MapCanvas.Line] = []
-    private(set) var focus: [RouteTrack.Place] = []
-    /// The trail that was tapped on the map.
-    private(set) var spot: TrailList.Found?
-    /// The person moved the map, so it stays there and the list follows it.
-    private(set) var wasMoved = false
-    /// Where the map was left, for when it is opened again.
-    private(set) var camera: MapCanvas.Camera?
-    /// The list is about a place on the map, not about where the phone is.
-    var isElsewhere: Bool { wasMoved || center != nil }
-    /// Goes up when the map should frame the trails again.
-    private(set) var version = 0
+    /// Every trail on the phone, also saved ones and favorites whose region was
+    /// removed.
+    private(set) var list = TrailList(region: "", name: "", trails: [])
+    /// Goes up when the trails in a search may be others.
+    private(set) var revision = 0
     /// False until the lists on the phone are read.
     private(set) var isLoaded = false
     /// Shares from 0 to 1, by region or trail.
@@ -67,10 +62,11 @@ final class TrailsModel {
     private let source: any TrailSource
     private let listFolder: URL
     private let shelf: TrailShelf
-    private var all = TrailList(region: "", name: "", trails: [])
+    private let favoritesFile: FavoriteTrailsFile
+    private var hasFavorites = false
+    /// Only what is in the regions.
+    private var listed = TrailList(region: "", name: "", trails: [])
     private var regionOf: [String: String] = [:]
-    private var revision = 0
-    private var center: (latitude: Double, longitude: Double)?
     private var tasks: [String: Task<Void, Never>] = [:]
     /// Stays on the phone, and never includes a place.
     private let log = Logger(subsystem: "com.ensignenterprises.runner", category: "trails")
@@ -81,8 +77,10 @@ final class TrailsModel {
         self.whereabouts = whereabouts
         listFolder = folder.appending(path: "Lists", directoryHint: .isDirectory)
         shelf = TrailShelf(folder: folder.appending(path: "Saved", directoryHint: .isDirectory))
+        favoritesFile = FavoriteTrailsFile(url: folder.appending(path: "favorites.json", directoryHint: .notDirectory))
         shelf.tidy()
         saved = shelf.saved()
+        loadFavorites()
     }
 
     static func onThisPhone() -> TrailsModel {
@@ -91,8 +89,10 @@ final class TrailsModel {
 
     // MARK: Search
 
-    var query: Query {
-        let place = center ?? whereabouts.fix.map { ($0.latitude, $0.longitude) }
+    /// Around the phone.
+    var query: Query { query(near: whereabouts.fix.map { ($0.latitude, $0.longitude) }, for: filter) }
+
+    func query(near place: (latitude: Double, longitude: Double)?, for filter: TrailFilter) -> Query {
         // About 100 m, so that walking doesn't search again with every step.
         func rounded(_ degrees: Double) -> Double { (degrees * 1000).rounded() / 1000 }
         return Query(
@@ -112,87 +112,72 @@ final class TrailsModel {
     private func reload() async {
         reloads += 1
         let mine = reloads
-        let (regions, all, regionOf) = await Self.read(listFolder)
+        let (regions, listed, regionOf) = await Self.read(listFolder)
         // Another one began later, so it knows about more changes.
         guard mine == reloads else { return }
-        (self.regions, self.all, self.regionOf) = (regions, all, regionOf)
+        (self.regions, self.listed, self.regionOf) = (regions, listed, regionOf)
+        loadFavorites()
+        // Not saved yet: that waits for the next change to the favorites.
+        favorites.update(from: listed)
         isLoaded = true
         revision += 1
+        combine()
+    }
+
+    /// Adds what isn't in a region on the phone.
+    private func combine() {
+        let new = listed.adding(saved.map(\.trail) + favorites.all.map(\.trail))
+        if new.count != list.count { revision += 1 }
+        list = new
     }
 
     /// Cancel it when the query changes.
     func search(_ query: Query) async {
         guard isLoaded else { return }
-        let list = query.showsSaved ? TrailList(region: "", name: "", trails: saved.map(\.trail)) : all
-        let new = await Self.search(list, query)
-        guard !Task.isCancelled else { return }
-        let ids = Set(new.map(\.id))
-        found = new
-        if let spot, !ids.contains(spot.id) { self.spot = nil }
-        // A name can be anywhere, so the map goes there. Other choices keep the
-        // place that someone moved it to.
-        if query.filter.text != framed?.filter.text || query.showsSaved != framed?.showsSaved { wasMoved = false }
-        let isNew = query.filter != framed?.filter || query.showsSaved != framed?.showsSaved
-            || query.revision != framed?.revision || (framed?.latitude == nil && query.latitude != nil)
-        if isNew {
-            framed = query
-            version += 1
-        }
-        draw()
+        let new = await results(of: query)
+        if !Task.isCancelled { found = new }
     }
 
-    /// The search that the map was last framed for.
-    private var framed: Query?
-
-    private func draw() {
-        let nearest = found.prefix(filter.text.isEmpty ? 12 : 4)
-        focus = nearest.flatMap(\.trail.places)
-        let others = found.filter { $0.id != spot?.id }.map(\.trail.places)
-        lines = []
-        guard !found.isEmpty else { return }
-        if !others.isEmpty {
-            lines.append(MapCanvas.Line(parts: others, color: Theme.paper, width: 5))
-            lines.append(MapCanvas.Line(parts: others, color: spot == nil ? Theme.ink : Theme.lineStrong, width: 2.5))
-        }
-        if let spot {
-            lines.append(MapCanvas.Line(parts: [spot.trail.places], color: Theme.paper, width: 8))
-            lines.append(MapCanvas.Line(parts: [spot.trail.places], color: Theme.ink))
-        }
-    }
-
-    func moved() {
-        if !wasMoved { wasMoved = true }
-    }
-
-    /// The map came to rest somewhere else. While searching for a name, the
-    /// place doesn't matter.
-    func settled(latitude: Double, longitude: Double, camera: MapCanvas.Camera) {
-        guard wasMoved else { return }
-        center = (latitude, longitude)
-        self.camera = camera
-    }
-
-    /// Back to the trails around the phone.
-    func showNearMe() {
-        (center, wasMoved, spot, framed) = (nil, false, nil, nil)
-        version += 1
-        draw()
-    }
-
-    func tap(latitude: Double, longitude: Double, reach: Double) {
-        spot = TrailList.nearest(latitude: latitude, longitude: longitude, within: reach, among: found)
-        draw()
-    }
-
-    func showAll() {
-        spot = nil
-        draw()
+    func results(of query: Query) async -> [TrailList.Found] {
+        await Self.search(query.showsSaved ? TrailList(region: "", name: "", trails: saved.map(\.trail)) : list, query)
     }
 
     // MARK: One trail
 
-    func trail(_ id: String) -> Trail? { saved(id)?.trail ?? all.trail(id) }
+    /// The saved map goes with the trail as it was then.
+    func trail(_ id: String) -> Trail? { saved(id)?.trail ?? list.trail(id) }
     func saved(_ id: String) -> SavedTrail? { saved.first { $0.id == id } }
+
+    // MARK: Favorites
+
+    /// Adds a trail or takes it out. Nothing changes when it can't be saved.
+    func toggleFavorite(_ trail: Trail) {
+        loadFavorites()
+        guard hasFavorites, let region = region(of: trail) else { return }
+        var changed = favorites
+        changed.toggle(trail, region: region)
+        do {
+            try favoritesFile.save(changed)
+            favorites = changed
+            combine()
+        } catch {
+            log.error("Saving favorites failed: \((error as NSError).code)")
+        }
+    }
+
+    private func loadFavorites() {
+        guard !hasFavorites else { return }
+        do {
+            favorites = try favoritesFile.load()
+            hasFavorites = true
+        } catch {
+            log.error("Loading favorites failed: \((error as NSError).code)")
+        }
+    }
+
+    private func region(of trail: Trail) -> String? {
+        regionOf[trail.id] ?? saved(trail.id)?.region ?? favorites.region(of: trail.id)
+    }
 
     // MARK: Downloads
 
@@ -237,7 +222,7 @@ final class TrailsModel {
 
     /// Saves the map around a trail. It takes a few megabytes.
     func save(_ trail: Trail) {
-        let id = trail.id, region = regionOf[id] ?? saved(id)?.region
+        let id = trail.id, region = region(of: trail)
         run(id, "Saving a trail") { [source, shelf] in
             if self.catalog == nil { self.catalog = try TrailCatalog(data: await source.catalog()) }
             guard let region = region.flatMap({ self.catalog?.region($0) }) else { throw CocoaError(.fileNoSuchFile) }
@@ -266,6 +251,7 @@ final class TrailsModel {
     private func savedChanged() {
         saved = shelf.saved()
         if showsSaved { revision += 1 }
+        combine()
     }
 
     private func run(_ id: String, _ what: String, _ work: @escaping @MainActor () async throws -> Void) {

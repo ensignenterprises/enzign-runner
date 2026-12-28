@@ -16,6 +16,8 @@ public struct FavoriteTrails: Codable, Equatable, Sendable {
 
     public func contains(_ id: String) -> Bool { all.contains { $0.trail.id == id } }
 
+    public func region(of id: String) -> String? { all.first { $0.trail.id == id }?.region }
+
     /// Adds a trail, or takes it out when it is there.
     public mutating func toggle(_ trail: Trail, region: String) {
         if contains(trail.id) {

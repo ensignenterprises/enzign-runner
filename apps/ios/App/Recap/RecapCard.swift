@@ -10,6 +10,7 @@ struct RecapCard: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             HStack(spacing: 12) {
+                if picture.activity == .hike { Icon(Activity.hike.icon, size: 24).foregroundStyle(Theme.muted) }
                 Text(picture.title).font(Theme.serif(.title3)).frame(maxWidth: .infinity, alignment: .leading)
                 if let outline = picture.outline {
                     RouteView(shape: outline.shape).foregroundStyle(Theme.muted).frame(width: 56, height: 56)
@@ -24,7 +25,7 @@ struct RecapCard: View {
             PeriodBars(
                 period: picture.period, bars: picture.bars, current: picture.current, format: format, height: 120
             )
-            PeriodFigures(count: picture.count, climb: picture.climb, time: picture.time, format: format)
+            PeriodFigures(activity: picture.activity, count: picture.count, climb: picture.climb, time: picture.time, format: format)
             if let best = picture.best { row(best) }
             Text("Enzign Runner").font(Theme.serif(.footnote)).foregroundStyle(Theme.muted).padding(.top, 4)
         }

@@ -49,7 +49,7 @@ struct TrailMap: UIViewRepresentable {
         map.delegate = nil
     }
 
-    private static func style(for saved: SavedTrail, dimsTrail: Bool) -> String {
+    static func style(for saved: SavedTrail, dimsTrail: Bool) -> String {
         guard let file = Bundle.main.url(forResource: "TrailMap", withExtension: "json"), let template = try? Data(contentsOf: file),
               let letters = Bundle.main.url(forResource: "Letters", withExtension: nil),
               let style = try? TrailStyle.json(template, for: saved, fonts: letters, dimsTrail: dimsTrail) else {

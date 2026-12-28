@@ -1,8 +1,9 @@
 import RunnerCore
 import SwiftUI
 
-/// The newest run, what all runs add up to, and the list.
-struct ActivityView: View {
+/// The newest run, what all runs add up to, and the list. Hikes have a page of
+/// their own.
+struct RunningView: View {
     let model: ActivityModel
     let history: HistoryModel
     @Binding var period: Period
@@ -22,18 +23,19 @@ struct ActivityView: View {
         case .failed:
             EmptyStateView(icon: "rotate-cw", action: "Try again", isMain: false) { Task { await refresh() } }
         case .ready:
-            if let newest = model.runs.first {
-                list(newest)
+            let runs = model.runs.filter { $0.activity == .run }
+            if let newest = runs.first {
+                list(newest, before: runs.dropFirst())
             } else {
                 // Health never says whether access was refused, so offer the place to check.
-                EmptyStateView(icon: "footprints", action: "Open Health", text: "No runs or hikes", isMain: false) {
+                EmptyStateView(icon: Activity.run.icon, action: "Open Health", text: "No runs", isMain: false) {
                     if let url = URL(string: "x-apple-health://") { UIApplication.shared.open(url) }
                 }
             }
         }
     }
 
-    private func list(_ newest: HealthRun) -> some View {
+    private func list(_ newest: HealthRun, before older: ArraySlice<HealthRun>) -> some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 20) {
                 NavigationLink(value: Page.run(newest)) {
@@ -44,9 +46,9 @@ struct ActivityView: View {
                 }
                 .buttonStyle(.plain)
                 .task(id: newest.id) { await model.appeared(newest) }
-                HomeSummary(model: history, format: format, period: $period)
+                HomeSummary(model: history, format: format, activity: .run, period: $period)
                 LazyVStack(spacing: 0) {
-                    ForEach(model.runs.dropFirst()) { run in
+                    ForEach(older) { run in
                         NavigationLink(value: Page.run(run)) {
                             RunRow(run: run, outline: model.outlines[run.id], format: format)
                         }

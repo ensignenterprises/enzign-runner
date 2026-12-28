@@ -17,6 +17,16 @@ extension XCTestCase {
         XCTAssertFalse(reading.exists)
     }
 
+    /// The other page of the first screen.
+    @MainActor func openHiking(in app: XCUIApplication) {
+        let tab = app.buttons["Hiking"]
+        // Health can take a while to start on a new simulator.
+        XCTAssertTrue(tab.waitForExistence(timeout: 120))
+        tab.tap()
+        XCTAssertTrue(tab.isSelected)
+        XCTAssertTrue(app.textFields["Trail or park"].waitForExistence(timeout: 10))
+    }
+
     /// While a replay plays, a tap can take a moment to show.
     @MainActor func waitUntil(_ what: String, _ isTrue: () -> Bool) {
         for _ in 0..<20 where !isTrue() { usleep(500_000) }
