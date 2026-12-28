@@ -28,8 +28,14 @@ struct TrailWeather: View {
             }
             .frame(maxWidth: .infinity, alignment: .leading)
         }
-        // Also when the app comes back, such as in the morning.
-        .task(id: scenePhase) { if scenePhase == .active { await model.load(trail) } }
+        // Also when the app comes back, such as in the morning. A page that
+        // stays open must not miss a new alert.
+        .task(id: scenePhase) {
+            while scenePhase == .active, !Task.isCancelled {
+                await model.load(trail)
+                try? await Task.sleep(for: .seconds(300))
+            }
+        }
     }
 
     @ViewBuilder private func alerts(_ alerts: [TrailForecast.Alert]?, at now: Date, _ zone: TimeZone) -> some View {

@@ -74,7 +74,7 @@ final class ForecastModel {
         ForecastModel(source: WebForecastSource(), file: .privateFolder("Trails").appending(path: "weather.json", directoryHint: .notDirectory))
     }
 
-    /// Reads it when there is none, or an old one. Call it only for a trail
+    /// Reads it when there is none, or one of over half an hour. Call it only for a trail
     /// that is open, never for a list.
     func load(_ trail: Trail) async {
         guard forecasts[trail.id]?.isOld(at: .now) ?? true, let place = trail.forecastPlace else { return }

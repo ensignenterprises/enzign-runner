@@ -108,6 +108,9 @@ private func forecast(_ hours: [TrailForecast.Hour], readAt: Date = monday, aler
         #expect(try place([1000, 1500, 2000]) == 45.13)
         #expect(try place([1000, 2000, 1500]) == 45.07)
         #expect(try place([]) == 45.07)
+        // A straight trail over a hill has no point at the top.
+        let straight = Trail(id: "b", name: "B", area: nil, isLoop: false, heights: [1000, 2000, 1000], line: [line[0], line[10]])
+        #expect(straight.forecastPlace?.latitude == 45.07)
     }
 
     @Test func keepsTheLastOnes() throws {

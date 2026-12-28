@@ -15,6 +15,13 @@ public struct TrailForecast: Codable, Equatable, Sendable {
         public let chance: Double?
         /// Meters per second, the most when it is a range.
         public let wind: Double?
+
+        public init(
+            start: Date, end: Date, isDay: Bool, temperature: Double, condition: Weather.Condition?, chance: Double?, wind: Double?
+        ) {
+            (self.start, self.end, self.isDay, self.temperature) = (start, end, isDay, temperature)
+            (self.condition, self.chance, self.wind) = (condition, chance, wind)
+        }
     }
 
     /// What is left of a day, in the trail's time zone.
@@ -34,6 +41,8 @@ public struct TrailForecast: Codable, Equatable, Sendable {
         public let event: String
         public let start: Date?
         public let end: Date?
+
+        public init(event: String, start: Date?, end: Date?) { (self.event, self.start, self.end) = (event, start, end) }
     }
 
     public let hours: [Hour]
@@ -94,9 +103,12 @@ extension Trail {
         guard let last = line.last else { return nil }
         var place = line[line.count / 2]
         if heights.count > 1, let top = heights.indices.max(by: { heights[$0] < heights[$1] }) {
-            // The heights are evenly spaced along the line.
+            // The heights are evenly spaced along the line. Its points are not:
+            // a straight part has only its ends.
             let along = last.distance * Double(top) / Double(heights.count - 1)
-            place = line.min { abs($0.distance - along) < abs($1.distance - along) } ?? place
+            if let (a, b) = zip(line, line.dropFirst()).first(where: { $1.distance >= along }), b.distance > a.distance {
+                place = a.moved((along - a.distance) / (b.distance - a.distance), towards: b)
+            }
         }
         return ((place.latitude * 100).rounded() / 100, (place.longitude * 100).rounded() / 100)
     }
