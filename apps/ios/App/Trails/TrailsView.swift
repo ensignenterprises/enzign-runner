@@ -42,7 +42,7 @@ struct TrailsView: View {
         HStack(spacing: 8) {
             MapToggle(icon: "signpost", label: "Trails", isOn: true) { model.isOpen = false }
             if hasTrails {
-                MapToggle(icon: "search", label: "Search", isOn: isSearching) { toggleSearch() }
+                MapToggle(icon: "search", label: isSearching ? "End search" : "Search", isOn: isSearching) { toggleSearch() }
                 MapToggle(icon: "funnel", label: "Filter", isOn: model.filter.isOn) { showsFilter = true }
                 Spacer(minLength: 0)
                 if model.wasMoved, model.whereabouts.fix != nil {

@@ -58,14 +58,17 @@ struct TrailRow: View {
                 .foregroundStyle(Theme.muted)
                 .frame(width: 28, height: 28)
             VStack(alignment: .leading, spacing: 4) {
-                Text(trail.name).font(Theme.serif(.title3)).lineLimit(2)
-                if let area = trail.area { Text(area).foregroundStyle(Theme.muted).lineLimit(1) }
+                HStack(alignment: .top, spacing: 12) {
+                    Text(trail.name).font(Theme.serif(.title3)).lineLimit(2)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    if let away = found.away { Figure(icon: "navigation", label: "Away", value: format.total(away)).fixedSize() }
+                }
+                HStack(spacing: 12) {
+                    if let area = trail.area { Text(area).foregroundStyle(Theme.muted).lineLimit(1) }
+                    Spacer(minLength: 0)
+                    if isSaved { Icon("download", size: 16) }
+                }
                 TrailFigures(trail: trail, format: format)
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            VStack(alignment: .trailing, spacing: 4) {
-                if let away = found.away { Figure(icon: "navigation", label: "Away", value: format.total(away)).fixedSize() }
-                if isSaved { Icon("download", size: 16).foregroundStyle(Theme.ink) }
             }
         }
         .font(.subheadline)
