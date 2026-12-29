@@ -313,6 +313,13 @@ class Publishing(unittest.TestCase):
         self.assertEqual([one["trails"]["name"] for one in publish.merged(there, here)], ["a1", "m3", "v2"])
         self.assertEqual(publish.merged([], here[:1]), here[:1])
 
+    def test_notices_when_many_trails_are_gone(self):
+        def state(name, count):
+            return {"id": f"us/{name.lower()}", "name": name, "count": count}
+        there = [state("Maine", 1000), state("Vermont", 1000)]
+        self.assertEqual(publish.shrunk(there, [state("Maine", 900), state("Alaska", 1)]), [])
+        self.assertEqual(publish.shrunk(there, [state("Maine", 1100), state("Vermont", 899)]), ["Vermont would go from 1000 to 899 trails"])
+
 
 if __name__ == "__main__":
     unittest.main()

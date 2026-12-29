@@ -1,0 +1,82 @@
+# Makes the trail lists and maps again when a hike or the trail tools change, and
+# puts them in the `trail-maps` release, where the app downloads them.
+name: trail-maps
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - trails/**
+      - tools/trails/**
+      - .github/workflows/trail-maps.yml
+      - "!**/README.md"
+      - "!tools/trails/test_trails.py"
+  workflow_dispatch:
+    inputs:
+      state:
+        description: A new state by its path on download.geofabrik.de, such as north-america/us/idaho. Empty makes all published ones again.
+        type: string
+      fewer:
+        description: Publish even if many trails are gone
+        type: boolean
+
+# GitHub keeps only the newest waiting run and drops the others. That is fine,
+# because each one makes every state from the newest files.
+concurrency:
+  group: ${{ github.workflow }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+env:
+  RELEASE: https://github.com/${{ github.repository }}/releases/download/trail-maps
+
+jobs:
+  publish:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    permissions:
+      contents: write # to the release
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: python3 -m unittest discover tools/trails
+      # A hike that doesn't follow mapped paths stops it here, and the app keeps the lists it has.
+      - name: Make the lists and maps
+        env:
+          STATE: ${{ inputs.state }}
+        run: |
+          set -o pipefail
+          states=$STATE
+          [ -n "$states" ] || states=$(curl -fsSL --retry 3 "$RELEASE/catalog.json" | jq -er '.regions[].id | "north-america/" + .')
+          while read -r state; do
+            tools/trails/build.py "$state" </dev/null
+          done <<<"$states"
+      - name: Publish them
+        env:
+          GH_TOKEN: ${{ github.token }}
+          FEWER: ${{ inputs.fewer }}
+        run: |
+          if [ "$FEWER" = true ]; then tools/trails/publish.py --fewer; else tools/trails/publish.py; fi
+      - name: Check that the app can download them
+        run: |
+          set -o pipefail
+          # GitHub can hand out the old catalog for a short time.
+          for _ in {1..10}; do
+            catalog=$(curl -fsSL --retry 3 "$RELEASE/catalog.json")
+            fresh=true
+            for file in out/trails/release/*.region.json; do
+              jq -e --slurpfile made "$file" 'any(.regions[]; .id == $made[0].id and .made == $made[0].made)' <<<"$catalog" >/dev/null || fresh=false
+            done
+            [ "$fresh" = false ] || break
+            sleep 30
+          done
+          [ "$fresh" = true ] || { echo "::error::The catalog is still the old one"; exit 1; }
+          jq -er '.regions[] | .trails, .map | "\(.bytes) \(.name)"' <<<"$catalog" | while read -r bytes name; do
+            size=$(curl -fsSIL --retry 3 -o /dev/null -w '%header{content-length}' "$RELEASE/$name")
+            [ "$size" = "$bytes" ] || { echo "::error::$name has $size bytes, not $bytes"; exit 1; }
+            echo "$name is there"
+          done
