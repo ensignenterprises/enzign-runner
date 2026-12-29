@@ -6,6 +6,7 @@ import SwiftUI
 struct RunningView: View {
     let model: ActivityModel
     let history: HistoryModel
+    let friends: FriendsModel
     @Binding var period: Period
     private let format = RunFormat.current
 
@@ -46,6 +47,7 @@ struct RunningView: View {
                 }
                 .buttonStyle(.plain)
                 .task(id: newest.id) { await model.appeared(newest) }
+                if !friends.book.outings.isEmpty { FriendsRow(people: friends.book.people) }
                 HomeSummary(model: history, format: format, activity: .run, period: $period)
                 LazyVStack(spacing: 0) {
                     ForEach(older) { run in

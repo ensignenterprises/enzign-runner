@@ -56,6 +56,15 @@ extension XCTestCase {
         XCTAssertTrue(wait(10, until: isTrue), what)
     }
 
+    /// Apple's own sheet. It has another name in some versions of iOS, and the
+    /// first one on a new simulator takes a while.
+    @MainActor func waitForShareSheet(in app: XCUIApplication) {
+        let isOpen = wait(40) {
+            app.otherElements["ActivityListView"].exists || app.navigationBars["UIActivityContentView"].exists || app.collectionViews.firstMatch.exists
+        }
+        XCTAssertTrue(isOpen, "The share sheet didn't open")
+    }
+
     /// Stops asking once it is true, because every question keeps the app busy.
     @MainActor func wait(_ seconds: Int, until isTrue: () -> Bool) -> Bool {
         for _ in 0..<seconds * 2 {

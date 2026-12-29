@@ -53,7 +53,7 @@ final class FlowTests: XCTestCase {
         XCTAssertFalse(weather.isSelected)
         save("6-share-without-weather")
         app.buttons["Send"].tap()
-        sleep(2)
+        waitForShareSheet(in: app)
         save("7-send")
     }
 

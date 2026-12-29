@@ -6,15 +6,19 @@ for what's next.
 
 ## Rules
 
-1. **We never upload runs.** No account, server, analytics, ads or remote
-   logging. A run leaves the phone only when its owner shares it. Apple Maps,
-   and OpenFreeMap on Android, sees the area on screen, so load a map only on a screen that shows one, and
+1. **We never get anyone's runs. People choose what each friend or group
+   sees.** No account, server of ours, analytics, ads or remote logging. A run
+   leaves the phone only when its owner sends it, or for a group they joined,
+   which runs on a member's own computer. Apple Maps, and OpenFreeMap on Android,
+   sees the area on screen, so load a map only on a screen that shows one, and
    never in a list. Trail downloads show GitHub and the elevation host which
    region or trail someone saves, so search on the phone and download only when
    asked. The National Weather Service sees about where an opened trail is, so
    ask it only on that trail's page, and never for where the phone is.
-2. **Shared runs never show where someone lives.** Shared output has no
-   coordinates, and the route near the start and finish is removed.
+2. **Shared runs never show where someone lives.** Pictures and texts have no
+   coordinates. Only `SharedOuting` may have a map, when its owner chose it. The
+   route near the start and finish is removed, and the numbers leave it out too.
+   See [the format](docs/shared-outings.md).
 3. **Say what is estimated.** Never show an estimate as a measurement.
 4. **No real runs in the repo,** including tests, issues and screenshots. Tests
    build synthetic runs.
@@ -27,7 +31,7 @@ for what's next.
 
 | Path | Contents |
 | --- | --- |
-| `apps/ios/RunnerKit/Sources/RunnerCore` | Analysis, map, history and sharing logic. Foundation only, so it builds and tests on Linux. `Map` holds real coordinates, so nothing in it may reach `Sharing`. |
+| `apps/ios/RunnerKit/Sources/RunnerCore` | Analysis, map, history and sharing logic. Foundation only, so it builds and tests on Linux. `Map` holds real coordinates, so nothing in it may reach `Sharing`. `Friends` is what people send each other, and the only way out for a map. |
 | `apps/ios/RunnerKit/Sources/RunnerHealth` | Reads runs from Apple Health. Keep it thin; logic belongs in `RunnerCore`. |
 | `apps/ios/App` | The iPhone app (SwiftUI), one folder per screen. `Design` holds colors and shared parts; `Samples` holds made-up runs for debug builds. |
 | `apps/ios/UITests` | Walks through the app and saves screenshots, which CI keeps as `screens`. |

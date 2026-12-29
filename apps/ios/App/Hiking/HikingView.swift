@@ -9,6 +9,7 @@ struct HikingView: View {
     let hikes: HikesModel
     let history: HistoryModel
     let activity: ActivityModel
+    let friends: FriendsModel
     @State private var shelf = Shelf.recent
     @State private var showsFilter = false
     @State private var showsRegions = false
@@ -36,6 +37,7 @@ struct HikingView: View {
                         Figure(icon: "hash", label: "Trails", value: count).frame(minHeight: 44)
                     } else {
                         shelves
+                        if !friends.book.outings.isEmpty { FriendsRow(people: friends.book.people).padding(.top, 16) }
                         nearbyHeader
                     }
                     rows

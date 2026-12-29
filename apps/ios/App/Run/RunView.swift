@@ -14,6 +14,9 @@ struct RunView: View {
     let hidesEnds: Bool
     @State private var model = RunModel()
     @State private var isSharing = false
+    @Environment(FriendsModel.self) private var friends
+    @Environment(HikesModel.self) private var hikes
+    @Environment(TrailsModel.self) private var trails
     private let format = RunFormat.current
 
     var body: some View {
@@ -27,7 +30,13 @@ struct RunView: View {
                 }
             case .ready(let loaded):
                 RunDetails(loaded: loaded, run: run, trail: trail, history: history, format: format, effort: effort, hidesEnds: hidesEnds)
-                    .navigationDestination(isPresented: $isSharing) { ShareView(loaded: loaded, format: format) }
+                    .navigationDestination(isPresented: $isSharing) {
+                        ShareView(
+                            copies: history.history.copies(of: run), loaded: loaded, trail: sharedTrail,
+                            races: distances { history.isRace(run, over: $0) }, wrong: distances { history.isRejected(run, over: $0) },
+                            friends: friends, format: format
+                        )
+                    }
                     .toolbar {
                         if run.activity == .hike, loaded.map != nil {
                             RoundBarItem {
@@ -46,6 +55,16 @@ struct RunView: View {
         .navigationBarTitleDisplayMode(.inline)
         .task { await model.load(run.id, from: source) }
     }
+
+    /// The trail, if others may see it. A friend's file can be a recording that
+    /// begins at their door, so it is never passed on.
+    private var sharedTrail: Trail? {
+        let counted = history.history.copies(of: run).first ?? run
+        guard let trail = hikes.trails[counted.id] else { return nil }
+        return OwnHikes.isOwn(trail.id) && trails.own.hike(trail.id)?.isMine != true ? nil : trail
+    }
+
+    private func distances(where isTrue: (Double) -> Bool) -> Set<Double> { Set(BestEffort.distances.filter(isTrue)) }
 
     /// The map takes the place of the title, so the page shows the date itself.
     private var title: Text {

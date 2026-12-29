@@ -84,6 +84,8 @@ final class HistoryModel {
         choices.isRace(history.copies(of: run), over: distance)
     }
 
+    func isRejected(_ run: HealthRun, over distance: Double) -> Bool { choices.isRejected(history.copies(of: run), over: distance) }
+
     func mark(_ run: HealthRun, over distance: Double, asRace isRace: Bool) {
         change { $0.mark(history.copies(of: run), over: distance, asRace: isRace) }
     }
@@ -198,6 +200,22 @@ final class HistoryModel {
             trails.updateValue(list.trail(along: track.lines), forKey: id)
         }
         return trails
+    }
+
+    /// The best time of some hikes over a whole trail. Nil when none went all
+    /// the way.
+    func bestTime(on trail: Trail, of hikes: [HealthRun]) async -> OwnTrailTime? {
+        let times = await Self.times(on: trail, of: hikes, from: index)
+        return hikes.compactMap { hike in times[hike.id].map { OwnTrailTime(hike: hike, seconds: $0) } }.min { $0.seconds < $1.seconds }
+    }
+
+    private nonisolated static func times(on trail: Trail, of hikes: [HealthRun], from index: RunIndex) async -> [UUID: Double] {
+        var times: [UUID: Double] = [:]
+        for (id, track) in await index.routes(of: hikes, hidingEnds: false) {
+            guard !Task.isCancelled else { break }
+            times[id] = trail.bestTime(along: track.lines)
+        }
+        return times
     }
 
     // MARK: The map

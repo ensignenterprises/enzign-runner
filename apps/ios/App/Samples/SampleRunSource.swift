@@ -62,14 +62,15 @@ struct SampleRunSource: RunSource {
 
     /// Three outings, or months of them with the same few loops again and again.
     /// With `trails` there are also hikes along those.
-    init(hasMany: Bool = false, hikesAlong trails: [Trail] = []) {
+    /// A larger `pace` is slower.
+    init(hasMany: Bool = false, hikesAlong trails: [Trail] = [], pace: Double = 1) {
         let now = Date.now
         func sample(_ outing: RunRecording, daysAgo: Double, slowdown: Double = 1, strain: Double = 0) -> Sample {
             // Warmest half a year ago.
             var weather = outing.weather
             weather?.temperature = 18 - 6 * cos(daysAgo / 58)
             return Sample(
-                outing: outing, startedAt: now - 3600 - daysAgo * 86_400, slowdown: slowdown, strain: strain, weather: weather
+                outing: outing, startedAt: now - 3600 - daysAgo * 86_400, slowdown: slowdown * pace, strain: strain, weather: weather
             )
         }
         let lap = Array(Self.hilly.prefix(4))
@@ -104,6 +105,9 @@ struct SampleRunSource: RunSource {
         let brief = sample(Self.record(.run, [easy], along: SampleLoop.short, laps: 0.1), daysAgo: 411)
         samples = recent + earlier + old + [brief]
     }
+
+    /// All of them at once, for what friends send.
+    func everything() -> [RunRecording] { samples.map(\.recording) }
 
     func needsAccess() async throws -> Bool { false }
     func requestAccess() async throws {}

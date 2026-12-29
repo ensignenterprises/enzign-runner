@@ -24,14 +24,11 @@ struct SharedPicture: Transferable {
 
 struct SendButton: View {
     let picture: SharedPicture
-    /// Words to go with the picture.
-    var message: String?
     var size: CGFloat = 52
 
     var body: some View {
         ShareLink(
-            item: picture, message: message.map { Text($0) },
-            preview: SharePreview("Enzign Runner", image: picture.image)
+            item: picture, preview: SharePreview("Enzign Runner", image: picture.image)
         ) {
             MainCircle(icon: "send", size: size)
         }
