@@ -36,10 +36,31 @@ struct RankRow: View {
     var share: Double?
 
     var body: some View {
-        VStack(spacing: 0) {
-            row
-            if let share { Meter(share: share).padding(.leading, 72).padding(.bottom, 12) }
+        // The bar begins below the name, whatever the size of the text.
+        Grid(horizontalSpacing: 12, verticalSpacing: 0) {
+            GridRow {
+                Text(verbatim: "\(rank)").foregroundStyle(Theme.muted).frame(minWidth: 16)
+                Avatar(name, isMe: isMe).padding(.vertical, 4).frame(minHeight: 52)
+                HStack(spacing: 12) {
+                    VStack(alignment: .leading, spacing: 0) {
+                        Text(name).lineLimit(1)
+                        if let detail { Text(detail).font(.footnote).foregroundStyle(Theme.muted) }
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    Text(value).fixedSize()
+                }
+            }
+            if let share {
+                GridRow {
+                    Color.clear.gridCellUnsizedAxes([.horizontal, .vertical])
+                    Color.clear.gridCellUnsizedAxes([.horizontal, .vertical])
+                    Meter(share: share)
+                }
+            }
         }
+        .monospacedDigit()
+        .foregroundStyle(Theme.ink)
+        .padding(.bottom, share == nil ? 0 : 12)
         .padding(.horizontal, 12)
         .background(isMe ? Theme.surface : .clear, in: .rect(cornerRadius: 10))
         .padding(.horizontal, -12)
@@ -48,22 +69,6 @@ struct RankRow: View {
         .accessibilityLabel("\(rank), \(name)")
         .accessibilityValue([spoken, detail].compactMap { $0 }.joined(separator: ", "))
         .accessibilityIdentifier("rank")
-    }
-
-    private var row: some View {
-        HStack(spacing: 12) {
-            Text(verbatim: "\(rank)").foregroundStyle(Theme.muted).frame(minWidth: 16)
-            Avatar(name, isMe: isMe)
-            VStack(alignment: .leading, spacing: 0) {
-                Text(name).lineLimit(1)
-                if let detail { Text(detail).font(.footnote).foregroundStyle(Theme.muted) }
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            Text(value).fixedSize()
-        }
-        .monospacedDigit()
-        .foregroundStyle(Theme.ink)
-        .frame(minHeight: 52)
     }
 }
 

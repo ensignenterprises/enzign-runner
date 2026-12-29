@@ -156,7 +156,7 @@ struct GroupShareView: View {
             Icon(icon)
             Text(name)
             Spacer(minLength: 8)
-            Text(value)
+            Text(value).multilineTextAlignment(.trailing)
         }
         .foregroundStyle(Theme.muted)
         .frame(minHeight: 48)

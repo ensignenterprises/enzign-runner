@@ -152,6 +152,7 @@ final class TrailTests: XCTestCase {
         openHiking(in: app)
         // They come above the button, and move it away from the finger.
         XCTAssertTrue(app.buttons["recent hike"].firstMatch.waitForExistence(timeout: 60), "No hike was read")
+        waitForReading(app)
         let download = app.buttons["Download New Hampshire"], row = rows(in: app).firstMatch
         for _ in 0..<4 where !(download.exists && download.isHittable) { app.swipeUp() }
         download.tap()
