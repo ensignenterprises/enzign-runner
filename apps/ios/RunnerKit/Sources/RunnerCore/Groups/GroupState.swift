@@ -1,0 +1,216 @@
+import Foundation
+
+/// One group, as this phone knows it: who is in it, what each member should have
+/// of the owner's outings, and what the others sent.
+public struct GroupState: Codable, Equatable, Identifiable, Sendable {
+    public struct Member: Codable, Equatable, Identifiable, Sendable {
+        public let id: UUID
+        public var name: String
+        /// The key that was seen first. Letters are locked with it.
+        public var box: Data
+        public var isHost: Bool
+        /// The owner hasn't seen yet that this one came, or has another key now.
+        public var isNew: Bool
+    }
+
+    /// What someone is sent of runs and of hikes. The time comes with everything
+    /// that is sent at all.
+    public struct Choice: Codable, Equatable, Sendable {
+        /// Nil sends nothing.
+        public var run: ShareChoice?
+        public var hike: ShareChoice?
+
+        public init(run: ShareChoice? = .usual(.run), hike: ShareChoice? = .usual(.hike)) { (self.run, self.hike) = (run, hike) }
+
+        public subscript(activity: Activity) -> ShareChoice? {
+            get { activity == .hike ? hike : run }
+            set { if activity == .hike { hike = newValue } else { run = newValue } }
+        }
+    }
+
+    /// How far a member is with one outing.
+    private struct Sent: Codable, Equatable, Sendable {
+        var revision: UInt64
+        /// What they have. Nil when nobody knows, such as when no answer came.
+        var has: String?
+    }
+
+    public let id: UUID
+    public var name: String
+    public let address: String
+    /// This phone's owner.
+    public let me: UUID
+    /// The first day whose outings are sent. Everything before stays here.
+    public let since: String
+    public private(set) var isIn = false
+    public private(set) var isHost = false
+    public private(set) var members: [Member] = []
+    /// For everybody without a choice of their own.
+    public var choice = Choice()
+    public private(set) var ownChoices: [UUID: Choice] = [:]
+
+    private var sent: [UUID: [UUID: Sent]] = [:]
+    /// The last revision that counted, by sender and outing. It outlives both.
+    private var read: [UUID: [UUID: UInt64]] = [:]
+    public private(set) var outings: [SharedOuting] = []
+    /// The last box this phone is done with.
+    public private(set) var lastBox: UInt64 = 0
+
+    public init(id: UUID, name: String, address: String, me: UUID, since: String) {
+        (self.id, self.name, self.address, self.me, self.since) = (id, name, address, me, since)
+    }
+
+    // MARK: Members
+
+    public func member(_ id: UUID) -> Member? { members.first { $0.id == id } }
+    public var others: [Member] { members.filter { $0.id != me } }
+
+    /// Takes the list from the server. Cards that aren't right are left out
+    /// before.
+    public mutating func update(name: String, isIn: Bool, members new: [(card: GroupCard, isHost: Bool)]) {
+        self.name = name
+        // Before the first look, nobody is news.
+        let isFirst = !self.isIn
+        self.isIn = isIn
+        guard isIn else { return }
+        isHost = new.contains { $0.card.id == me && $0.isHost }
+        members = new.map { card, isHost in
+            let known = member(card.id), hasNewKey = known.map { $0.box != card.box } ?? false
+            // Someone with another key has to get everything again, locked with it.
+            if hasNewKey { sent[card.id] = sent[card.id]?.mapValues { Sent(revision: $0.revision, has: nil) } }
+            return Member(
+                id: card.id, name: card.name, box: card.box, isHost: isHost,
+                isNew: card.id != me && (hasNewKey || (known?.isNew ?? !isFirst))
+            )
+        }
+        let ids = Set(new.map(\.card.id))
+        outings.removeAll { !ids.contains($0.by.id) }
+        // The server forgot what they had. The revisions stay.
+        for id in sent.keys where !ids.contains(id) { sent[id] = sent[id]?.mapValues { Sent(revision: $0.revision, has: nil) } }
+        for index in outings.indices { if let name = member(outings[index].by.id)?.name { outings[index].by.name = name } }
+    }
+
+    /// The owner saw who is new.
+    public mutating func markSeen() { for index in members.indices { members[index].isNew = false } }
+
+    // MARK: Choices
+
+    public func choice(for member: UUID) -> Choice { ownChoices[member] ?? choice }
+    /// Nil takes the group's again.
+    public mutating func choose(_ choice: Choice?, for member: UUID) { ownChoices[member] = choice }
+
+    /// Whether anybody gets a map of this activity. All get the numbers of that
+    /// map then, because two versions would tell what is hidden.
+    public func showsMap(_ activity: Activity) -> Bool { others.contains { choice(for: $0.id)[activity]?.map == true } }
+
+    // MARK: Sending
+
+    /// One thing to send, to make what a member has the same as what they should.
+    public struct Task: Equatable, Sendable {
+        public let member: UUID
+        public let outing: UUID
+        /// Nil takes it back.
+        public let content: SharedOuting?
+        fileprivate let mark: String
+    }
+
+    /// Nobody has it.
+    private static let nothing = "-"
+
+    /// Everything that isn't as it should be. `originals` are the owner's
+    /// outings as they were first sent, and every one that was sent before.
+    /// `wrong` are the distances of an outing whose time isn't right.
+    public func tasks(_ originals: [SharedOuting], wrong: [UUID: Set<Double>] = [:]) -> [Task] {
+        guard isIn else { return [] }
+        let byID = Dictionary(originals.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+        return others.flatMap { member -> [Task] in
+            let choice = choice(for: member.id), has = sent[member.id] ?? [:]
+            return Set(byID.keys).union(has.keys).compactMap { id -> Task? in
+                let content = byID[id].flatMap { original in
+                    original.day < since ? nil : choice[original.activity].map { original.showing($0, wrong: wrong[id] ?? []) }
+                }
+                let mark = content.map(Self.mark) ?? Self.nothing, known = has[id]
+                if known?.has == mark || (content == nil && known == nil) { return nil }
+                return Task(member: member.id, outing: id, content: content, mark: mark)
+            }
+        }
+        // The newest first, and everything that is taken back before that.
+        .sorted { ($0.content == nil ? 0 : 1, $1.content?.day ?? "", $0.outing.uuidString, $0.member.uuidString) < ($1.content == nil ? 0 : 1, $0.content?.day ?? "", $1.outing.uuidString, $1.member.uuidString) }
+    }
+
+    /// The revision to send something with. Save the state before sending.
+    public mutating func begin(_ task: Task, now: Date = .now) -> UInt64 {
+        let last = sent[task.member]?[task.outing]?.revision ?? 0
+        let revision = max(UInt64(max(1, now.timeIntervalSince1970 * 1000)), last + 1)
+        sent[task.member, default: [:]][task.outing] = Sent(revision: revision, has: nil)
+        return revision
+    }
+
+    /// The server took it.
+    public mutating func finish(_ task: Task, revision: UInt64) {
+        guard sent[task.member]?[task.outing]?.revision == revision else { return }
+        sent[task.member]?[task.outing]?.has = task.mark
+    }
+
+    /// The server has one that is as new. False when what it says can't be true,
+    /// and the phone has to stop there.
+    public mutating func skip(_ task: Task, to latest: UInt64, now: Date = .now) -> Bool {
+        guard latest <= UInt64(max(1, (now.timeIntervalSince1970 + 86_400) * 1000)) else { return false }
+        let last = sent[task.member]?[task.outing]?.revision ?? 0
+        sent[task.member, default: [:]][task.outing] = Sent(revision: max(last, latest), has: nil)
+        return true
+    }
+
+    /// The same for the same content. The name isn't in it: everybody gets that
+    /// with the card.
+    private static func mark(_ outing: SharedOuting) -> String {
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = .sortedKeys
+        var plain = outing
+        plain.by.name = ""
+        let bytes = (try? encoder.encode(plain)) ?? Data()
+        let hash = bytes.reduce(into: (UInt64(14_695_981_039_346_656_037), UInt64(1_099_511_628_211))) { hash, byte in
+            hash.0 = (hash.0 ^ UInt64(byte)) &* 1_099_511_628_211
+            hash.1 = (hash.1 &+ UInt64(byte)) &* 6_364_136_223_846_793_005 &+ 1
+        }
+        return "\(String(hash.0, radix: 36)).\(String(hash.1, radix: 36))"
+    }
+
+    // MARK: Reading
+
+    public enum Reading: Equatable, Sendable {
+        /// It counts now.
+        case read
+        /// Damaged, old or not for this phone. Later ones don't wait for it.
+        case ignored
+        /// Someone this phone doesn't know. Ask for the group again, and then
+        /// read the box again.
+        case unknownSender
+    }
+
+    /// Takes what came in a box. `letter` is nil when it couldn't be opened, and
+    /// `file` reads the signed file in it. Save the state afterwards.
+    public mutating func read(
+        box number: UInt64, from sender: UUID, outing: UUID, letter: GroupLetter?, isLastTry: Bool = false, file: (Data) throws -> SharedOuting
+    ) -> Reading {
+        guard member(sender) != nil, sender != me else {
+            guard isLastTry || sender == me else { return .unknownSender }
+            lastBox = max(lastBox, number)
+            return .ignored
+        }
+        defer { lastBox = max(lastBox, number) }
+        guard let letter, letter.group == id, letter.to == me, letter.outing == outing, letter.revision > read[sender]?[outing] ?? 0 else { return .ignored }
+        var new: SharedOuting?
+        if let text = letter.file {
+            guard let outing = try? file(Data(text.utf8)), outing.id == letter.outing, outing.by.id == sender else { return .ignored }
+            new = outing
+        }
+        read[sender, default: [:]][outing] = letter.revision
+        outings.removeAll { $0.id == outing && $0.by.id == sender }
+        if var new {
+            new.by.name = member(sender)?.name ?? new.by.name
+            outings.insert(new, at: outings.firstIndex { $0.day <= new.day } ?? outings.endIndex)
+        }
+        return .read
+    }
+}
