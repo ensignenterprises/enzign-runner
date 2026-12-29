@@ -37,13 +37,14 @@ class RecordModelTest {
         override val now: Instant get() = clockStart.plusMillis(scope.testScheduler.currentTime)
         override var onFix: (Fix) -> Unit = {}
         override var onHeight: (Double) -> Unit = {}
+        override var onNotKept: () -> Unit = {}
         var isOn = false
         var runsLocked = false
         var allowsRunning = true
         var north = 0.0
 
         override fun start() {
-            isOn = true
+            if (access.hasPermission) isOn = true
         }
 
         override fun keepRunning(): Boolean {
@@ -56,7 +57,9 @@ class RecordModelTest {
             runsLocked = false
         }
 
-        fun fix(accuracy: Double = 5.0) = onFix(Fix(now, 30 + north / 111_195, -40.0, 100.0, accuracy, 4.0))
+        fun fix(accuracy: Double = 5.0) = if (!isOn) Unit else onFix(Fix(now, 30 + north / 111_195, -40.0, 100.0, accuracy, 4.0))
+
+        fun pass(milliseconds: Long) = scope.advanceTimeBy(milliseconds)
 
         /** Runs at 3 m/s, up a 5% hill. */
         fun run(seconds: Int, moves: Boolean = true) = repeat(seconds) {
@@ -152,6 +155,38 @@ class RecordModelTest {
         begin()
         run(5)
         assertEquals(Problem.BACKGROUND, state.problem)
+        // Opening the app again is a new chance.
+        allowsRunning = true
+        model.accessChanged()
+        run(1)
+        assertTrue(runsLocked)
+        assertNull(state.problem)
+        // Android can also end it later.
+        onNotKept()
+        assertEquals(Problem.BACKGROUND, state.problem)
+    }
+
+    @Test
+    fun `an interrupted run waits for the permission`() = runTest {
+        val before = Phone(this)
+        before.begin()
+        before.run(60)
+        backgroundScope.coroutineContext.cancelChildren()
+        val after = Phone(this)
+        after.access = LocationAccess.APPROXIMATE
+        after.model.wake()
+        after.model.resumeInterrupted()
+        assertEquals(Phase.INTERRUPTED, after.state.phase)
+        assertFalse(after.isOn)
+        // Off for the whole phone is fine: positions come once it is on.
+        after.access = LocationAccess.OFF
+        after.model.resumeInterrupted()
+        assertEquals(Phase.LIVE, after.state.phase)
+        assertEquals(Problem.LOCATION, after.state.problem)
+        after.access = LocationAccess.ALLOWED
+        after.run(30)
+        assertNull(after.state.problem)
+        assertEquals(90.0, after.state.time, 3.0)
     }
 
     @Test
@@ -201,5 +236,25 @@ class RecordModelTest {
         assertEquals(Phase.READY, state.phase)
         assertEquals(Problem.STORAGE, state.problem)
         assertNull(state.countdown)
+        assertTrue(isOn)
+        assertFalse(runsLocked)
+    }
+
+    /** Everything after an unsaved first line would be lost in a crash. */
+    @Test
+    fun `without room for its first line it doesn't start either`() = phone {
+        shelf.isDiskFull = true
+        begin()
+        assertEquals(Phase.READY, state.phase)
+        assertEquals(Problem.STORAGE, state.problem)
+        assertFalse(runsLocked)
+        assertTrue(File(folder, "runs").listFiles().orEmpty().isEmpty())
+        // Someone deletes a video and tries again.
+        shelf.isDiskFull = false
+        model.start()
+        pass(3001)
+        run(5)
+        assertEquals(Phase.LIVE, state.phase)
+        assertNull(state.problem)
     }
 }

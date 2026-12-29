@@ -50,6 +50,7 @@ class PhoneSensors(private val context: Context) : RunSensors {
 
     override var onFix: (Fix) -> Unit = {}
     override var onHeight: (Double) -> Unit = {}
+    override var onNotKept: () -> Unit = {}
 
     /** The clock when recording began, and how long the phone had been on then. */
     private var clockStart = Instant.now()
@@ -71,7 +72,7 @@ class PhoneSensors(private val context: Context) : RunSensors {
 
     @SuppressLint("MissingPermission") // `access` checks it.
     override fun start() {
-        if (isListening || access != LocationAccess.ALLOWED) return
+        if (isListening || !access.hasPermission) return
         if (LocationManager.GPS_PROVIDER !in locations.allProviders) return
         // Going on after location was switched back on must not move the clock.
         if (pressure == null) {
@@ -96,6 +97,13 @@ class PhoneSensors(private val context: Context) : RunSensors {
             _keepsRunning.value = false
             false
         }
+    }
+
+    /** The service couldn't start, or Android ended it. */
+    fun lostService() {
+        if (!_keepsRunning.value) return
+        _keepsRunning.value = false
+        onNotKept()
     }
 
     override fun stop() {

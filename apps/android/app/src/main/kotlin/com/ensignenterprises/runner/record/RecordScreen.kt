@@ -112,26 +112,37 @@ private fun ReadyScreen(model: RecordModel, state: RecordState, format: RunForma
     }
 }
 
-/** The map, or what is missing before it can show where the phone is. */
+private class LocationQuestion(val wasRefused: Boolean, val ask: () -> Unit)
+
+/** Android's question about location, or the settings after it stops asking. */
 @Composable
-private fun ReadyMap(model: RecordModel, state: RecordState) {
+private fun rememberLocationQuestion(model: RecordModel, onAnswer: () -> Unit = {}): LocationQuestion {
     val context = LocalContext.current
     val activity = LocalActivity.current
     var wasRefused by rememberSaveable { mutableStateOf(false) }
-    var hasAsked by rememberSaveable { mutableStateOf(false) }
-    val notifications = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {}
     val location = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { answers ->
         // Android stops showing the question after two refusals.
         wasRefused = answers[ACCESS_FINE_LOCATION] != true && activity?.shouldShowRequestPermissionRationale(ACCESS_FINE_LOCATION) != true
         model.accessChanged()
+        onAnswer()
     }
+    return LocationQuestion(wasRefused) {
+        if (wasRefused) context.openAppSettings() else location.launch(arrayOf(ACCESS_FINE_LOCATION, ACCESS_COARSE_LOCATION))
+    }
+}
 
-    fun ask() = location.launch(arrayOf(ACCESS_FINE_LOCATION, ACCESS_COARSE_LOCATION))
-    val lacksPermission = state.access == LocationAccess.DENIED || state.access == LocationAccess.APPROXIMATE
+/** The map, or what is missing before it can show where the phone is. */
+@Composable
+private fun ReadyMap(model: RecordModel, state: RecordState) {
+    val context = LocalContext.current
+    val question = rememberLocationQuestion(model)
+    var hasAsked by rememberSaveable { mutableStateOf(false) }
+    val notifications = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {}
+    val lacksPermission = !state.access.hasPermission
     LaunchedEffect(lacksPermission) {
         if (hasAsked) return@LaunchedEffect
         if (lacksPermission) {
-            ask()
+            question.ask()
         } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             // The run is recorded without it too, but then the locked phone doesn't show it.
             hasAsked = true
@@ -143,8 +154,8 @@ private fun ReadyMap(model: RecordModel, state: RecordState) {
     when {
         lacksPermission -> Problem(
             R.drawable.ic_locate, if (state.access == LocationAccess.DENIED) "Location is off" else "Precise location is off",
-            action = if (wasRefused) "Open settings" else "Allow",
-        ) { if (wasRefused) context.openAppSettings() else ask() }
+            action = if (question.wasRefused) "Open settings" else "Allow", onAction = question.ask,
+        )
         state.access == LocationAccess.OFF -> Problem(R.drawable.ic_locate, "Location is off", action = "Open settings") {
             context.startActivity(Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS))
         }
@@ -239,12 +250,14 @@ private fun LiveFigures(state: RecordState, format: RunFormat) {
  */
 @Composable
 private fun UnsavedScreen(model: RecordModel, state: RecordState, format: RunFormat) {
+    val question = rememberLocationQuestion(model) { model.resumeInterrupted() }
     Column(Modifier.fillMaxSize().safeDrawingPadding().padding(20.dp), Arrangement.SpaceBetween, Alignment.CenterHorizontally) {
         Column(Modifier.weight(1f), Arrangement.spacedBy(12.dp, Alignment.CenterVertically), Alignment.CenterHorizontally) {
             Glyph(R.drawable.ic_triangle_alert, size = 48.dp, color = Warm.muted)
             BigDistance(state.distance, format, 64)
             Figure(R.drawable.ic_clock, "Time", format.duration(state.time))
             state.problem?.let { Figure(R.drawable.ic_triangle_alert, "Problem", it.text) }
+            if (!state.access.hasPermission) Figure(R.drawable.ic_locate, "Problem", RecordState.Problem.LOCATION.text)
         }
         Row(Modifier.padding(bottom = 16.dp), Arrangement.spacedBy(28.dp), Alignment.CenterVertically) {
             DiscardButton { model.discard() }
@@ -252,7 +265,9 @@ private fun UnsavedScreen(model: RecordModel, state: RecordState, format: RunFor
             if (state.phase == RecordState.Phase.FULL) {
                 GoldButton(R.drawable.ic_rotate_cw, "Try again", size) { model.save() }
             } else {
-                GoldButton(R.drawable.ic_play, "Resume", size) { model.resumeInterrupted() }
+                GoldButton(R.drawable.ic_play, "Resume", size) {
+                    if (state.access.hasPermission) model.resumeInterrupted() else question.ask()
+                }
                 RoundButton(R.drawable.ic_check, "Save", 56.dp) { model.finishInterrupted() }
             }
         }

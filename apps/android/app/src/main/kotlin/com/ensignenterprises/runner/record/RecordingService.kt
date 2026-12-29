@@ -34,6 +34,7 @@ class RecordingService : Service() {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private var wakeLock: PowerManager.WakeLock? = null
     private var isStarted = false
+    private var isDone = false
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -57,9 +58,9 @@ class RecordingService : Service() {
             )
         } catch (_: SecurityException) {
             // Location was taken away in the same moment.
-            return stopSelf()
+            return fail()
         } catch (_: IllegalStateException) {
-            return stopSelf()
+            return fail()
         }
         isStarted = true
         // GPS wakes the phone by itself, but the barometer doesn't.
@@ -70,12 +71,24 @@ class RecordingService : Service() {
         scope.launch {
             runner.sensors.keepsRunning.combine(runner.record.state) { keeps, state -> Shown(state).takeIf { keeps } }
                 .distinctUntilChanged()
-                .collect { if (it == null) stopSelf() else update(it) }
+                .collect { if (it == null) end() else update(it) }
         }
+    }
+
+    private fun end() {
+        isDone = true
+        stopSelf()
+    }
+
+    private fun fail() {
+        runner.sensors.lostService()
+        end()
     }
 
     override fun onDestroy() {
         scope.cancel()
+        // Android ended it, not the app.
+        if (!isDone) runner.sensors.lostService()
         wakeLock?.takeIf { it.isHeld }?.release()
         super.onDestroy()
     }

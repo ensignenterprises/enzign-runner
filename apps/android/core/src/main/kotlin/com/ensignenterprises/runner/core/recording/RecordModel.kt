@@ -37,6 +37,9 @@ enum class LocationAccess {
     /** Allowed, but location is switched off for the whole phone. */
     OFF,
     ALLOWED,
+    ;
+
+    val hasPermission get() = this == OFF || this == ALLOWED
 }
 
 /** Where positions and heights come from: the phone, or a made-up run in tests. */
@@ -50,6 +53,10 @@ interface RunSensors {
     /** Meters since the barometer started. */
     var onHeight: (Double) -> Unit
 
+    /** Android can refuse or end [keepRunning] later, too. */
+    var onNotKept: () -> Unit
+
+    /** Needs the permission. When location is off for the whole phone, positions come once it is on. */
     fun start()
 
     /** From here on, keeps going while the phone is locked. False when the phone doesn't let it. */
@@ -134,6 +141,10 @@ class RecordModel(
 
     init {
         sensors.onFix = ::receive
+        sensors.onNotKept = {
+            keepsRunning = false
+            show()
+        }
         sensors.onHeight = { if (phase == RecordState.Phase.LIVE) add(RunRecorder.Event.Height(it, session, seconds)) }
     }
 
@@ -166,8 +177,12 @@ class RecordModel(
     /** After someone answered the permission question, or came back from the settings. */
     fun accessChanged() {
         val access = sensors.access
-        // Starting before access was granted did nothing.
-        if (access == LocationAccess.ALLOWED && (phase == RecordState.Phase.READY || phase == RecordState.Phase.LIVE)) sensors.start()
+        if (phase == RecordState.Phase.READY || phase == RecordState.Phase.LIVE) {
+            // Starting before access was granted did nothing.
+            sensors.start()
+            // The app is open now, which is when Android allows it.
+            if (phase == RecordState.Phase.LIVE && !keepsRunning && access.hasPermission) keepsRunning = sensors.keepRunning()
+        }
         _state.value = state.value.copy(access = access, problem = problem())
     }
 
@@ -203,15 +218,30 @@ class RecordModel(
         id = UUID.randomUUID()
         // Whole milliseconds, because that is what gets saved.
         val startedAt = now.toEpochMilli()
-        journal = RecordingShelf.attempt { shelf.journal(id) }
+        // Without its first line on disk, nothing after it could be read back.
+        val journal = RecordingShelf.attempt {
+            val new = shelf.journal(id)
+            try {
+                new.add(RunRecorder.Event.Started(state.value.activity, startedAt))
+                new.sync()
+                new
+            } catch (problem: IOException) {
+                new.close()
+                throw problem
+            }
+        }
         if (journal == null) {
-            isSaved = false
+            RecordingShelf.attempt { shelf.remove(id) }
             _state.value = state.value.copy(countdown = null, problem = RecordState.Problem.STORAGE)
+            // Nothing is being recorded, so nothing should go on with the phone locked.
+            sensors.stop()
+            sensors.start()
             return
         }
+        this.journal = journal
+        isSaved = true
         session = 0
         recorder = RunRecorder(state.value.activity, Instant.ofEpochMilli(startedAt))
-        journal?.add(RunRecorder.Event.Started(state.value.activity, startedAt))
         goLive()
     }
 
@@ -247,9 +277,10 @@ class RecordModel(
 
     // After a crash
 
+    /** Needs the permission, or the clock would run without a single position. */
     fun resumeInterrupted() {
         val recorder = recorder ?: return
-        if (phase != RecordState.Phase.INTERRUPTED || !reopen()) return
+        if (phase != RecordState.Phase.INTERRUPTED || !sensors.access.hasPermission || !reopen()) return
         session = recorder.nextSession
         sensors.start()
         keepsRunning = sensors.keepRunning()

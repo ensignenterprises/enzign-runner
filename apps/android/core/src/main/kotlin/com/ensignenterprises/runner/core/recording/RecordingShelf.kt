@@ -29,6 +29,9 @@ data class SavedRun(
  * so a crash can cost at most the last.
  */
 class RecordingShelf(private val folder: File) {
+    /** Tests put a full disk here. */
+    internal var isDiskFull = false
+
     class Item(val id: UUID, val recorder: RunRecorder)
 
     /**
@@ -67,7 +70,7 @@ class RecordingShelf(private val folder: File) {
     @Throws(IOException::class)
     fun journal(id: UUID): RecordingJournal {
         if (!folder.isDirectory && !folder.mkdirs()) throw IOException("Can't make the folder")
-        return RecordingJournal(file(id))
+        return RecordingJournal(file(id)).also { it.isDiskFull = isDiskFull }
     }
 
     @Throws(IOException::class)
@@ -105,6 +108,7 @@ class RecordingJournal internal constructor(path: File) : Closeable {
     private var waiting = StringBuilder()
     private var skips = 0
     private var unsynced = 0
+    private var hasSyncFailed = false
 
     /** Tests put a full disk here. */
     internal var isDiskFull = false
@@ -124,7 +128,7 @@ class RecordingJournal internal constructor(path: File) : Closeable {
     }
 
     /** False while events are waiting to be written. */
-    val isSaved: Boolean get() = waiting.isEmpty()
+    val isSaved: Boolean get() = waiting.isEmpty() && !hasSyncFailed
 
     fun add(event: RunRecorder.Event) {
         // A reading that can't be written must not hold up the others.
@@ -149,7 +153,9 @@ class RecordingJournal internal constructor(path: File) : Closeable {
     @Throws(IOException::class)
     fun sync() {
         write()
+        hasSyncFailed = true
         file.fd.sync()
+        hasSyncFailed = false
         unsynced = 0
     }
 
