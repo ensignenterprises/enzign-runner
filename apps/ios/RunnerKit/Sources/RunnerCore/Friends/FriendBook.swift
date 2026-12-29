@@ -26,6 +26,11 @@ public struct FriendBook: Codable, Equatable, Sendable {
     /// The promises that can still be taken back, by the name above. Without an
     /// entry, somebody has it for good. Missing in files from before groups.
     private var open: [UUID: Set<UUID>]?
+    /// When an older book was damaged. What was sent before isn't known anymore.
+    fileprivate var lostAt: Date?
+    /// Whether a group ever got a run that another app recorded, such as on a
+    /// watch.
+    private var gaveFromElsewhere: Bool?
     /// What was sent of each activity the last time.
     private var choices: [String: ShareChoice] = [:]
 
@@ -60,6 +65,18 @@ public struct FriendBook: Codable, Equatable, Sendable {
     /// the whole run without a map, or only the part on the map. Two versions
     /// would tell how much is hidden.
     public func original(of copies: [HealthRun]) -> SharedOuting? { known(copies).flatMap { sent[$0] } }
+
+    /// Whether somebody may have a run without this book knowing it. It has to
+    /// stay here then, because it could have other numbers now.
+    public func isForgotten(_ copies: [HealthRun]) -> Bool {
+        guard let lostAt, original(of: copies) == nil else { return false }
+        return copies.contains { $0.startedAt < lostAt }
+    }
+
+    /// Whether a list with these runs can be trusted to have every run. Health
+    /// doesn't say when it may not show the runs of other apps anymore. It leaves
+    /// them out, as if they were deleted.
+    public func seemsWhole(_ list: [HealthRun]) -> Bool { gaveFromElsewhere != true || list.contains { $0.recordedID == nil } }
 
     /// A promise that a run goes out as `original`. Made before it leaves the
     /// phone, because afterwards may be too late.
@@ -101,6 +118,7 @@ public struct FriendBook: Codable, Equatable, Sendable {
         let id = sentID(of: copies), given = sent[id] ?? original
         sent[id] = given
         open?[id] = nil
+        if copies.contains(where: { $0.recordedID == nil }) { gaveFromElsewhere = true }
         return given
     }
 
@@ -169,6 +187,23 @@ public struct FriendBookFile: Sendable {
 
     /// Throws when the file is there but can't be read right now. Don't save
     /// then, because that would replace what nobody has seen.
-    public func load() throws -> FriendBook { try SavedFile(url: url).load(orNew: FriendBook()) }
+    public func load(now: Date = .now) throws -> FriendBook {
+        let file = SavedFile<FriendBook>(url: url)
+        switch try file.read() {
+        case .value(let book): return book
+        case .missing: return FriendBook()
+        case .damaged:
+            // Kept, in case it can still be repaired by hand. The new one is saved
+            // at once: without a file, nobody would know that something is lost.
+            let aside = url.appendingPathExtension("damaged")
+            try? FileManager.default.removeItem(at: aside)
+            try FileManager.default.copyItem(at: url, to: aside)
+            var new = FriendBook()
+            new.lostAt = now
+            try file.write(new)
+            return new
+        }
+    }
+
     public func save(_ book: FriendBook) throws { try SavedFile(url: url).write(book) }
 }

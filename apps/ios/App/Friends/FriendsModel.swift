@@ -9,7 +9,7 @@ import RunnerSeal
 final class FriendsModel {
     /// Why a file didn't open.
     enum Problem: Error {
-        case unreadable, newer, own, full, locked, changed
+        case unreadable, newer, own, full, locked, changed, forgotten
 
         var text: String {
             switch self {
@@ -19,6 +19,7 @@ final class FriendsModel {
             case .full: "Storage full"
             case .locked: "Unlock the phone first"
             case .changed: "Try again"
+            case .forgotten: "The app lost what it sent of this before"
             }
         }
     }
@@ -116,6 +117,7 @@ final class FriendsModel {
         load()
         guard isLoaded else { throw .locked }
         if let known = known(copies) { return known }
+        if book.isForgotten(copies) { throw .forgotten }
         var id: UUID?
         guard change({ id = $0.sentID(of: copies) }), let id else { throw .full }
         return await Self.make(loaded, withMap: withMap, by: book.me, id: id, trail: trail, races: races)

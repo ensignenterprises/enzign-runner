@@ -22,7 +22,7 @@ private func outing(by person: UUID, id: UUID = UUID(), daysAfter: Double = 0, c
 
 private func group(_ others: [UUID] = [maya, theo]) -> GroupState {
     var state = GroupState(id: UUID(), name: "Sunday crew", address: "tc", me: me, since: "2027-01-01")
-    state.update(name: "Sunday crew", isIn: true, members: cards([me] + others))
+    state.update(name: "Sunday crew", isIn: true, members: cards([me] + others), today: "2027-01-01")
     return state
 }
 
@@ -119,7 +119,7 @@ private func cards(_ people: [UUID], key: UInt8 = 1, back: [UUID] = []) -> [(car
         var state = GroupState(id: UUID(), name: "", address: "", me: me, since: "2027-01-16")
         let before = try outing(by: me), after = try outing(by: me, daysAfter: 1)
         #expect(state.tasks([after]).isEmpty, "Nobody let them in yet")
-        state.update(name: "", isIn: true, members: cards([me, maya]))
+        state.update(name: "", isIn: true, members: cards([me, maya]), today: "2027-01-01")
         #expect(state.tasks([before, after]).map(\.outing) == [after.id])
     }
 
@@ -156,16 +156,16 @@ private func cards(_ people: [UUID], key: UInt8 = 1, back: [UUID] = []) -> [(car
         var state = group([maya])
         let run = try outing(by: me)
         #expect(send(&state, [run]).count == 1 && state.others.allSatisfy { !$0.isNew })
-        state.update(name: "", isIn: true, members: cards([me, maya], key: 2))
+        state.update(name: "", isIn: true, members: cards([me, maya], key: 2), today: "2027-01-01")
         #expect(state.member(maya)?.isNew == true && state.tasks([run]).count == 1)
         // Someone new shows, and the first ones didn't.
         state.markSeen()
-        state.update(name: "", isIn: true, members: cards([me, maya, theo], key: 2))
+        state.update(name: "", isIn: true, members: cards([me, maya, theo], key: 2), today: "2027-01-01")
         #expect(state.members.filter(\.isNew).map(\.id) == [theo])
         // Someone who left and came back starts over, with higher revisions.
         _ = send(&state, [run])
-        state.update(name: "", isIn: true, members: cards([me], key: 2))
-        state.update(name: "", isIn: true, members: cards([me, maya], key: 2))
+        state.update(name: "", isIn: true, members: cards([me], key: 2), today: "2027-01-01")
+        state.update(name: "", isIn: true, members: cards([me, maya], key: 2), today: "2027-01-01")
         #expect(state.tasks([run]).map(\.member) == [maya])
     }
 
@@ -175,14 +175,62 @@ private func cards(_ people: [UUID], key: UInt8 = 1, back: [UUID] = []) -> [(car
         var state = group()
         let run = try outing(by: me), first = send(&state, [run])
         #expect(first.count == 2 && state.shared([run]) == [run])
-        state.update(name: "", isIn: true, members: cards([me, maya, theo], back: [maya]))
+        state.update(name: "", isIn: true, members: cards([me, maya, theo], back: [maya]), today: "2027-01-01")
         #expect(state.members.filter(\.isNew).map(\.id) == [maya] && state.tasks([run]).map(\.member) == [maya])
-        let last = state.begin(first[0]), again = send(&state, [run])
-        #expect(again.count == 1 && state.tasks([run]).isEmpty && last > 0)
-        // The owner was away, so nobody has anything from them.
-        state.markSeen()
-        state.update(name: "", isIn: true, members: cards([me, maya, theo], back: [me, maya]))
-        #expect(state.tasks([run]).count == 2 && state.members.allSatisfy { !$0.isNew } && state.shared([run]).isEmpty)
+        let again = send(&state, [run])
+        #expect(again.count == 1 && state.tasks([run]).isEmpty)
+    }
+
+    /// Removed in January, and let in again later. What they did meanwhile stays
+    /// theirs, and so does what the others kept.
+    @Test func anOwnerWhoWasAwayStartsOver() throws {
+        var state = group()
+        let before = try outing(by: me), meanwhile = try outing(by: me, daysAfter: 5), after = try outing(by: me, daysAfter: 9), all = [before, meanwhile, after]
+        _ = send(&state, [before])
+        state.choose(.init(run: nil), for: theo)
+        _ = send(&state, [before])
+        // The server says that they came in again.
+        state.update(name: "", isIn: true, members: cards([me, maya, theo], back: [me]), today: after.day)
+        #expect(state.since == after.day && state.shared(all).isEmpty)
+        // Their choice still counts.
+        #expect(state.tasks(all).map(\.outing) == [after.id] && state.tasks(all).map(\.member) == [maya])
+        #expect(state.tasks([]).isEmpty)
+        _ = send(&state, all)
+        #expect(state.shared(all) == [after] && state.tasks([before]).map(\.outing) == [after.id])
+        // The same day again, and now they don't want it there anymore.
+        state.update(name: "", isIn: true, members: cards([me, maya, theo]), today: after.day)
+        state.choice = .init(run: nil)
+        #expect(state.tasks(all).map(\.content) == [nil] && state.tasks(all).map(\.outing) == [after.id])
+    }
+
+    /// The host could keep an old box and hand it out again.
+    @Test func comingBackDoesNotBringBackWhatWasTakenBack() throws {
+        var state = group()
+        let run = try outing(by: maya), mine = try outing(by: me)
+        #expect(read(&state, 1, run, id: run.id, revision: 5) == .read && read(&state, 2, nil, id: run.id, revision: 6) == .read)
+        state.choice = .init(run: ShareChoice(), hike: nil)
+        let sent = try #require(state.tasks([mine]).first), revision = state.begin(sent)
+        state.leave()
+        #expect(state.hasLeft && state.members.isEmpty && state.outings.isEmpty && state.name.isEmpty && !state.isIn)
+        state = try JSONDecoder().decode(GroupState.self, from: JSONEncoder().encode(state))
+        state.comeBack(to: "new", today: "2027-02-01")
+        state.update(name: "", isIn: true, members: cards([me, maya, theo], back: [me]), today: "2027-02-01")
+        #expect(!state.hasLeft && state.address == "new" && state.since == "2027-02-01" && state.choice.hike == nil)
+        #expect(read(&state, 3, run, id: run.id, revision: 5) == .ignored && state.outings.isEmpty)
+        #expect(read(&state, 4, run, id: run.id, revision: 7) == .read && state.outings.count == 1)
+        // The others count the revisions as well.
+        #expect(state.tasks([mine]).isEmpty && state.begin(sent, now: Date(timeIntervalSince1970: 1)) > revision)
+    }
+
+    /// A host can leave someone out of the list for a moment.
+    @Test func beingLeftOutErasesNothing() throws {
+        var state = group()
+        let run = try outing(by: maya)
+        #expect(read(&state, 1, run, id: run.id) == .read)
+        state.update(name: "", isIn: true, members: cards([me, theo]), today: "2027-01-01")
+        #expect(state.outings.isEmpty)
+        state.update(name: "", isIn: true, members: cards([me, maya, theo]), today: "2027-01-01")
+        #expect(state.outings.map(\.id) == [run.id])
     }
 
     /// Not everything is known right after an update, or without access to Health.
@@ -229,8 +277,8 @@ private func cards(_ people: [UUID], key: UInt8 = 1, back: [UUID] = []) -> [(car
         #expect(read(&state, 8, run, id: id, revision: 2) == .ignored && state.outings.isEmpty)
         #expect(state.read(box: 9, from: maya, outing: id, letter: nil) { _ in run } == .ignored && state.lastBox == 9)
         // Also not after they left and came back.
-        state.update(name: "", isIn: true, members: cards([me]))
-        state.update(name: "", isIn: true, members: cards([me, maya]))
+        state.update(name: "", isIn: true, members: cards([me]), today: "2027-01-01")
+        state.update(name: "", isIn: true, members: cards([me, maya]), today: "2027-01-01")
         #expect(read(&state, 10, run, id: id, revision: 3) == .ignored && read(&state, 11, run, id: id, revision: 4) == .read)
     }
 
@@ -251,7 +299,7 @@ private func cards(_ people: [UUID], key: UInt8 = 1, back: [UUID] = []) -> [(car
         var state = group([theo])
         let run = try outing(by: maya)
         #expect(read(&state, 5, run, id: run.id) == .unknownSender && state.lastBox == 0)
-        state.update(name: "", isIn: true, members: cards([me, theo, maya]))
+        state.update(name: "", isIn: true, members: cards([me, theo, maya]), today: "2027-01-01")
         #expect(read(&state, 5, run, id: run.id, isLastTry: true) == .read && state.lastBox == 5)
         // Someone who was removed doesn't hold up the others.
         #expect(read(&state, 6, run, id: run.id, revision: 9, from: UUID()) == .unknownSender)

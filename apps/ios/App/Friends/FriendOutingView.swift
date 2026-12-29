@@ -4,6 +4,9 @@ import SwiftUI
 /// A run or hike that a friend sent.
 struct FriendOutingView: View {
     let id: SharedOuting.Key
+    /// The group it was opened from. The same one can have come from another with
+    /// more or less in it.
+    let group: UUID?
     let friends: FriendsModel
     let groups: GroupsModel
     let trails: TrailsModel
@@ -17,7 +20,7 @@ struct FriendOutingView: View {
 
     var body: some View {
         Group {
-            if let outing = friends.book.outing(id) ?? groups.outing(id) {
+            if let outing {
                 page(outing)
             } else {
                 NothingHere(icon: "users", text: "Not there anymore")
@@ -27,6 +30,11 @@ struct FriendOutingView: View {
         .background(Theme.paper)
         .navigationTitle(Text(verbatim: ""))
         .navigationBarTitleDisplayMode(.inline)
+    }
+
+    private var outing: SharedOuting? {
+        if let group { return groups.group(group)?.outings.first { $0.key == id } }
+        return friends.book.outing(id) ?? groups.outing(id)
     }
 
     @ViewBuilder private func page(_ outing: SharedOuting) -> some View {
@@ -42,7 +50,7 @@ struct FriendOutingView: View {
         }
         .toolbar {
             // What came from a group goes when its sender takes it back.
-            if friends.book.outing(id) != nil {
+            if group == nil, friends.book.outing(id) != nil {
                 RoundBarItem { MapToggle(icon: "trash-2", label: "Remove") { isAsking = true } }
             }
         }

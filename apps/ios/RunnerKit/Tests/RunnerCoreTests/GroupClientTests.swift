@@ -368,9 +368,11 @@ private struct Phone {
         // The owner leaves while something still runs, which must not bring it back.
         await keeper.retire()
         await #expect(throws: GroupKeeper.Retired.self) { try await keeper.change { $0.choice = .init(run: nil) } }
-        GroupKeeper.remove(state.id, in: folder)
+        var left = try #require(saved.first)
+        left.leave()
+        try GroupKeeper.save(left, in: folder)
         await #expect(throws: GroupKeeper.Retired.self) { try await keeper.save() }
-        #expect(try GroupKeeper.all(in: folder).isEmpty)
+        #expect(try GroupKeeper.all(in: folder) == [left])
         let server = FakeServer(), phone = try await Phone("Rae", server)
         await #expect(throws: GroupProblem.removed) { try await phone.client.refresh(keeper) }
     }

@@ -262,6 +262,39 @@ private func length(_ outing: SharedOuting) -> Double {
         #expect(read.original(of: copies) == whole)
     }
 
+    /// Nobody knows anymore what was sent, so nothing from before can go out again
+    /// with other numbers.
+    @Test func aDamagedBookSendsNothingTwice() throws {
+        let folder = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString), file = FriendBookFile(url: folder.appending(path: "friends.json"))
+        defer { try? FileManager.default.removeItem(at: folder) }
+        func run(_ days: Double, copyOf recorded: UUID? = nil) -> [HealthRun] {
+            [HealthRun(id: UUID(), activity: .run, startedAt: Date(timeIntervalSince1970: 1_800_000_000 + days * 86_400), time: 1800, distance: 5000, weather: nil, recordedID: recorded)]
+        }
+        let new = try file.load()
+        #expect(!new.isForgotten(run(0)))
+        try file.save(new)
+        try Data("{\"me\":".utf8).write(to: file.url)
+        _ = try file.load(now: Date(timeIntervalSince1970: 1_800_000_000))
+        // Also after the app was closed.
+        var book = try file.load()
+        #expect(book.isForgotten(run(-1)) && !book.isForgotten(run(1)))
+        #expect(FileManager.default.fileExists(atPath: file.url.path + ".damaged"))
+        let known = run(-2)
+        _ = book.give(known, as: try #require(outing(CourseRun(course: .loop), ShareChoice())))
+        #expect(!book.isForgotten(known))
+    }
+
+    /// Health leaves out the runs of other apps when it isn't allowed to show them.
+    @Test func aListWithoutOtherAppsIsNotWhole() throws {
+        func run(recorded: UUID? = nil) -> HealthRun { HealthRun(id: UUID(), activity: .run, startedAt: .now, time: 1800, distance: 5000, weather: nil, recordedID: recorded) }
+        let own = run(recorded: UUID()), watch = run(), whole = try #require(outing(CourseRun(course: .loop), ShareChoice()))
+        var book = FriendBook()
+        _ = book.give([own], as: whole)
+        #expect(book.seemsWhole([]) && book.seemsWhole([own]))
+        _ = book.give([watch], as: whole)
+        #expect(!book.seemsWhole([]) && !book.seemsWhole([own]) && book.seemsWhole([own, run()]))
+    }
+
     /// Some phones are in the year 2570.
     @Test func theDayIsTheSameInEveryCalendar() throws {
         let recording = CourseRun(course: .loop).recording(), run = RunAnalysis(recording)

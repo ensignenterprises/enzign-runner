@@ -29,8 +29,9 @@ they send, but not what. They are Tailscale's public ones, or the host's own.
    has an address of its own, so an old invite never shows the way to the server.
 3. A phone that uses an invite waits until the host lets it in.
 4. The host can remove someone at any time, and anybody can leave. Then the server
-   forgets everything from them and for them. What others already got stays on
-   their phones until they remove it.
+   forgets everything from them and for them. The others' phones don't show what they
+   sent anymore, but still have it, because nobody can make a phone forget. It shows
+   again when they come back, so a host can't erase results by leaving someone out.
 5. A host who lost their phone starts the server with `-new-host`. The phone that uses
    that invite is the host from then on, and the lost one is out. Only the newest
    invite for a host works.
@@ -152,12 +153,17 @@ making the two the same, so an old wish is never sent again after a newer one.
 
 The server forgets everything from and for someone who leaves. When a member's `since`
 isn't what it was, they left and came back, and the phone notes that nobody knows what
-they have. When its owner's own `since` changed, that goes for every member.
+they have. When its owner's own `since` changed, the owner was away. The phone then
+sends only what they do from that day on, because the time in between is none of the
+group's business. It doesn't take back what the others kept from before.
 
 An outing that is only missing for the moment isn't taken back, such as before the
-phone has read all runs, or while it can't read what it sent before. What a group gets
-of a run is also what every friend gets a part of from then on, under every id the run
-has on the phone.
+phone has read all runs, while it can't read what it sent before, or when Health
+suddenly has no runs of other apps. If the list of what was sent is damaged for good,
+no run from before that goes out again, because it could have other numbers now.
+
+What a group gets of a run is also what every friend gets a part of from then on, under
+every id the run has on the phone.
 
 A person's keys never leave their phone, so a new phone is a new person, and nobody has
 two phones that count apart.
@@ -175,8 +181,9 @@ A letter counts only when all of this is true:
 - `group` is this group, `to` is the phone's owner, and `outing` is what the server gave.
 - With a `file`: the file is good, signed by the same key, and its `id` is `outing`.
 - `revision` is higher than the last one that counted for this group, sender and
-  outing. The phone keeps that number also for what was taken back, and when a member
-  leaves and comes back.
+  outing. The phone keeps that number also for what was taken back, when a member
+  leaves and comes back, and when its owner does. Its keys stay the same, so an old box
+  would open again.
 
 When the sender isn't a member as far as the phone knows, it asks for the group again
 first, because someone can have joined in between. If they still aren't one, they were

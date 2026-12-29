@@ -25,6 +25,8 @@ final class GroupsModel {
     /// Groups to look at again after what runs now.
     private var again: Set<UUID> = []
     private var leaving: Set<UUID> = []
+    /// What is still known about groups that were left.
+    private var past: [UUID: GroupState] = [:]
     private var keys: PhoneKeys?
     private var isLoaded = false
     private let folder: URL
@@ -46,7 +48,9 @@ final class GroupsModel {
             return log.error("Groups can't be read")
         }
         (keys, isLoaded) = (PhoneKeys(signing: signing, locking: locking), true)
-        for state in saved { if !start(state) { log.error("A group has no key anymore") } }
+        for state in saved {
+            if state.hasLeft { past[state.id] = state } else if !start(state) { log.error("A group has no key anymore") }
+        }
     }
 
     func group(_ id: UUID) -> GroupState? { groups.first { $0.id == id } }
@@ -110,14 +114,19 @@ final class GroupsModel {
             // The same keeper, because two would overwrite each other's file.
             open[id] = open[id].map { Open(keeper: $0.keeper, client: client, number: $0.number) } ?? opened(known, client)
         } else {
-            let new = opened(joined, client)
+            var state = joined
+            if var before = past[id], before.me == joined.me {
+                before.comeBack(to: joined.address, today: joined.since)
+                state = before
+            }
+            let new = opened(state, client)
             guard KeychainStore.replace(Data(secret.utf8), "group-tunnel", id.uuidString) else { throw .storage }
             do { try await new.keeper.save() } catch {
                 KeychainStore.remove("group-tunnel", id.uuidString)
                 throw .storage
             }
-            open[id] = new
-            show(joined)
+            (open[id], past[id]) = (new, nil)
+            show(state)
         }
         problems[id] = nil
         return id
@@ -203,13 +212,17 @@ final class GroupsModel {
     /// Leaves a group, and forgets it here. A group that can't be reached can only
     /// be forgotten.
     func leave(_ id: UUID) async {
-        guard leaving.insert(id).inserted else { return }
+        guard let shown = group(id), leaving.insert(id).inserted else { return }
         defer { leaving.remove(id) }
         // First, so that what still runs can't send more or bring the group back.
         let left = open.removeValue(forKey: id)
         await left?.keeper.retire()
-        if let left, let me = group(id)?.me { try? await left.client.remove(me) }
-        GroupKeeper.remove(id, in: folder)
+        if let left { try? await left.client.remove(shown.me) }
+        var state = await left?.keeper.state ?? shown
+        state.leave()
+        // When there is no room, it stays, and the owner can try again.
+        do { try GroupKeeper.save(state, in: folder) } catch { return problems[id] = .storage }
+        past[id] = state
         KeychainStore.remove("group-tunnel", id.uuidString)
         groups.removeAll { $0.id == id }
         (waiting[id], problems[id]) = (nil, nil)

@@ -112,12 +112,12 @@ public struct GroupClient: Sendable {
     }
 
     /// Asks who is in the group. The host also learns who waits.
-    @discardableResult public func refresh(_ store: some GroupStore) async throws(GroupProblem) -> [Waiting] {
+    @discardableResult public func refresh(_ store: some GroupStore, today: String = SharedOuting.day(of: .now)) async throws(GroupProblem) -> [Waiting] {
         let group = try Self.read(Group.self, try await ask("GET", "/v1/group"))
         let members = (group.members ?? []).compactMap { entry in card(entry).map { (card: $0, isHost: entry.host == true, since: entry.since ?? "") } }
         let isRight = try await change(store) { state in
             guard state.id == group.id else { return false }
-            state.update(name: HikeFile.cleaned(group.name.replacingOccurrences(of: "\n", with: " "), longest: SharedOuting.longestName) ?? "", isIn: group.isIn, members: members)
+            state.update(name: HikeFile.cleaned(group.name.replacingOccurrences(of: "\n", with: " "), longest: SharedOuting.longestName) ?? "", isIn: group.isIn, members: members, today: today)
             return true
         }
         guard isRight else { throw .broken }

@@ -37,15 +37,23 @@ public struct GroupState: Codable, Equatable, Identifiable, Sendable {
         var revision: UInt64
         /// What they have. Nil when nobody knows, such as when no answer came.
         var has: String?
+        /// From before the owner was away. The server forgot it, and what the
+        /// others kept of it stays theirs.
+        var isPast = false
     }
 
     public let id: UUID
     public var name: String
-    public let address: String
+    public private(set) var address: String
     /// This phone's owner.
     public let me: UUID
-    /// The first day whose outings are sent. Everything before stays here.
-    public let since: String
+    /// The first day whose outings are sent. Everything before stays here. It
+    /// starts over when the owner was away, because what they did meanwhile is
+    /// none of the group's business.
+    public private(set) var since: String
+    /// The owner left. Only what a server could use against them if they come
+    /// back is still here.
+    public private(set) var hasLeft = false
     public private(set) var isIn = false
     public private(set) var isHost = false
     public private(set) var members: [Member] = []
@@ -56,7 +64,9 @@ public struct GroupState: Codable, Equatable, Identifiable, Sendable {
     private var sent: [UUID: [UUID: Sent]] = [:]
     /// The last revision that counted, by sender and outing. It outlives both.
     private var read: [UUID: [UUID: UInt64]] = [:]
-    public private(set) var outings: [SharedOuting] = []
+    /// Also from people who aren't in the group right now. A host who leaves
+    /// someone out for a moment can't erase what they sent.
+    private var received: [SharedOuting] = []
     /// The last box this phone is done with.
     public private(set) var lastBox: UInt64 = 0
 
@@ -69,9 +79,15 @@ public struct GroupState: Codable, Equatable, Identifiable, Sendable {
     public func member(_ id: UUID) -> Member? { members.first { $0.id == id } }
     public var others: [Member] { members.filter { $0.id != me } }
 
+    /// What the members sent, the newest day first.
+    public var outings: [SharedOuting] {
+        let ids = Set(members.map(\.id))
+        return received.filter { ids.contains($0.by.id) }
+    }
+
     /// Takes the list from the server. Cards that aren't right are left out
     /// before.
-    public mutating func update(name: String, isIn: Bool, members new: [(card: GroupCard, isHost: Bool, since: String)]) {
+    public mutating func update(name: String, isIn: Bool, members new: [(card: GroupCard, isHost: Bool, since: String)], today: String) {
         self.name = name
         // Before the first look, nobody is news.
         let isFirst = !self.isIn
@@ -81,7 +97,8 @@ public struct GroupState: Codable, Equatable, Identifiable, Sendable {
         // The server forgets everything from and for someone who leaves, also
         // when they are back before this phone looks again.
         let hasBeenAway = Set(new.filter { one in member(one.card.id).map { $0.since != one.since } ?? false }.map(\.card.id))
-        for id in sent.keys where hasBeenAway.contains(id) || hasBeenAway.contains(me) { forget(id) }
+        if hasBeenAway.contains(me) { startOver(today) }
+        for id in sent.keys where hasBeenAway.contains(id) { forget(id) }
         members = new.map { card, isHost, since in
             let known = member(card.id), hasNewKey = known.map { $0.box != card.box } ?? false
             // Someone with another key has to get everything again, locked with it.
@@ -92,13 +109,33 @@ public struct GroupState: Codable, Equatable, Identifiable, Sendable {
             )
         }
         let ids = Set(new.map(\.card.id))
-        outings.removeAll { !ids.contains($0.by.id) }
         for id in sent.keys where !ids.contains(id) { forget(id) }
-        for index in outings.indices { if let name = member(outings[index].by.id)?.name { outings[index].by.name = name } }
+        for index in received.indices { if let name = member(received[index].by.id)?.name { received[index].by.name = name } }
     }
 
     /// Nobody knows what they have. The revisions stay.
-    private mutating func forget(_ id: UUID) { sent[id] = sent[id]?.mapValues { Sent(revision: $0.revision, has: nil) } }
+    private mutating func forget(_ id: UUID) { sent[id] = sent[id]?.mapValues { Sent(revision: $0.revision, has: nil, isPast: $0.isPast) } }
+
+    private mutating func startOver(_ today: String) {
+        since = today
+        sent = sent.mapValues { $0.mapValues { Sent(revision: $0.revision, has: nil, isPast: true) } }
+    }
+
+    // MARK: Leaving
+
+    /// Forgets the group, except which revisions were there. Without them the
+    /// host could show an old result again, once the owner is back. What the owner
+    /// chose to share stays too, so that coming back never shares more.
+    public mutating func leave() {
+        (name, isIn, isHost, members, received, hasLeft) = ("", false, false, [], [], true)
+        startOver(since)
+    }
+
+    /// Comes back with an invite that led to `address`.
+    public mutating func comeBack(to address: String, today: String) {
+        (self.address, hasLeft) = (address, false)
+        startOver(today)
+    }
 
     /// The owner saw who is new.
     public mutating func markSeen() { for index in members.indices { members[index].isNew = false } }
@@ -151,7 +188,11 @@ public struct GroupState: Codable, Equatable, Identifiable, Sendable {
             original.day < since ? nil : choice(for: member)[original.activity].map { original.showing($0, wrong: wrong) }
         }
         let mark = content.map(Self.mark) ?? Self.nothing, known = sent[member]?[outing]
-        if known?.has == mark || (content == nil && known == nil) { return nil }
+        if known?.has == mark { return nil }
+        if content == nil {
+            // From before the owner was away, unless they changed their mind now.
+            guard let known, !known.isPast || original.map({ $0.day >= since }) ?? false else { return nil }
+        }
         return Task(member: member, outing: outing, content: content, mark: mark)
     }
 
@@ -230,10 +271,10 @@ public struct GroupState: Codable, Equatable, Identifiable, Sendable {
             new = outing
         }
         read[sender, default: [:]][outing] = letter.revision
-        outings.removeAll { $0.id == outing && $0.by.id == sender }
+        received.removeAll { $0.id == outing && $0.by.id == sender }
         if var new {
             new.by.name = member(sender)?.name ?? new.by.name
-            outings.insert(new, at: outings.firstIndex { $0.day <= new.day } ?? outings.endIndex)
+            received.insert(new, at: received.firstIndex { $0.day <= new.day } ?? received.endIndex)
         }
         return .read
     }
@@ -277,12 +318,13 @@ public actor GroupKeeper: GroupStore {
     /// send more, or bring the file back.
     public func retire() { isRetired = true }
 
-    /// After leaving it, once its keeper is retired.
-    public static func remove(_ id: UUID, in folder: URL) { try? FileManager.default.removeItem(at: url(id, in: folder)) }
+    /// Saves one that nobody keeps, such as after leaving it.
+    public static func save(_ state: GroupState, in folder: URL) throws { try SavedFile(url: url(state.id, in: folder)).write(state) }
 
     private static func url(_ id: UUID, in folder: URL) -> URL { folder.appending(path: "group-\(id.uuidString).json") }
 
-    /// Throws when they can't be read right now, such as before the first unlock.
+    /// Every group the owner is in or was in. Throws when they can't be read right
+    /// now, such as before the first unlock.
     public static func all(in folder: URL) throws -> [GroupState] {
         guard FileManager.default.fileExists(atPath: folder.path) else { return [] }
         return try FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)

@@ -8,8 +8,8 @@ struct OwnOutings {
         var originals: [SharedOuting] = []
         /// The distances of an outing whose time isn't right.
         var wrong: [UUID: Set<Double>] = [:]
-        /// False when more could be on this phone, such as without access to
-        /// Health. What is missing isn't taken back then.
+        /// False when more could be on this phone, such as when Health may not
+        /// show everything. What is missing isn't taken back then.
         var isAll: Bool
     }
 
@@ -25,11 +25,14 @@ struct OwnOutings {
     func outings(for group: GroupState) async -> Found? {
         let all = history.history
         guard friends.isReady, let isComplete = history.isComplete, history.progress == nil, all.progress.isFinished else { return nil }
-        var found = Found(isAll: isComplete), runs: [HealthRun] = [], given: [(copies: [HealthRun], original: SharedOuting)] = []
+        var found = Found(isAll: isComplete && friends.book.seemsWhole(all.all)), runs: [HealthRun] = [], given: [(copies: [HealthRun], original: SharedOuting)] = []
         do throws(FriendsModel.Problem) {
             for run in all.runs where SharedOuting.day(of: run.startedAt) >= group.since {
                 guard !Task.isCancelled else { return nil }
                 let copies = all.copies(of: run)
+                // The group may have it under a name that is lost. It is taken
+                // back there, because nobody could do that later.
+                if friends.book.isForgotten(copies) { continue }
                 var original = friends.known(copies)
                 if original == nil { original = try await make(run, copies, for: group) }
                 guard let original else { continue }

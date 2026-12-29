@@ -19,7 +19,8 @@ enum Page: Hashable {
     case draw(DrawModel.Start)
     /// Everything friends sent.
     case friends
-    case friend(SharedOuting.Key)
+    /// From a group's page, it shows what that group got.
+    case friend(SharedOuting.Key, in: UUID? = nil)
     case group(UUID, Activity)
     case groupPeople(UUID)
     case groupShare(UUID)
@@ -88,8 +89,8 @@ struct RootView: View {
                         DrawView(start, trails: trails, history: history) { finishDrawing($0) }
                     case .friends:
                         FriendsView(friends: friends, trails: trails)
-                    case .friend(let id):
-                        FriendOutingView(id: id, friends: friends, groups: groups, trails: trails, hikes: hikes, history: history)
+                    case .friend(let id, let group):
+                        FriendOutingView(id: id, group: group, friends: friends, groups: groups, trails: trails, hikes: hikes, history: history)
                     case .group(let id, let activity):
                         GroupView(id: id, activity: activity, groups: groups, friends: friends, trails: trails) { await syncGroups() }
                     case .groupPeople(let id):
