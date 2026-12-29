@@ -114,6 +114,10 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      # A new simulator is busy with itself for minutes. When the walk began right after, the first tests
+      # timed out on slow Macs.
+      - name: Start the simulator early
+        run: xcrun simctl boot "iPhone 17"
       - name: Generate the Xcode project
         run: tools/ios-project.sh
       - name: Build for iPhone (Release, unsigned)
@@ -146,6 +150,7 @@ jobs:
           TEST_RUNNER_SCREENSHOTS: ${{ github.workspace }}/out/ios/screens
         run: |
           mkdir -p out/ios/screens
+          xcrun simctl bootstatus "iPhone 17" -b
           xcodebuild test -project apps/ios/EnzignRunner.xcodeproj -scheme EnzignRunner \
             -destination 'platform=iOS Simulator,name=iPhone 17,OS=latest' \
             -derivedDataPath out/ios/derived-sim -resultBundlePath out/ios/tests.xcresult -quiet
