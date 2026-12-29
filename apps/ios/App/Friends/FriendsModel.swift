@@ -2,6 +2,7 @@ import Foundation
 import Observation
 import OSLog
 import RunnerCore
+import RunnerSeal
 
 /// What friends sent, and what the owner sends them.
 @MainActor @Observable
@@ -24,7 +25,7 @@ final class FriendsModel {
 
     private(set) var book = FriendBook()
     private let file: FriendBookFile
-    private var seal: SealStore?
+    private var seal: SigningKey?
     private var isLoaded = false
     /// Stays on the phone, and never includes a person or a run.
     private let log = Logger(subsystem: "com.ensignenterprises.runner", category: "friends")
@@ -40,7 +41,7 @@ final class FriendsModel {
     func load() {
         guard !isLoaded else { return }
         do {
-            guard let seal = SealStore.load() else { return log.error("The key for friends can't be read") }
+            guard let seal = SigningKey.onThisPhone() else { return log.error("The key for friends can't be read") }
             var read = try file.load()
             // A phone that lost its key is another person to friends.
             if read.me.id != seal.person { read.be(seal.person) }
@@ -70,7 +71,7 @@ final class FriendsModel {
     /// Adds what a friend sent, and returns its id.
     func open(_ data: Data) throws(Problem) -> UUID {
         let outing: SharedOuting
-        do { outing = try SharedOuting.read(data, owner: SealStore.owner) } catch SharedOuting.Problem.newer { throw .newer } catch { throw .unreadable }
+        do { outing = try SharedOuting.read(data, owner: SigningKey.owner) } catch SharedOuting.Problem.newer { throw .newer } catch { throw .unreadable }
         var isAdded = false
         load()
         guard isLoaded else { throw .locked }

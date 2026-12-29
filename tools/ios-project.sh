@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Generates apps/ios/EnzignRunner.xcodeproj with the pinned XcodeGen. macOS only.
+# Makes what the iPhone app's Xcode project needs, and generates it as
+# apps/ios/EnzignRunner.xcodeproj with the pinned XcodeGen. macOS only, with Go.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 version=2.49.1
@@ -12,4 +13,14 @@ if [ ! -x "$tool" ]; then
   echo "$sha256  $zip" | shasum -a 256 -c - >/dev/null
   unzip -q -o "$zip" -d "out/tools/xcodegen-$version"
 fi
+
+# The library for reaching a group takes minutes, so it is made again only when
+# something in it changed.
+library=out/ios/Tunnel.xcframework
+now=$(cat server/go.mod server/go.sum server/phone/*.go tools/build-tunnel.sh | shasum -a 256)
+if [ ! -d "$library" ] || [ "$(cat "$library.made-from" 2>/dev/null)" != "$now" ]; then
+  tools/build-tunnel.sh "$library"
+  echo "$now" >"$library.made-from"
+fi
+
 "$tool" generate --spec apps/ios/project.yml --quiet
