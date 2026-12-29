@@ -84,8 +84,7 @@ final class MapTests: XCTestCase {
         let choice = app.buttons["\(year)"]
         XCTAssertTrue(choice.waitForExistence(timeout: 5))
         choice.tap()
-        for _ in 0..<10 where count("On the map: 79", in: app).exists { sleep(1) }
-        XCTAssertFalse(count("On the map: 79", in: app).exists)
+        XCTAssertTrue(wait(10) { !count("On the map: 79", in: app).exists }, "The year changed nothing")
         XCTAssertEqual(app.buttons["Year"].value as? String, "\(year)")
         saveMap("53-map-year")
         app.buttons["Year"].tap()

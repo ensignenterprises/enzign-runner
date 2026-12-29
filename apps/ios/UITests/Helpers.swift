@@ -37,8 +37,7 @@ extension XCTestCase {
         XCTAssertTrue(app.buttons["Records"].waitForExistence(timeout: 60), "No run was read")
         let reading = app.descendants(matching: .any)
             .matching(NSPredicate(format: "label BEGINSWITH 'Reading runs'")).firstMatch
-        for _ in 0..<180 where reading.exists { sleep(1) }
-        XCTAssertFalse(reading.exists, "Still reading runs")
+        XCTAssertTrue(wait(180) { !reading.exists }, "Still reading runs")
     }
 
     /// The other page of the first screen.
@@ -53,8 +52,16 @@ extension XCTestCase {
 
     /// While a replay plays, a tap can take a moment to show.
     @MainActor func waitUntil(_ what: String, _ isTrue: () -> Bool) {
-        for _ in 0..<20 where !isTrue() { usleep(500_000) }
-        XCTAssertTrue(isTrue(), what)
+        XCTAssertTrue(wait(10, until: isTrue), what)
+    }
+
+    /// Stops asking once it is true, because every question keeps the app busy.
+    @MainActor func wait(_ seconds: Int, until isTrue: () -> Bool) -> Bool {
+        for _ in 0..<seconds * 2 {
+            if isTrue() { return true }
+            usleep(500_000)
+        }
+        return isTrue()
     }
 
     @MainActor func save(_ name: String) {

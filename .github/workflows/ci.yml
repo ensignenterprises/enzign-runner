@@ -84,7 +84,12 @@ jobs:
       - name: Explain a failed walkthrough
         if: failure()
         run: |
-          xcrun xcresulttool get test-results summary --path out/ios/tests.xcresult || true
+          xcrun xcresulttool get test-results summary --path out/ios/tests.xcresult | tee out/ios/summary.json || true
+          # Every step of the failed tests, with its time.
+          jq -r '[.testFailures[].testIdentifierString] | unique[]' out/ios/summary.json | while read -r test; do
+            xcrun xcresulttool get test-results activities --path out/ios/tests.xcresult --test-id "$test" --compact \
+              | jq -r '.. | objects | select(.title? and .startTime?) | "\(.startTime | floor | todate) \(.title)"' | tail -60
+          done || true
           xcrun simctl spawn booted log show --last 20m --style compact \
             --predicate 'subsystem == "com.ensignenterprises.runner"' || true
       - name: Keep the screenshots

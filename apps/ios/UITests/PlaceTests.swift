@@ -85,8 +85,7 @@ final class PlaceTests: XCTestCase {
     @MainActor private func waitForRace(in app: XCUIApplication) {
         let start = app.buttons["Race"]
         XCTAssertTrue(start.waitForExistence(timeout: 30))
-        for _ in 0..<30 where !start.isEnabled { sleep(1) }
-        XCTAssertTrue(start.isEnabled)
+        XCTAssertTrue(wait(30) { start.isEnabled }, "The race isn't ready")
     }
 
     /// Plays for a moment. The best run gets ahead of the others.
