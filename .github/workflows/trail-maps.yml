@@ -14,14 +14,15 @@ on:
   workflow_dispatch:
     inputs:
       state:
-        description: A new state by its path on download.geofabrik.de, such as north-america/us/idaho. Empty makes all published ones again.
+        description: A new state by its path on download.geofabrik.de, such as north-america/us/idaho. The published ones are made again too.
         type: string
       fewer:
         description: Publish even if many trails are gone
         type: boolean
 
-# GitHub keeps only the newest waiting run and drops the others. That is fine,
-# because each one makes every state from the newest files.
+# GitHub keeps only the newest waiting run and drops the others. No hike gets
+# lost, because each one makes every published state from the newest files. A new
+# state can, so run it again if it was dropped.
 concurrency:
   group: ${{ github.workflow }}
   cancel-in-progress: false
@@ -42,6 +43,8 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          # Not the commit it began with: running an old one again would take newer hikes out.
+          ref: main
           persist-credentials: false
       - run: python3 -m unittest discover tools/trails
       # A hike that doesn't follow mapped paths stops it here, and the app keeps the lists it has.
@@ -50,8 +53,10 @@ jobs:
           STATE: ${{ inputs.state }}
         run: |
           set -o pipefail
-          states=$STATE
-          [ -n "$states" ] || states=$(curl -fsSL --retry 3 "$RELEASE/catalog.json" | jq -er '.regions[].id | "north-america/" + .')
+          # The second is there when publishing stopped halfway. publish.py finishes that.
+          catalog=$(curl -fsSL --retry 3 "$RELEASE/catalog.json" || curl -fsSL --retry 3 "$RELEASE/next-catalog.json")
+          states=$(jq -er '.regions[].id | "north-america/" + .' <<<"$catalog")
+          [ -z "$STATE" ] || states=$(printf '%s\n' "$states" "$STATE" | sort -u)
           while read -r state; do
             tools/trails/build.py "$state" </dev/null
           done <<<"$states"

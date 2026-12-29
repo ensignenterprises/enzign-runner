@@ -1,10 +1,14 @@
 """Run with: python3 -m unittest discover tools/trails"""
 import array
+import contextlib
+import io
 import json
 import pathlib
+import subprocess
 import tempfile
 import time
 import unittest
+import unittest.mock
 
 import build
 import hikes
@@ -319,6 +323,91 @@ class Publishing(unittest.TestCase):
         there = [state("Maine", 1000), state("Vermont", 1000)]
         self.assertEqual(publish.shrunk(there, [state("Maine", 900), state("Alaska", 1)]), [])
         self.assertEqual(publish.shrunk(there, [state("Maine", 1100), state("Vermont", 899)]), ["Vermont would go from 1000 to 899 trails"])
+
+
+class Release:
+    """Stands in for GitHub. `breaks` is the command that fails, such as "PATCH"."""
+
+    def __init__(self, files, breaks=None):
+        self.files, self.breaks, self.parts = dict(files), breaks, set()
+
+    def __call__(self, *command):
+        name = next((name for name in self.files if f"api/{name}" in command), None)
+        if self.breaks in command or any(str(self.breaks) == pathlib.Path(part).name for part in command):
+            raise subprocess.CalledProcessError(1, command)
+        if "view" in command:
+            return json.dumps({"assets": [{"name": name, "size": len(text), "apiUrl": f"api/{name}",
+                                           "state": "starter" if name in self.parts else "uploaded"} for name, text in self.files.items()]})
+        if "download" in command:
+            (pathlib.Path(command[command.index("--dir") + 1]) / "catalog.json").write_text(self.files["catalog.json"])
+        elif "upload" in command:
+            file = pathlib.Path(command[3])
+            self.files[file.name] = file.read_text()
+        elif "DELETE" in command:
+            del self.files[name]
+        elif "PATCH" in command:
+            self.files[command[-1].removeprefix("name=")] = self.files.pop(name)
+        return ""
+
+
+class Replacing(unittest.TestCase):
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.folder = pathlib.Path(folder.name)
+        self.maine, self.vermont = self.state("Maine", 1), self.state("Vermont", 1)
+        self.old = {"catalog.json": json.dumps({"regions": [self.maine, self.vermont]}), "Maine1.t": "list", "Maine1.m": "map",
+                    "Vermont1.t": "list", "Vermont1.m": "map"}
+
+    def state(self, name, made):
+        for end, text in (("t", "list"), ("m", "map")):
+            (self.folder / f"{name}{made}.{end}").write_text(text)
+        return {"id": name, "name": name, "count": 10, "made": str(made),
+                "trails": {"name": f"{name}{made}.t", "bytes": 4}, "map": {"name": f"{name}{made}.m", "bytes": 3}}
+
+    def publish(self, release, *here):
+        with unittest.mock.patch.object(publish, "gh", release), unittest.mock.patch("time.sleep"), contextlib.redirect_stdout(io.StringIO()):
+            publish.publish(self.folder, list(here))
+
+    def made(self, release):
+        return [state["made"] for state in json.loads(release.files["catalog.json"])["regions"]]
+
+    def test_replaces_the_catalog_last(self):
+        release = Release(self.old)
+        self.publish(release, self.state("Maine", 2))
+        self.assertEqual(self.made(release), ["2", "1"])
+        self.assertNotIn("next-catalog.json", release.files)
+
+    def test_a_failed_upload_changes_nothing(self):
+        for breaks in ("Maine2.m", "next-catalog.json"):
+            release = Release(self.old, breaks)
+            with self.assertRaises(subprocess.CalledProcessError):
+                self.publish(release, self.state("Maine", 2))
+            self.assertEqual(self.made(release), ["1", "1"], breaks)
+
+    def test_a_file_that_is_there_in_part_stops_it(self):
+        release = Release(self.old)
+        release.parts.add("Maine2.m")
+        with self.assertRaises(SystemExit):
+            self.publish(release, self.state("Maine", 2))
+        self.assertEqual(self.made(release), ["1", "1"])
+
+    def test_finishes_a_swap_that_was_cut_off(self):
+        release = Release(self.old, "PATCH")
+        with self.assertRaises(subprocess.CalledProcessError):
+            self.publish(release, self.state("Maine", 2))
+        self.assertNotIn("catalog.json", release.files)
+        release.breaks = None
+        self.publish(release, self.state("Vermont", 3))
+        self.assertEqual(self.made(release), ["2", "3"])
+
+    def test_never_starts_over_when_the_catalog_is_gone(self):
+        del self.old["catalog.json"]
+        with self.assertRaises(SystemExit):
+            self.publish(Release(self.old), self.state("Maine", 2))
+        release = Release({})
+        self.publish(release, self.state("Maine", 2))
+        self.assertEqual(self.made(release), ["2"])
 
 
 if __name__ == "__main__":

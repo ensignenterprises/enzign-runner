@@ -11,10 +11,13 @@ import pathlib
 import subprocess
 import sys
 import tempfile
+import time
 
 import build
 
 REPO, TAG = "ensignenterprises/enzign-runner", "trail-maps"
+# The app reads the first. The second is the new one until everything is there.
+CATALOG, NEXT = "catalog.json", "next-catalog.json"
 NOTES = ("Trails and maps that the app downloads. Made by tools/trails from OpenStreetMap data, © OpenStreetMap contributors, "
          "under the Open Database License (https://www.openstreetmap.org/copyright). Heights: USGS 3DEP and others, "
          "through Terrain Tiles.")
@@ -37,8 +40,68 @@ def shrunk(there, here):
             for state in here if state["count"] < 0.9 * counts.get(state["id"], 0)]
 
 
+def missing(states, assets):
+    """The files of these states that aren't in the release, or only in part."""
+    files = [state[kind] for state in states for kind in ("trails", "map")]
+    return [file["name"] for file in files
+            if (assets.get(file["name"], {}).get("state"), assets.get(file["name"], {}).get("size")) != ("uploaded", file["bytes"])]
+
+
 def gh(*command):
-    return subprocess.run(["gh", *command, "--repo", REPO], check=True, capture_output=True, text=True).stdout
+    return subprocess.run(["gh", *command], check=True, capture_output=True, text=True).stdout
+
+
+def in_release():
+    return {one["name"]: one for one in json.loads(gh("release", "view", TAG, "--json", "assets", "--repo", REPO))["assets"]}
+
+
+def swap(assets):
+    """Makes the next catalog the one the app reads. GitHub can't replace a
+    file, and an upload in between could fail, so this only changes names."""
+    if CATALOG in assets:
+        gh("api", "-X", "DELETE", assets[CATALOG]["apiUrl"])
+    for wait in (1, 5, 15, 30, None):
+        try:
+            gh("api", "-X", "PATCH", assets[NEXT]["apiUrl"], "-f", f"name={CATALOG}")
+            return
+        except subprocess.CalledProcessError:
+            if wait is None:
+                raise
+            time.sleep(wait)
+
+
+def publish(release, here, fewer=False):
+    assets = in_release()
+    if CATALOG not in assets and NEXT in assets:
+        # The last time stopped between the two steps of the swap.
+        swap(assets)
+        assets = in_release()
+    if CATALOG not in assets and assets:
+        sys.exit(f"The release has files but no {CATALOG}, so other states would be lost.")
+    with tempfile.TemporaryDirectory() as folder:
+        there = []
+        if CATALOG in assets:
+            gh("release", "download", TAG, "--pattern", CATALOG, "--dir", folder, "--repo", REPO)
+            there = json.loads((pathlib.Path(folder) / CATALOG).read_text())["regions"]
+        if (lost := shrunk(there, here)) and not fewer:
+            sys.exit(f"{', '.join(lost)}. If that is right, use --fewer.")
+        states = merged(there, here)
+        for name in missing(states, assets):
+            if not (release / name).exists():
+                sys.exit(f"{name} is in the catalog, but neither published nor here.")
+            print(f"Uploading {name}")
+            gh("release", "upload", TAG, str(release / name), "--clobber", "--repo", REPO)
+        # The catalog goes last, so it never names a file that isn't there.
+        new = pathlib.Path(folder) / NEXT
+        new.write_text(json.dumps({"version": build.VERSION, "regions": states}, separators=(",", ":"), ensure_ascii=False))
+        gh("release", "upload", TAG, str(new), "--clobber", "--repo", REPO)
+        assets = in_release()
+        if bad := missing(states, assets):
+            sys.exit(f"Not complete in the release: {', '.join(bad)}. The app keeps the lists it has.")
+        if (assets[NEXT]["state"], assets[NEXT]["size"]) != ("uploaded", new.stat().st_size):
+            sys.exit("The new catalog is not complete. The app keeps the lists it has.")
+        swap(assets)
+    return states
 
 
 def main():
@@ -49,27 +112,9 @@ def main():
     here = [json.loads(file.read_text()) for file in sorted(release.glob("*.region.json"))]
     if not here:
         sys.exit("Run tools/trails/build.py first.")
-    if TAG not in [one["tagName"] for one in json.loads(gh("release", "list", "--limit", "200", "--json", "tagName"))]:
-        gh("release", "create", TAG, "--latest=false", "--title", "Trail maps", "--notes", NOTES)
-    assets = {one["name"] for one in json.loads(gh("release", "view", TAG, "--json", "assets"))["assets"]}
-    with tempfile.TemporaryDirectory() as folder:
-        catalog, there = pathlib.Path(folder) / "catalog.json", []
-        if catalog.name in assets:
-            gh("release", "download", TAG, "--pattern", catalog.name, "--dir", folder)
-            there = json.loads(catalog.read_text())["regions"]
-        if (lost := shrunk(there, here)) and not options.fewer:
-            sys.exit(f"{', '.join(lost)}. If that is right, use --fewer.")
-        states = merged(there, here)
-        # The catalog goes last, so it never names a file that isn't there.
-        for name in [state[kind]["name"] for state in states for kind in ("trails", "map")]:
-            if name in assets:
-                continue
-            if not (release / name).exists():
-                sys.exit(f"{name} is in the catalog, but neither published nor here.")
-            print(f"Uploading {name}")
-            gh("release", "upload", TAG, str(release / name))
-        catalog.write_text(json.dumps({"version": build.VERSION, "regions": states}, separators=(",", ":"), ensure_ascii=False))
-        gh("release", "upload", TAG, str(catalog), "--clobber")
+    if TAG not in [one["tagName"] for one in json.loads(gh("release", "list", "--limit", "200", "--json", "tagName", "--repo", REPO))]:
+        gh("release", "create", TAG, "--latest=false", "--title", "Trail maps", "--notes", NOTES, "--repo", REPO)
+    states = publish(release, here, options.fewer)
     print(f"Published {', '.join(state['name'] for state in states)}.")
 
 
