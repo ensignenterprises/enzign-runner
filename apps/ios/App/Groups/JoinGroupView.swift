@@ -27,7 +27,7 @@ struct JoinGroupView: View {
     var body: some View {
         ScrollView {
             VStack(spacing: 24) {
-                Icon(invite == nil ? "users" : "check", size: 64).foregroundStyle(Theme.muted)
+                Icon("users", size: 64).foregroundStyle(Theme.muted)
                 if invite == nil {
                     Text("Scan the code with your Camera, or paste the link").multilineTextAlignment(.center).foregroundStyle(Theme.muted)
                     PasteButton(payloadType: String.self) { words in

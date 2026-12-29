@@ -149,13 +149,12 @@ struct GroupView: View {
         return VStack(spacing: 0) {
             ForEach(board.places) { place in
                 let isMe = place.id == group.me, value = kind == .distance ? format.total(place.amount) : format.height(place.amount)
-                VStack(spacing: 0) {
-                    RankRow(rank: place.rank, name: isMe ? "You" : group.member(place.id)?.name ?? "", isMe: isMe, value: value, spoken: value)
-                    Meter(share: place.share).padding(.leading, 72).padding(.bottom, 8)
-                }
+                RankRow(
+                    rank: place.rank, name: isMe ? "You" : group.member(place.id)?.name ?? "", isMe: isMe, value: value, spoken: value,
+                    share: place.share
+                )
             }
         }
-        .accessibilityIdentifier("board")
     }
 
     @ViewBuilder private func recent(_ group: GroupState) -> some View {

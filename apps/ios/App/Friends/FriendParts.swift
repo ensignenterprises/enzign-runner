@@ -32,8 +32,25 @@ struct RankRow: View {
     /// The value in words, because "5:03" sounds like a time of day.
     let spoken: String
     var detail: String?
+    /// How much it is of the first one's, from 0 to 1. Without it there is no bar.
+    var share: Double?
 
     var body: some View {
+        VStack(spacing: 0) {
+            row
+            if let share { Meter(share: share).padding(.leading, 72).padding(.bottom, 12) }
+        }
+        .padding(.horizontal, 12)
+        .background(isMe ? Theme.surface : .clear, in: .rect(cornerRadius: 10))
+        .padding(.horizontal, -12)
+        .contentShape(.rect)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("\(rank), \(name)")
+        .accessibilityValue([spoken, detail].compactMap { $0 }.joined(separator: ", "))
+        .accessibilityIdentifier("rank")
+    }
+
+    private var row: some View {
         HStack(spacing: 12) {
             Text(verbatim: "\(rank)").foregroundStyle(Theme.muted).frame(minWidth: 16)
             Avatar(name, isMe: isMe)
@@ -46,15 +63,7 @@ struct RankRow: View {
         }
         .monospacedDigit()
         .foregroundStyle(Theme.ink)
-        .padding(.horizontal, 12)
         .frame(minHeight: 52)
-        .background(isMe ? Theme.surface : .clear, in: .rect(cornerRadius: 10))
-        .padding(.horizontal, -12)
-        .contentShape(.rect)
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel("\(rank), \(name)")
-        .accessibilityValue([spoken, detail].compactMap { $0 }.joined(separator: ", "))
-        .accessibilityIdentifier("rank")
     }
 }
 
