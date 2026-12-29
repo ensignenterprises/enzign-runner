@@ -136,10 +136,10 @@ def main():
     # One elevation file after the other, because few fit in memory.
     found.sort(key=lambda trail: (int(trail[3][0][1]), int(trail[3][0][0]), trail[0]))
     entries = [entry for entry in (trails.described(trail, ground, areas) for trail in found) if entry]
-    added, problems = hikes.entries(ROOT / "trails" / region, region, paths, links, ground, areas)
+    added, problems, replaced = hikes.entries(ROOT / "trails" / region, region, paths, links, ground, areas, found)
     for problem in problems:
         print(f"Left out: {problem}", file=sys.stderr)
-    entries = added + entries
+    entries = added + [entry for entry in entries if entry["id"] not in replaced]
     text = json.dumps({"version": VERSION, "region": region, "name": name, "trails": entries},
                       separators=(",", ":"), ensure_ascii=False)
     packed = gzip.compress(text.encode(), 9, mtime=0)

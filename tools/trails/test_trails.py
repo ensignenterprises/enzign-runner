@@ -218,10 +218,13 @@ class Hikes(unittest.TestCase):
         (self.folder / "square-loop.geojson").write_text(json.dumps(data))
 
     def entries(self):
+        return self.build()[:2]
+
+    def build(self, mapped=()):
         class Flat:
             def at(self, place):
                 return 100
-        return hikes.entries(self.folder, "us/x", self.paths, self.links, Flat(), trails.Areas({}, {}, []))
+        return hikes.entries(self.folder, "us/x", self.paths, self.links, Flat(), trails.Areas({}, {}, []), mapped)
 
     def test_follows_mapped_paths_and_not_the_points_given(self):
         # Up to 40 m off, as a recording would be.
@@ -230,6 +233,16 @@ class Hikes(unittest.TestCase):
         self.assertEqual(problems, [])
         self.assertEqual((entry["id"], entry["meters"], entry["loop"], entry["notes"]), ("us/x/square-loop", 4000, True, "Bring water."))
         self.assertEqual(entry["line"], trails.packed([place(*at) for at in [(0, 0), (1000, 0), (1000, 1000), (0, 1000), (0, 0)]]))
+
+    def test_takes_the_place_of_a_piece_with_its_name(self):
+        creek = [place(0, 0), place(1000, 0)]
+        piece = ("w1-creek-trail", "Creek 'Trail'", set(), creek, [])
+        self.write([(0, 0), (1000, 0), (1000, 1000)], {"name": "Creek Trail"})
+        self.assertEqual(self.build([piece])[2], {"w1-creek-trail"})
+        # Another name, the same name elsewhere, and a side path that the hike leaves out.
+        for other in [("w1", "Steep Trail", set(), creek, []), ("w1", "Creek Trail", set(), [place(5000, 0), place(6000, 0)], []),
+                      ("w1", "Creek Trail", set(), creek, [[place(0, 0), place(0, 1000)]])]:
+            self.assertEqual(self.build([other])[2], set())
 
     def test_can_turn_in_the_middle_of_a_straight_path(self):
         self.write([(0, 0), (510, 10), (0, 5)])
