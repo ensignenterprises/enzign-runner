@@ -114,6 +114,7 @@ struct MapCanvas: UIViewRepresentable {
     }
 
     static func dismantleUIView(_ map: SizedMapView, coordinator: Coordinator) {
+        coordinator.stop()
         map.onResize = nil
         map.delegate = nil
     }
@@ -140,8 +141,9 @@ struct MapCanvas: UIViewRepresentable {
         private var hasAimed = false
         /// How often it aimed again at the same place.
         private var corrections = 0
-        /// How far away the camera was when the lines were drawn.
-        private var drawnFrom = 0.0
+        private var lastCorrection = ContinuousClock.now
+        private var lastChange = ContinuousClock.now
+        private var resting: Task<Void, Never>?
         /// By the person, since the map last came to rest.
         private var wasMoved = false
 
@@ -170,8 +172,8 @@ struct MapCanvas: UIViewRepresentable {
             draw(canvas.lines, on: map)
             place(canvas.markers, on: map)
             if before?.camera != canvas.camera || before?.insets != canvas.insets || before?.fitKey != canvas.fitKey {
-                corrections = 0
                 aim(map, canvas, animated: before != nil && !canvas.camera.isMoving)
+                if canvas.camera.isMoving { waitForRest(map) }
             }
             placeLabels(on: map)
         }
@@ -302,23 +304,40 @@ struct MapCanvas: UIViewRepresentable {
             ))
         }
 
-        /// MapKit knows how high the ground is only once it is loaded. Until then a
-        /// tilted camera looks past the place it was given.
-        func mapViewDidFinishRenderingMap(_ mapView: MKMapView, fullyRendered: Bool) {
-            guard let shown, case .at(let latitude, let longitude, _, _, _) = shown.camera, corrections < 3 else { return }
-            let area = mapView.bounds.inset(by: mapView.layoutMargins)
-            let place = mapView.convert(CLLocationCoordinate2D(latitude: latitude, longitude: longitude), toPointTo: mapView)
-            guard hypot(place.x - area.midX, place.y - area.midY) > 24 else { return }
-            corrections += 1
-            aim(mapView, shown, animated: false)
-        }
+        // MARK: Resting
 
-        /// The width of a line belongs to the distance it was drawn for.
-        private func drawAgain(from meters: Double, on map: MKMapView) {
-            guard drawnFrom <= 0 || abs(log(meters / drawnFrom)) > 0.15 else { return }
-            drawnFrom = meters
+        func mapViewDidFinishRenderingMap(_ mapView: MKMapView, fullyRendered: Bool) { settle(mapView) }
+
+        /// MapKit learns how high the ground is after a tilted camera was set, and
+        /// then looks past the place it was given. It also keeps parts of a line as
+        /// wide as they were from far away. A replay corrects both with its next
+        /// frame, so this is for when it stops or jumps.
+        private func settle(_ map: MKMapView) {
+            guard let shown, case .at(_, _, _, _, let pitch) = shown.camera, pitch > 0, !wasMoved, !isMoving else { return }
+            // Drawing again reports that it finished, too.
+            guard corrections < 4, corrections == 0 || ContinuousClock.now - lastCorrection > .seconds(1.5) else { return }
+            corrections += 1
+            lastCorrection = .now
+            aim(map, shown, animated: false)
             for (_, overlay) in overlays { map.renderer(for: overlay)?.setNeedsDisplay() }
         }
+
+        private var isMoving: Bool { ContinuousClock.now - lastChange < .milliseconds(500) }
+
+        /// Settles the map once the camera rests. One task waits for that, because
+        /// a replay moves it with every frame.
+        private func waitForRest(_ map: MKMapView) {
+            (lastChange, corrections) = (.now, 0)
+            guard resting == nil else { return }
+            resting = Task { [weak self, weak map] in
+                repeat { try? await Task.sleep(for: .milliseconds(300)) } while !Task.isCancelled && self?.isMoving == true
+                guard let self else { return }
+                resting = nil
+                if !Task.isCancelled, let map { settle(map) }
+            }
+        }
+
+        func stop() { resting?.cancel() }
 
         func mapViewDidChangeVisibleRegion(_ mapView: MKMapView) { placeLabels(on: mapView) }
 
@@ -347,7 +366,6 @@ struct MapCanvas: UIViewRepresentable {
                     lookingAtCenter: center, fromDistance: meters, pitch: pitch, heading: heading
                 )
                 map.setCamera(camera, animated: animated)
-                drawAgain(from: meters, on: map)
                 hasAimed = true
             case .fit:
                 let focus = canvas.focus.map(\.coordinate)

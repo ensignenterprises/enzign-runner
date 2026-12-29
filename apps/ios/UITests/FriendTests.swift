@@ -114,6 +114,13 @@ final class FriendTests: XCTestCase {
         }
         if count > 2 { XCTAssertEqual(flyers.element(boundBy: 1).label, "You", "They aren't in the order of their times") }
         saveMap(picture)
+        if count > 2 {
+            let tilt = app.buttons["3D"]
+            tilt.tap()
+            saveMap("154-flyover-flat")
+            tilt.tap()
+            saveMap("155-flyover-tilted-again")
+        }
         let before = position.value as? String
         app.buttons["Play"].tap()
         waitUntil("It doesn't play") { position.value as? String != before }
