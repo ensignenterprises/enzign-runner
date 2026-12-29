@@ -70,6 +70,12 @@ data class Span(val start: Double, val end: Double) {
     internal val length get() = end - start
 }
 
+/**
+ * Adds in the same order as the iPhone app. Another order can differ in the last
+ * digit, which is enough to land on the other side of a limit.
+ */
+internal fun List<Span>.totalLength(): Double = fold(0.0) { sum, span -> sum + span.end - span.start }
+
 /** An amount that built up over a span, such as calories or meters. */
 data class Measured(val span: Span, val amount: Double) {
     constructor(start: Double, end: Double, amount: Double) : this(Span(start, end), amount)

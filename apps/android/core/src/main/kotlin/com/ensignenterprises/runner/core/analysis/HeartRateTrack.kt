@@ -2,6 +2,7 @@ package com.ensignenterprises.runner.core.analysis
 
 import com.ensignenterprises.runner.core.recording.HeartRateSample
 import com.ensignenterprises.runner.core.recording.Span
+import com.ensignenterprises.runner.core.recording.totalLength
 import kotlin.math.max
 
 /**
@@ -34,7 +35,7 @@ internal class HeartRateTrack(samples: List<HeartRateSample>, duration: Double) 
             val ends = max(curve.value(piece.start), curve.value(piece.end))
             max(ends, curve.highest(piece.start, piece.end) ?: ends)
         } ?: 0.0
-        val time = pieces.sumOf { it.length }
+        val time = pieces.totalLength()
         if (time <= 0) return Stats(highest, highest)
         return Stats(pieces.sumOf { curve.mean(it.start, it.end) * it.length } / time, highest)
     }

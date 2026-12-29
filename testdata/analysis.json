@@ -222,6 +222,15 @@
         "time" : 983.943124
       }
     ],
+    "pointSums" : {
+      "altitude" : 35507.75,
+      "distance" : 482050,
+      "energyRate" : 3548.473306,
+      "grade" : 1.6,
+      "heartRate" : 47442.722222,
+      "speed" : 967.511853,
+      "time" : 159850.800085
+    },
     "sections" : [
       {
         "stretch" : {
@@ -564,6 +573,15 @@
         "time" : 983.943124
       }
     ],
+    "pointSums" : {
+      "altitude" : 35505.609001,
+      "distance" : 482050,
+      "energyRate" : 3548.473306,
+      "grade" : 1.585734,
+      "heartRate" : 47442.722222,
+      "speed" : 967.511853,
+      "time" : 159850.800085
+    },
     "sections" : [
       {
         "stretch" : {
@@ -906,6 +924,15 @@
         "time" : 983.943124
       }
     ],
+    "pointSums" : {
+      "altitude" : 35507.848,
+      "distance" : 482050,
+      "energyRate" : 3554.628305,
+      "grade" : 1.6,
+      "heartRate" : 47442.722222,
+      "speed" : 967.511853,
+      "time" : 159850.800085
+    },
     "sections" : [
       {
         "stretch" : {
@@ -1509,6 +1536,15 @@
         "time" : 2301.478983
       }
     ],
+    "pointSums" : {
+      "altitude" : 94461.361922,
+      "distance" : 3204000,
+      "energyRate" : 9435.229329,
+      "grade" : -1.356513,
+      "heartRate" : 101100,
+      "speed" : 2718.391357,
+      "time" : 955512.876642
+    },
     "sections" : [
       {
         "stretch" : {
@@ -1964,6 +2000,15 @@
         "time" : 1963.20182
       }
     ],
+    "pointSums" : {
+      "altitude" : 76132.126102,
+      "distance" : 1937525.098997,
+      "energyRate" : 7108.698862,
+      "grade" : 3.23587,
+      "heartRate" : 95059.236314,
+      "speed" : 1941.941541,
+      "time" : 637367.618476
+    },
     "sections" : [
       {
         "stretch" : {
@@ -2633,6 +2678,15 @@
         "time" : 9411.111111
       }
     ],
+    "pointSums" : {
+      "altitude" : 272094.68256,
+      "distance" : 3204000,
+      "energyRate" : 5195.611111,
+      "grade" : -0.129235,
+      "heartRate" : 98110,
+      "speed" : 840.5,
+      "time" : 4059022.222222
+    },
     "sections" : [
       {
         "stretch" : {
@@ -3207,6 +3261,15 @@
         "time" : 8211.111111
       }
     ],
+    "pointSums" : {
+      "altitude" : 272065.882383,
+      "distance" : 3204000,
+      "energyRate" : 2190.992338,
+      "grade" : -0.16448,
+      "heartRate" : 98110,
+      "speed" : 840.5,
+      "time" : 3577822.222222
+    },
     "sections" : [
       {
         "stretch" : {
@@ -3504,6 +3567,15 @@
         "time" : 983.943124
       }
     ],
+    "pointSums" : {
+      "altitude" : 35507.848,
+      "distance" : 482050,
+      "energyRate" : 3548.473306,
+      "grade" : 1.6,
+      "heartRate" : 47442.722222,
+      "speed" : 967.511853,
+      "time" : 159850.800085
+    },
     "sections" : [
       {
         "stretch" : {
@@ -3846,6 +3918,15 @@
         "time" : 983.943124
       }
     ],
+    "pointSums" : {
+      "altitude" : 35501.796068,
+      "distance" : 482050,
+      "energyRate" : 3548.473306,
+      "grade" : 1.557203,
+      "heartRate" : 47442.722222,
+      "speed" : 967.511853,
+      "time" : 159850.800085
+    },
     "sections" : [
       {
         "stretch" : {
@@ -3977,6 +4058,15 @@
     "points" : [
 
     ],
+    "pointSums" : {
+      "altitude" : 0,
+      "distance" : 0,
+      "energyRate" : 0,
+      "grade" : 0,
+      "heartRate" : 0,
+      "speed" : 0,
+      "time" : 0
+    },
     "sections" : [
 
     ],
@@ -4383,6 +4473,15 @@
         "time" : 1943.573668
       }
     ],
+    "pointSums" : {
+      "altitude" : 63949.780775,
+      "distance" : 1809000,
+      "energyRate" : 7224.176309,
+      "grade" : 0.036675,
+      "heartRate" : 91503.663415,
+      "speed" : 1866.067273,
+      "time" : 589122.257053
+    },
     "sections" : [
       {
         "stretch" : {
@@ -4834,6 +4933,15 @@
         "time" : 983.943124
       }
     ],
+    "pointSums" : {
+      "altitude" : 0,
+      "distance" : 482050,
+      "energyRate" : 3548.473306,
+      "grade" : 0,
+      "heartRate" : 47442.722222,
+      "speed" : 967.511853,
+      "time" : 159850.800085
+    },
     "sections" : [
 
     ],

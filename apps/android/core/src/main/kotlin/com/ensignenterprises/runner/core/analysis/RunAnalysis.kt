@@ -53,7 +53,7 @@ class RunAnalysis(recording: RunRecording, bodyMass: Double? = null) {
      * counted with the one before it. Empty when only the total distance is known.
      */
     fun splits(length: Double): List<Split> = buildList {
-        if (length <= 0 || total.distance <= 0 || !tracks.canPlaceDistance) return@buildList
+        if (!(length > 0) || total.distance <= 0 || !tracks.canPlaceDistance) return@buildList
         var start = 0.0
         while (start < total.end) {
             var end = start + length

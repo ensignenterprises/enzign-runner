@@ -34,7 +34,7 @@ jobs:
           # Anything not listed here runs the iPhone job, and so does a base that git doesn't know.
           others='^(apps/android/|docs/|testdata/|[A-Za-z]+\.md$)'
           ios=true
-          if files=$(git diff --name-only --no-renames "$BASE" HEAD) && [ -n "$files" ]; then
+          if files=$(git -c core.quotePath=false diff --name-only --no-renames "$BASE" HEAD) && [ -n "$files" ]; then
             echo "$files"
             grep -qvE "$others" <<<"$files" || ios=false
           fi

@@ -8,6 +8,7 @@ import com.ensignenterprises.runner.core.recording.Activity
 import com.ensignenterprises.runner.core.recording.HeartRateSample
 import com.ensignenterprises.runner.core.recording.Measured
 import com.ensignenterprises.runner.core.recording.RunRecording
+import com.ensignenterprises.runner.core.recording.Span
 import java.time.Instant
 import kotlin.math.PI
 import kotlin.math.exp
@@ -92,6 +93,7 @@ class RunAnalysisTest {
             val run = RunAnalysis(RunRecording(Instant.EPOCH, elapsed), bodyMass = 70.0)
             assertTrue(run.points.isEmpty() && run.splits(1000.0).isEmpty())
             assertNull(run.energySource)
+            assertTrue(RunAnalysis(steady).splits(Double.NaN).isEmpty())
             assertNull(run.knownDistance)
         }
     }
@@ -117,6 +119,15 @@ class RunAnalysisTest {
         assertNull(run.total.averageHeartRate)
         assertNull(run.total.maxHeartRate)
         assertNull(run.points[250].heartRate)
+    }
+
+    /** Exactly half of the time is the limit, where the order of adding decides. */
+    @Test
+    fun `counts seconds like the iPhone app at the limit`() {
+        fun average(run: RunRecording, vararg times: Double) =
+            RunAnalysis(run.copy(heartRate = times.map { HeartRateSample(it, 150.0) })).total.averageHeartRate
+        assertNull(average(RunRecording(Instant.EPOCH, 180.2), 0.1, 98.2))
+        assertNull(average(RunRecording(Instant.EPOCH, 100.0, pauses = listOf(Span(0.0, 1.1), Span(24.1, 63.0))), 0.0))
     }
 
     @Test

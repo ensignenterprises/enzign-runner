@@ -2,6 +2,7 @@ package com.ensignenterprises.runner.core.analysis
 
 import com.ensignenterprises.runner.core.recording.Measured
 import com.ensignenterprises.runner.core.recording.Span
+import com.ensignenterprises.runner.core.recording.totalLength
 import kotlin.math.max
 import kotlin.math.min
 
@@ -20,7 +21,7 @@ internal class ActiveClock(elapsed: Double, pauses: List<Span>) {
             }
         }
     }
-    val duration = elapsed - this.pauses.sumOf { it.length }
+    val duration = elapsed - this.pauses.totalLength()
 
     fun active(time: Double): Double {
         var paused = 0.0

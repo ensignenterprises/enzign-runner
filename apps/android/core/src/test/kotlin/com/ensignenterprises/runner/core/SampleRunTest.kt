@@ -1,5 +1,6 @@
 package com.ensignenterprises.runner.core
 
+import com.ensignenterprises.runner.core.analysis.ChartPoint
 import com.ensignenterprises.runner.core.analysis.RunAnalysis
 import com.ensignenterprises.runner.core.analysis.Split
 import com.ensignenterprises.runner.core.analysis.Stretch
@@ -97,17 +98,22 @@ class SampleRunTest {
                 "kilometers" to splits(run.splits(1000.0)),
                 "miles" to splits(run.splits(1609.344)),
                 "points" to JsonArray(
-                    run.points.filterIndexed { index, _ -> index % 30 == 0 }.map {
-                        JsonObject(
-                            numbers(
-                                "distance" to it.distance, "time" to it.time, "speed" to it.speed, "altitude" to it.altitude,
-                                "grade" to it.grade, "heartRate" to it.heartRate, "energyRate" to it.energyRate,
-                            ),
-                        )
+                    run.points.filterIndexed { index, _ -> index % 30 == 0 }.map { point ->
+                        JsonObject(numbers(*POINT.map { (name, value) -> name to value(point) }.toTypedArray()))
                     },
+                ),
+                "pointSums" to JsonObject(
+                    POINT.associate { (name, value) -> name to JsonPrimitive(run.points.sumOf { value(it) ?: 0.0 }) },
                 ),
                 "energySource" to (run.energySource?.let(::name) ?: JsonPrimitive("none")),
             ),
+        )
+    }
+
+    private companion object {
+        val POINT: List<Pair<String, (ChartPoint) -> Double?>> = listOf(
+            "distance" to { it.distance }, "time" to { it.time }, "speed" to { it.speed }, "altitude" to { it.altitude },
+            "grade" to { it.grade }, "heartRate" to { it.heartRate }, "energyRate" to { it.energyRate },
         )
     }
 

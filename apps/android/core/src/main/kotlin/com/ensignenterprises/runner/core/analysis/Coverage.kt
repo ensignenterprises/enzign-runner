@@ -38,7 +38,8 @@ internal class Coverage(covered: List<Span>, until: Double, joining: Double = 0.
         val found = pieces(from, to)
         if (to <= from) return found.isNotEmpty()
         val needed = to - from - overlap(ignoring, from, to)
-        val covered = found.sumOf { it.length - overlap(ignoring, it.start, it.end) }
+        // In the same order as the iPhone app, like `totalLength`.
+        val covered = found.fold(0.0) { sum, it -> sum + it.end - it.start - overlap(ignoring, it.start, it.end) }
         return covered >= share * needed
     }
 

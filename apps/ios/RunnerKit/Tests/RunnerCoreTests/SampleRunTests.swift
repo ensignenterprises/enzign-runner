@@ -100,18 +100,26 @@ private struct SampleRun: Decodable {
             "kilometers": splits(1000),
             "miles": splits(1609.344),
             "pointCount": run.points.count,
-            // Every 300 m is enough to notice a difference.
-            "points": stride(from: 0, to: run.points.count, by: 30).map { index -> [String: Any] in
-                let point = run.points[index]
-                return Self.numbers([
-                    "distance": point.distance, "time": point.time, "speed": point.speed, "altitude": point.altitude,
-                    "grade": point.grade, "heartRate": point.heartRate, "energyRate": point.energyRate,
-                ])
-            },
+            // One every 300 m to see where a difference is, and the sums to miss none in between.
+            "points": stride(from: 0, to: run.points.count, by: 30).map { Self.numbers(Self.values(run.points[$0])) },
+            "pointSums": Self.numbers(run.points.map(Self.values).reduce(into: Self.noPoint) { sums, point in
+                for (name, value) in point { sums[name] = (sums[name]! ?? 0) + (value ?? 0) }
+            }),
             "energySource": run.energySource.map { $0 == .recorded ? "recorded" : "estimated" } ?? "none",
         ]
         results.merge(Self.numbers(["highest": run.highest])) { $1 }
         return results
+    }
+
+    private static let noPoint: [String: Double?] = [
+        "distance": 0, "time": 0, "speed": 0, "altitude": 0, "grade": 0, "heartRate": 0, "energyRate": 0,
+    ]
+
+    private static func values(_ point: ChartPoint) -> [String: Double?] {
+        [
+            "distance": point.distance, "time": point.time, "speed": point.speed, "altitude": point.altitude,
+            "grade": point.grade, "heartRate": point.heartRate, "energyRate": point.energyRate,
+        ]
     }
 
     private static func values(_ part: Stretch) -> [String: Any] {
