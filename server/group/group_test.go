@@ -15,6 +15,7 @@ import (
 	"net/http/httptest"
 	"path/filepath"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -73,8 +74,8 @@ func (p *phone) request() Request {
 
 type fakeInviter struct{ closed []string }
 
-func (f *fakeInviter) Invite(_ context.Context, validFor time.Duration) (string, time.Time, error) {
-	return "enzign-runner://join?x", time.Unix(0, 0).Add(validFor), nil
+func (f *fakeInviter) Invite(_ context.Context, validFor time.Duration) (string, time.Time, func(), error) {
+	return "enzign-runner://join?x", time.Unix(0, 0).Add(validFor), func() {}, nil
 }
 func (f *fakeInviter) Disconnect(tunnel string) { f.closed = append(f.closed, tunnel) }
 
@@ -149,8 +150,11 @@ func (w *world) boxes(p *phone, after uint64) (boxes []Box, more bool) {
 	return answer.Boxes, answer.More
 }
 
+// lastRevision goes up with each box, as a phone would do it.
+var lastRevision atomic.Uint64
+
 func boxAt(to *phone, outing uuid.UUID) string {
-	return "/v1/boxes/" + to.id.String() + "/" + outing.String()
+	return fmt.Sprintf("/v1/boxes/%s/%s?revision=%d", to.id, outing, lastRevision.Add(1))
 }
 
 func TestJoiningNeedsTheHost(t *testing.T) {
@@ -262,7 +266,10 @@ func TestBoxesArriveInOrder(t *testing.T) {
 	w.call(maya, "PUT", boxAt(newPhone(t, "X"), first), []byte("x"), 404)
 	w.call(maya, "PUT", boxAt(theo, first), nil, 400)
 	w.call(maya, "PUT", boxAt(theo, first), make([]byte, MaxBox+1), 413)
-	w.call(maya, "PUT", "/v1/boxes/x/y", []byte("x"), 400)
+	w.call(maya, "PUT", "/v1/boxes/x/y?revision=1", []byte("x"), 400)
+	for _, revision := range []string{"", "0", "-1", "x", "9223372036854775808"} {
+		w.call(maya, "PUT", "/v1/boxes/"+theo.id.String()+"/"+first.String()+"?revision="+revision, []byte("x"), 400)
+	}
 	for _, after := range []string{"", "-1", "x"} {
 		w.call(theo, "GET", "/v1/boxes?after="+after, nil, 400)
 	}
@@ -393,10 +400,10 @@ func TestARemovedMemberChangesNothing(t *testing.T) {
 	}
 	old.Tunnel = "nodekey:old"
 	for name, err := range map[string]error{
-		"put": w.store.Put(old, theo.id, uuid.New(), []byte("x")), "card": w.store.SetCard(old, maya.card),
+		"put": w.store.Put(old, theo.id, uuid.New(), 1, []byte("x")), "card": w.store.SetCard(old, maya.card),
 		"rename": w.store.Rename(theo.caller(), "Mine"), "approve": w.store.Approve(theo.caller(), late.id, time.Now()),
 		"invite": w.store.CheckHost(theo.caller()), "remove": func() error { _, err := w.store.Remove(theo.caller(), late.id); return err }(),
-		"stranger": w.store.Put(newPhone(t, "X").caller(), theo.id, uuid.New(), []byte("x")), "waiting": w.store.Put(late.caller(), theo.id, uuid.New(), []byte("x")),
+		"stranger": w.store.Put(newPhone(t, "X").caller(), theo.id, uuid.New(), 1, []byte("x")), "waiting": w.store.Put(late.caller(), theo.id, uuid.New(), 1, []byte("x")),
 	} {
 		if !errors.Is(err, ErrRefused) {
 			t.Errorf("%s: %v", name, err)
@@ -425,5 +432,99 @@ func TestANewHostReplacesTheLostPhone(t *testing.T) {
 	w.call(found, "POST", "/v1/invites", []byte(`{"minutes":60}`), 200)
 	if got, _ := w.boxes(maya, 0); len(got) != 0 {
 		t.Fatalf("%+v", got)
+	}
+}
+
+// A slow request can't bring back what was replaced.
+func TestAnOldRevisionStaysOut(t *testing.T) {
+	w := newWorld(t)
+	maya, theo, outing := w.in("Maya"), w.in("Theo"), uuid.New()
+	at := func(revision int) string {
+		return fmt.Sprintf("/v1/boxes/%s/%s?revision=%d", theo.id, outing, revision)
+	}
+	w.call(maya, "PUT", at(10), []byte("taken back"), 204)
+	for _, revision := range []int{9, 10} {
+		if got := w.call(maya, "PUT", at(revision), []byte("old"), 409); !strings.Contains(string(got), `"latest":10`) {
+			t.Fatalf("%s", got)
+		}
+	}
+	w.call(maya, "PUT", at(11), []byte("again"), 204)
+	if got, _ := w.boxes(theo, 0); len(got) != 1 || string(got[0].Body) != "again" || got[0].Revision != 11 {
+		t.Fatalf("%+v", got)
+	}
+}
+
+// A phone asks for what is after the last number it saw, also after it was out.
+func TestNumbersGoOnAfterComingBack(t *testing.T) {
+	w := newWorld(t)
+	host, theo := newPhone(t, "Rae"), w.in("Theo")
+	w.join(host, true)
+	for range 3 {
+		w.call(host, "PUT", boxAt(theo, uuid.New()), []byte("x"), 204)
+	}
+	got, _ := w.boxes(theo, 0)
+	last := got[len(got)-1].Number
+	w.call(host, "DELETE", "/v1/members/"+theo.id.String(), nil, 204)
+	w.join(theo, false)
+	w.call(host, "POST", "/v1/members/"+theo.id.String()+"/approve", nil, 204)
+	w.call(host, "PUT", boxAt(theo, uuid.New()), []byte("new"), 204)
+	if got, _ := w.boxes(theo, last); len(got) != 1 || string(got[0].Body) != "new" {
+		t.Fatalf("%+v", got)
+	}
+}
+
+func TestATunnelIsOnePerson(t *testing.T) {
+	w := newWorld(t)
+	host, maya := newPhone(t, "Rae"), w.in("Maya")
+	w.join(host, true)
+	waiting := newPhone(t, "Waits")
+	w.join(waiting, false)
+	second := newPhone(t, "Someone else")
+	for _, tunnel := range []string{maya.tunnel, waiting.tunnel} {
+		second.tunnel = tunnel
+		if _, _, err := w.store.Join(second.request(), second.tunnel, false, time.Now()); !errors.Is(err, ErrTunnel) {
+			t.Fatal(err)
+		}
+		if _, _, err := w.store.Join(second.request(), second.tunnel, true, time.Now()); !errors.Is(err, ErrTunnel) {
+			t.Fatal(err)
+		}
+	}
+	// A refused host invite leaves the old host in place.
+	w.call(host, "GET", "/v1/boxes?after=0", nil, 200)
+}
+
+func TestAFullGroupCanReplaceItsHost(t *testing.T) {
+	w := newWorld(t)
+	lost, found := newPhone(t, "Rae"), newPhone(t, "Rae")
+	w.join(lost, true)
+	for i := range maxMembers - 1 {
+		w.in(fmt.Sprint("Member ", i))
+	}
+	late := newPhone(t, "Late")
+	w.join(late, false)
+	w.call(lost, "POST", "/v1/members/"+late.id.String()+"/approve", nil, 507)
+	if isIn, _, err := w.store.Join(found.request(), found.tunnel, true, time.Now()); err != nil || !isIn {
+		t.Fatal(isIn, err)
+	}
+	w.call(lost, "GET", "/v1/group", nil, 401)
+}
+
+func TestTheGroupKeepsItsID(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "group.db")
+	var ids []uuid.UUID
+	for range 2 {
+		store, err := Open(path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		id, err := store.ID()
+		if err != nil || id == uuid.Nil {
+			t.Fatal(id, err)
+		}
+		ids = append(ids, id)
+		_ = store.Close()
+	}
+	if ids[0] != ids[1] {
+		t.Fatal(ids)
 	}
 }

@@ -21,7 +21,9 @@ docker exec group /enzign-runner-group -show-invite
 Or with Go 1.27:
 
 ```sh
-cd server && go run ./cmd/enzign-runner-group -name "Sunday crew"
+cd server && go build ./cmd/enzign-runner-group
+./enzign-runner-group -name "Sunday crew"
+./enzign-runner-group -show-invite   # in another terminal
 ```
 
 The first time, there is a QR code. Scan it with your phone, which then is the host's

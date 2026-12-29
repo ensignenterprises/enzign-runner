@@ -32,6 +32,8 @@ var (
 	ErrHost     = errors.New("group: the host can't be removed")
 	// ErrRefused means that the caller may not do this, or not anymore.
 	ErrRefused = errors.New("group: refused")
+	// ErrTunnel means that another member has the same tunnel key.
+	ErrTunnel = errors.New("group: this tunnel belongs to someone else")
 )
 
 // Member is someone in the group, or someone who waits for the host.
@@ -78,7 +80,9 @@ type Box struct {
 	Number uint64    `json:"number"`
 	From   uuid.UUID `json:"from"`
 	Outing uuid.UUID `json:"outing"`
-	Body   []byte    `json:"box"`
+	// Revision is what the sender says. The signed one inside is what counts.
+	Revision uint64 `json:"revision"`
+	Body     []byte `json:"box"`
 }
 
 var (
@@ -115,8 +119,34 @@ func Open(path string) (*Store, error) {
 		_ = db.Close()
 		return nil, fmt.Errorf("group: open %s: %w", path, err)
 	}
-	return &Store{db: db}, nil
+	s := &Store{db: db}
+	if _, err := s.ID(); err != nil {
+		_ = db.Close()
+		return nil, err
+	}
+	return s, nil
 }
+
+// ID is the group's own, made once. Phones sign it with everything they send, so
+// nothing from one group counts in another.
+func (s *Store) ID() (id uuid.UUID, err error) {
+	err = s.db.Update(func(tx *bolt.Tx) error {
+		meta := tx.Bucket(metaBucket)
+		if v := meta.Get([]byte("id")); v != nil {
+			id, err = uuid.FromBytes(v)
+			return err
+		}
+		id = uuid.New()
+		return meta.Put([]byte("id"), id[:])
+	})
+	return id, err
+}
+
+// OldRevisionError means that the server has a box for the outing that is as new
+// or newer, such as when a slow request arrives late.
+type OldRevisionError struct{ Latest uint64 }
+
+func (e OldRevisionError) Error() string { return "group: there is a newer box" }
 
 func (s *Store) Close() error { return s.db.Close() }
 
@@ -226,8 +256,22 @@ func (s *Store) Join(request Request, tunnel string, asHost bool, now time.Time)
 			}
 			m.Host = true
 		}
+		// One tunnel for two people would leave open who is asking.
+		in, err := all(members)
+		if err != nil {
+			return err
+		}
+		others, err := all(waiting)
+		if err != nil {
+			return err
+		}
+		for _, other := range append(in[:len(in):len(in)], others...) {
+			if other.Tunnel == tunnel && other.ID != m.ID {
+				return ErrTunnel
+			}
+		}
 		if isKnown || asHost {
-			if !isKnown && members.Stats().KeyN >= maxMembers {
+			if !isKnown && len(in) >= maxMembers {
 				return ErrFull
 			}
 			isIn = true
@@ -237,10 +281,6 @@ func (s *Store) Join(request Request, tunnel string, asHost bool, now time.Time)
 			return write(members, m)
 		}
 		// Someone who never got an answer makes room.
-		others, err := all(waiting)
-		if err != nil {
-			return err
-		}
 		count := 0
 		for _, w := range others {
 			if now.Sub(w.Since) > waitingFor {
@@ -270,7 +310,9 @@ func (s *Store) Approve(c Caller, id uuid.UUID, now time.Time) error {
 		if !ok {
 			return ErrNotFound
 		}
-		if members.Stats().KeyN >= maxMembers {
+		if in, err := all(members); err != nil {
+			return err
+		} else if len(in) >= maxMembers {
 			return ErrFull
 		}
 		m.Since = now
@@ -429,7 +471,7 @@ func addSent(tx *bolt.Tx, sender uuid.UUID, change int64) error {
 }
 
 // Put saves a box for a member, in the place of an older one of the same outing.
-func (s *Store) Put(c Caller, recipient, outing uuid.UUID, body []byte) error {
+func (s *Store) Put(c Caller, recipient, outing uuid.UUID, revision uint64, body []byte) error {
 	if len(body) > MaxBox {
 		return ErrFull
 	}
@@ -455,6 +497,9 @@ func (s *Store) Put(c Caller, recipient, outing uuid.UUID, body []byte) error {
 			if err := json.Unmarshal(boxes.Get(old), &box); err != nil {
 				return err
 			}
+			if revision <= box.Revision {
+				return OldRevisionError{Latest: box.Revision}
+			}
 			change -= int64(len(box.Body))
 			if err := boxes.Delete(old); err != nil {
 				return err
@@ -465,11 +510,13 @@ func (s *Store) Put(c Caller, recipient, outing uuid.UUID, body []byte) error {
 		if err := addSent(tx, sender, change); err != nil {
 			return err
 		}
-		number, err := boxes.NextSequence()
+		// One count for everybody, which goes on when someone leaves and comes
+		// back. Their phone only asks for what is after the last number it saw.
+		number, err := tx.Bucket(boxBucket).NextSequence()
 		if err != nil {
 			return err
 		}
-		v, err := json.Marshal(Box{Number: number, From: sender, Outing: outing, Body: body})
+		v, err := json.Marshal(Box{Number: number, From: sender, Outing: outing, Revision: revision, Body: body})
 		if err != nil {
 			return err
 		}

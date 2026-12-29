@@ -15,8 +15,8 @@ import (
 
 // Inviter opens and closes ways into the group.
 type Inviter interface {
-	// Invite returns a link that works once.
-	Invite(ctx context.Context, validFor time.Duration) (link string, expires time.Time, err error)
+	// Invite returns a link that works once, and how to take it back.
+	Invite(ctx context.Context, validFor time.Duration) (link string, expires time.Time, cancel func(), err error)
 	// Disconnect closes the tunnel of someone who was removed.
 	Disconnect(tunnel string)
 }
@@ -58,6 +58,7 @@ type (
 		Since time.Time `json:"since"`
 	}
 	groupView struct {
+		ID      uuid.UUID    `json:"id"`
 		Name    string       `json:"name"`
 		IsIn    bool         `json:"isIn"`
 		Members []memberView `json:"members,omitempty"`
@@ -170,7 +171,11 @@ func (a *API) group(w http.ResponseWriter, _ *http.Request, c caller) error {
 	if err != nil {
 		return err
 	}
-	view := groupView{Name: string(name), IsIn: c.isIn}
+	id, err := a.Store.ID()
+	if err != nil {
+		return err
+	}
+	view := groupView{ID: id, Name: string(name), IsIn: c.isIn}
 	if c.isIn {
 		in, waiting, err := a.Store.Members()
 		if err != nil {
@@ -233,8 +238,13 @@ func (a *API) invite(w http.ResponseWriter, r *http.Request, c caller) error {
 	if err := a.Store.CheckHost(c.now()); err != nil {
 		return err
 	}
-	link, expires, err := a.Inviter.Invite(r.Context(), time.Duration(body.Minutes)*time.Minute)
+	link, expires, cancel, err := a.Inviter.Invite(r.Context(), time.Duration(body.Minutes)*time.Minute)
 	if err != nil {
+		return err
+	}
+	// Opening it takes a moment, in which another host can have come.
+	if err := a.Store.CheckHost(c.now()); err != nil {
+		cancel()
 		return err
 	}
 	return answer(w, struct {
@@ -289,6 +299,10 @@ func (a *API) put(w http.ResponseWriter, r *http.Request, c caller) error {
 	if err != nil {
 		return err
 	}
+	revision, err := strconv.ParseUint(r.URL.Query().Get("revision"), 10, 63)
+	if err != nil || revision == 0 {
+		return errRequest
+	}
 	body, err := io.ReadAll(http.MaxBytesReader(w, r.Body, MaxBox))
 	if err != nil {
 		return err
@@ -296,7 +310,16 @@ func (a *API) put(w http.ResponseWriter, r *http.Request, c caller) error {
 	if len(body) == 0 {
 		return errRequest
 	}
-	if err := a.Store.Put(c.now(), recipient, outing, body); err != nil {
+	err = a.Store.Put(c.now(), recipient, outing, revision, body)
+	var old OldRevisionError
+	if errors.As(err, &old) {
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(http.StatusConflict)
+		return json.NewEncoder(w).Encode(struct {
+			Latest uint64 `json:"latest"`
+		}{old.Latest})
+	}
+	if err != nil {
 		return err
 	}
 	w.WriteHeader(http.StatusNoContent)

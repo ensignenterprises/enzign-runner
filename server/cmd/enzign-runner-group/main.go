@@ -94,24 +94,32 @@ func hasHost(store *group.Store) (bool, error) {
 }
 
 // invite makes the way in for the host's phone. Whoever has it becomes the host,
-// so it goes to a file that only this user can read, and to a terminal, but never
-// to where a log may keep it.
+// so it only goes to a file that this user can read. Nothing prints it unasked:
+// even what looks like a terminal can end up in a log, such as in Docker.
 func invite(ctx context.Context, service *tunnel.Service, path string, log *slog.Logger) error {
 	link, _, over, err := service.InviteHost(ctx, time.Hour)
 	if err != nil {
 		return err
 	}
-	if err := os.WriteFile(path, []byte(link), 0o600); err != nil {
+	// A new file, because an old one could be open to others.
+	file, err := os.CreateTemp(filepath.Dir(path), ".invite-")
+	if err != nil {
+		return err
+	}
+	_, err = file.WriteString(link)
+	if err := errors.Join(err, file.Close()); err != nil {
+		_ = os.Remove(file.Name())
+		return err
+	}
+	if err := os.Rename(file.Name(), path); err != nil {
+		_ = os.Remove(file.Name())
 		return err
 	}
 	go func() {
 		<-over
 		_ = os.Remove(path)
 	}()
-	if info, err := os.Stdout.Stat(); err == nil && info.Mode()&os.ModeCharDevice != 0 {
-		return showInvite(path)
-	}
-	log.Info("run this again with -show-invite to see the invite for the host's phone")
+	log.Info("run this with -show-invite in another terminal to see the invite for the host's phone")
 	return nil
 }
 

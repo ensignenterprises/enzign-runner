@@ -197,7 +197,7 @@ func TestAGroupOverTheTunnel(t *testing.T) {
 		t.Fatal(status, isIn, err)
 	}
 	outing := uuid.New()
-	box := fmt.Sprintf("/v1/boxes/%s/%s", host.id, outing)
+	box := fmt.Sprintf("/v1/boxes/%s/%s?revision=1", host.id, outing)
 	maya.want(403, "PUT", box, []byte("locked"))
 	host.want(204, "POST", "/v1/members/"+maya.id.String()+"/approve", nil)
 	maya.want(204, "PUT", box, []byte("locked"))
@@ -237,7 +237,7 @@ func TestAGroupOverTheTunnel(t *testing.T) {
 func TestWrongCodesUseAnInviteUp(t *testing.T) {
 	s, store := start(t, filepath.Join(t.TempDir(), "group.db"), startRelay(t))
 	defer func() { _ = s.Close(); _ = store.Close() }()
-	link, _, err := s.Invite(t.Context(), time.Hour)
+	link, _, _, err := s.Invite(t.Context(), time.Hour)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -259,7 +259,7 @@ func TestWrongCodesUseAnInviteUp(t *testing.T) {
 		t.Fatal("it still works after guessing")
 	}
 	for range maxInvites - 1 {
-		if _, _, err := s.Invite(t.Context(), time.Hour); err != nil {
+		if _, _, _, err := s.Invite(t.Context(), time.Hour); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -268,7 +268,7 @@ func TestWrongCodesUseAnInviteUp(t *testing.T) {
 func TestAnInviteExpires(t *testing.T) {
 	s, store := start(t, filepath.Join(t.TempDir(), "group.db"), startRelay(t))
 	defer func() { _ = s.Close(); _ = store.Close() }()
-	link, _, err := s.Invite(t.Context(), time.Hour)
+	link, _, _, err := s.Invite(t.Context(), time.Hour)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -302,7 +302,34 @@ func TestStoppingWhileAnInviteOpens(t *testing.T) {
 			}
 		}
 	}
-	if _, _, err := s.Invite(t.Context(), time.Hour); err == nil {
+	if _, _, _, err := s.Invite(t.Context(), time.Hour); err == nil {
 		t.Fatal("a stopped server still invites")
 	}
+}
+
+// Only the newest invite makes a host, or an old one could push out the new host.
+func TestANewHostInviteEndsTheOldOne(t *testing.T) {
+	s, store := start(t, filepath.Join(t.TempDir(), "group.db"), startRelay(t))
+	defer func() { _ = s.Close(); _ = store.Close() }()
+	first, _, over, err := s.InviteHost(t.Context(), time.Hour)
+	if err != nil {
+		t.Fatal(err)
+	}
+	second, _, _, err := s.InviteHost(t.Context(), time.Hour)
+	if err != nil {
+		t.Fatal(err)
+	}
+	select {
+	case <-over:
+	case <-time.After(5 * time.Second):
+		t.Fatal("the first one stays open")
+	}
+	host, old := newPhone(t, "Rae"), newPhone(t, "Old")
+	if status, isIn, err := host.join(second); status != 200 || !isIn {
+		t.Fatal(status, isIn, err)
+	}
+	if status, _, _ := old.join(first); status == 200 {
+		t.Fatal("the first one still works")
+	}
+	host.want(200, "GET", "/v1/group", nil)
 }

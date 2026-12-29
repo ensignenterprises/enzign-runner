@@ -21,6 +21,7 @@ import (
 	"tailscale.com/tailcfg"
 	"tailscale.com/types/key"
 
+	"github.com/google/uuid"
 	"github.com/tailscale/tailcat"
 
 	"github.com/ensignenterprises/enzign-runner/server/group"
@@ -49,6 +50,10 @@ type Service struct {
 	mu       sync.Mutex
 	invites  map[*invite]struct{}
 	isClosed bool
+	// hostMu keeps two host invites from being used or made at the same time.
+	// Only the newest one counts.
+	hostMu     sync.Mutex
+	hostInvite *invite
 	// opening counts invites that aren't ready yet. Closing waits for them, or
 	// their addresses would stay open.
 	opening sync.WaitGroup
@@ -215,21 +220,28 @@ type invite struct {
 }
 
 // Invite opens an address that only takes one phone.
-func (s *Service) Invite(ctx context.Context, validFor time.Duration) (link string, expires time.Time, err error) {
+func (s *Service) Invite(ctx context.Context, validFor time.Duration) (link string, expires time.Time, cancel func(), err error) {
 	i, link, err := s.open(ctx, validFor, false)
 	if err != nil {
-		return "", time.Time{}, err
+		return "", time.Time{}, nil, err
 	}
-	return link, i.expires, nil
+	return link, i.expires, func() { s.end(i) }, nil
 }
 
-// InviteHost is for the host's phone, and for the one that replaces it. The
-// channel closes when the invite was used or expired.
+// InviteHost is for the host's phone, and for the one that replaces it. It ends
+// the one before. The channel closes when the invite was used or expired.
 func (s *Service) InviteHost(ctx context.Context, validFor time.Duration) (link string, expires time.Time, over <-chan struct{}, err error) {
+	s.hostMu.Lock()
+	defer s.hostMu.Unlock()
+	if s.hostInvite != nil {
+		s.end(s.hostInvite)
+		s.hostInvite = nil
+	}
 	i, link, err := s.open(ctx, validFor, true)
 	if err != nil {
 		return "", time.Time{}, nil, err
 	}
+	s.hostInvite = i
 	return link, i.expires, i.over, nil
 }
 
@@ -326,6 +338,14 @@ func (s *Service) join(w http.ResponseWriter, r *http.Request, i *invite) {
 		w.WriteHeader(http.StatusBadRequest)
 		return
 	}
+	if i.asHost {
+		s.hostMu.Lock()
+		defer s.hostMu.Unlock()
+		if s.hostInvite != i {
+			w.WriteHeader(http.StatusForbidden)
+			return
+		}
+	}
 	if !i.take(request.Code, s.now()) {
 		w.WriteHeader(http.StatusForbidden)
 		return
@@ -336,6 +356,9 @@ func (s *Service) join(w http.ResponseWriter, r *http.Request, i *invite) {
 	case errors.Is(err, group.ErrFull):
 		w.WriteHeader(http.StatusInsufficientStorage)
 		return
+	case errors.Is(err, group.ErrTunnel):
+		w.WriteHeader(http.StatusConflict)
+		return
 	case err != nil:
 		s.log.Warn("someone could not join", "error", err)
 		w.WriteHeader(http.StatusBadRequest)
@@ -345,11 +368,17 @@ func (s *Service) join(w http.ResponseWriter, r *http.Request, i *invite) {
 		s.Disconnect(old)
 	}
 	s.log.Info("someone used an invite", "in", isIn)
+	id, err := s.store.ID()
+	if err != nil {
+		w.WriteHeader(http.StatusInternalServerError)
+		return
+	}
 	w.Header().Set("Content-Type", "application/json")
 	_ = json.NewEncoder(w).Encode(struct {
-		Address string `json:"address"`
-		IsIn    bool   `json:"isIn"`
-	}{s.Address(), isIn})
+		Group   uuid.UUID `json:"group"`
+		Address string    `json:"address"`
+		IsIn    bool      `json:"isIn"`
+	}{id, s.Address(), isIn})
 }
 
 // connections knows the tunnel key of each one, to say who is asking and to
