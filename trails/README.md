@@ -31,6 +31,9 @@ filled in.
 
 3. Open a pull request. GitHub shows the file as a map.
 
+Is only a piece of a trail mapped under its name? Give the hike the same name and go
+along all of that piece. The app then lists the hike in its place.
+
 ## Rules
 
 - **Draw it, don't record it.** A recording shows where and when you were, and

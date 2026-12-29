@@ -1,7 +1,7 @@
 {
   "type": "Feature",
   "properties": {
-    "name": "College M",
+    "name": "College 'M' Popular Trail",
     "notes": "The gentler way up to the M, with wide switchbacks. The steep trail starts at the same place and is a third as long."
   },
   "geometry": {
@@ -10,7 +10,8 @@
       [-110.97751, 45.7097],
       [-110.97907, 45.71852],
       [-110.97573, 45.71704],
-      [-110.97424, 45.7146]
+      [-110.97424, 45.7146],
+      [-110.97401, 45.71446]
     ]
   }
 }
