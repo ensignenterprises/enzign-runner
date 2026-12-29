@@ -46,14 +46,15 @@ jobs:
           # Not the commit it began with: running an old one again would take newer hikes out.
           ref: main
           persist-credentials: false
-      - run: python3 -m unittest discover tools/trails
-      # First of all, this repairs a catalog that the last run left halfway.
+      # This also repairs a catalog that the last run left halfway, so it goes before
+      # everything that can fail.
       - name: List the published states
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -o pipefail
           tools/trails/publish.py --states | tee "$RUNNER_TEMP/states"
+      - run: python3 -m unittest discover tools/trails
       # A hike that doesn't follow mapped paths stops it here, and the app keeps the lists it has.
       - name: Make the lists and maps
         env:
