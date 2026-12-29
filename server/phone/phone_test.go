@@ -151,10 +151,11 @@ func TestAPhoneJoinsAndFindsItsWayBack(t *testing.T) {
 	// Without requests, the tunnel closes by itself. One that takes longer than
 	// that doesn't lose it.
 	l.SetQuiet(50 * time.Millisecond)
-	for range 3 {
+	for _, back := range []time.Duration{0, 30 * time.Millisecond, time.Hour} {
 		if answer, err := l.Send("GET", "/v1/group", nil, 10); err != nil || answer.Status != 200 {
 			t.Fatal(answer, err)
 		}
+		l.SetClockBack(back)
 		for range 100 {
 			if !l.IsOpen() {
 				break

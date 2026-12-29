@@ -195,17 +195,16 @@ func (l *Link) end() {
 	if l.busy > 0 || l.life.Err() != nil {
 		return
 	}
-	// A little later, because the two clocks don't run exactly alike.
-	pause := l.quiet + l.quiet/10
 	if l.rest == nil {
-		l.rest = time.AfterFunc(pause, l.closeQuiet)
+		// It counted the pause itself, so it needs no clock.
+		l.rest = time.AfterFunc(l.quiet, func() { l.drop(func() bool { return l.busy == 0 }) })
 	} else {
-		l.rest.Reset(pause)
+		l.rest.Reset(l.quiet)
 	}
 }
 
-// closeQuiet closes a tunnel that nobody used for a while. A clock that was set
-// back says nothing, so it closes then, too.
+// closeQuiet closes a tunnel that nobody used for a while, for when the timer
+// slept as well. A clock that was set back says nothing, so it closes then, too.
 func (l *Link) closeQuiet() {
 	l.drop(func() bool {
 		pause := wall().Sub(l.last)

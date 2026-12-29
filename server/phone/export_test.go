@@ -19,6 +19,13 @@ func (l *Link) IsOpen() bool {
 	return l.client != nil
 }
 
+// SetClockBack is what someone does, or the network.
+func (l *Link) SetClockBack(by time.Duration) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	l.last = l.last.Add(by)
+}
+
 // Sleep is what a phone does: time goes by, and nothing runs, also no timer.
 func (l *Link) Sleep(pause time.Duration) {
 	l.mu.Lock()
