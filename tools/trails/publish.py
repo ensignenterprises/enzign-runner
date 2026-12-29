@@ -70,7 +70,8 @@ def swap(assets):
             time.sleep(wait)
 
 
-def publish(release, here, fewer=False):
+def published():
+    """What is in the release, and the states in its catalog."""
     assets = in_release()
     if CATALOG not in assets and NEXT in assets:
         # The last time stopped between the two steps of the swap.
@@ -78,14 +79,20 @@ def publish(release, here, fewer=False):
         assets = in_release()
     if CATALOG not in assets and assets:
         sys.exit(f"The release has files but no {CATALOG}, so other states would be lost.")
+    if not assets:
+        return assets, []
     with tempfile.TemporaryDirectory() as folder:
-        there = []
-        if CATALOG in assets:
-            gh("release", "download", TAG, "--pattern", CATALOG, "--dir", folder, "--repo", REPO)
-            there = json.loads((pathlib.Path(folder) / CATALOG).read_text())["regions"]
-        if (lost := shrunk(there, here)) and not fewer:
-            sys.exit(f"{', '.join(lost)}. If that is right, use --fewer.")
-        states = merged(there, here)
+        # Through GitHub's API. The public address can give an old one for a while.
+        gh("release", "download", TAG, "--pattern", CATALOG, "--dir", folder, "--repo", REPO)
+        return assets, json.loads((pathlib.Path(folder) / CATALOG).read_text())["regions"]
+
+
+def publish(release, here, fewer=False):
+    assets, there = published()
+    if (lost := shrunk(there, here)) and not fewer:
+        sys.exit(f"{', '.join(lost)}. If that is right, use --fewer.")
+    states = merged(there, here)
+    with tempfile.TemporaryDirectory() as folder:
         for name in missing(states, assets):
             if not (release / name).exists():
                 sys.exit(f"{name} is in the catalog, but neither published nor here.")
@@ -107,7 +114,12 @@ def publish(release, here, fewer=False):
 def main():
     options = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     options.add_argument("--fewer", action="store_true", help="publish even if many trails are gone")
+    options.add_argument("--states", action="store_true", help="only finish a publishing that was cut off, and list the states for build.py")
     options = options.parse_args()
+    if options.states:
+        for state in published()[1]:
+            print(f"north-america/{state['id']}")
+        return
     release = build.WORK / "release"
     here = [json.loads(file.read_text()) for file in sorted(release.glob("*.region.json"))]
     if not here:

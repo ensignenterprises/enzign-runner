@@ -47,19 +47,23 @@ jobs:
           ref: main
           persist-credentials: false
       - run: python3 -m unittest discover tools/trails
+      # First of all, this repairs a catalog that the last run left halfway.
+      - name: List the published states
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -o pipefail
+          tools/trails/publish.py --states | tee "$RUNNER_TEMP/states"
       # A hike that doesn't follow mapped paths stops it here, and the app keeps the lists it has.
       - name: Make the lists and maps
         env:
           STATE: ${{ inputs.state }}
         run: |
-          set -o pipefail
-          # The second is there when publishing stopped halfway. publish.py finishes that.
-          catalog=$(curl -fsSL --retry 3 "$RELEASE/catalog.json" || curl -fsSL --retry 3 "$RELEASE/next-catalog.json")
-          states=$(jq -er '.regions[].id | "north-america/" + .' <<<"$catalog")
-          [ -z "$STATE" ] || states=$(printf '%s\n' "$states" "$STATE" | sort -u)
+          [ -z "$STATE" ] || echo "$STATE" >> "$RUNNER_TEMP/states"
+          sort -u "$RUNNER_TEMP/states" > "$RUNNER_TEMP/all"
           while read -r state; do
             tools/trails/build.py "$state" </dev/null
-          done <<<"$states"
+          done < "$RUNNER_TEMP/all"
       - name: Publish them
         env:
           GH_TOKEN: ${{ github.token }}

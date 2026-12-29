@@ -398,6 +398,10 @@ class Replacing(unittest.TestCase):
             self.publish(release, self.state("Maine", 2))
         self.assertNotIn("catalog.json", release.files)
         release.breaks = None
+        # Before anything is built, which could fail too.
+        with unittest.mock.patch.object(publish, "gh", release):
+            self.assertEqual([state["name"] for state in publish.published()[1]], ["Maine", "Vermont"])
+        self.assertEqual(self.made(release), ["2", "1"])
         self.publish(release, self.state("Vermont", 3))
         self.assertEqual(self.made(release), ["2", "3"])
 
