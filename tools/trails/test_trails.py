@@ -239,9 +239,13 @@ class Hikes(unittest.TestCase):
         piece = ("w1-creek-trail", "Creek 'Trail'", set(), creek, [])
         self.write([(0, 0), (1000, 0), (1000, 1000)], {"name": "Creek Trail"})
         self.assertEqual(self.build([piece])[2], {"w1-creek-trail"})
-        # Another name, the same name elsewhere, and a side path that the hike leaves out.
+        self.assertEqual(self.build([("w1", "Creek Trail", set(), creek[::-1], [])])[2], {"w1"})
+        # Another name, the same name elsewhere, a side path that the hike leaves
+        # out, and a loop that it goes to every corner of but not all the way around.
+        loop = [place(*at) for at in [(0, 0), (1000, 0), (1000, 1000), (0, 1000), (0, 0)]]
+        self.write([(0, 0), (1000, 0), (1000, 1000), (0, 1000)], {"name": "Creek Trail"})
         for other in [("w1", "Steep Trail", set(), creek, []), ("w1", "Creek Trail", set(), [place(5000, 0), place(6000, 0)], []),
-                      ("w1", "Creek Trail", set(), creek, [[place(0, 0), place(0, 1000)]])]:
+                      ("w1", "Creek Trail", set(), creek, [[place(0, 0), place(0, 1000)]]), ("w1", "Creek Trail", set(), loop, [])]:
             self.assertEqual(self.build([other])[2], set())
 
     def test_can_turn_in_the_middle_of_a_straight_path(self):

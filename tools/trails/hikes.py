@@ -125,7 +125,17 @@ def covers(name, line, trail):
     """Whether a hike is the whole of a trail that is mapped in pieces: it has
     the same name and goes along all of it."""
     _, called, _, main, sides = trail
-    return trails.plain(called) == trails.plain(name) and set(line).issuperset(sum(sides, main))
+    if trails.plain(called) != trails.plain(name):
+        return False
+    parts = {frozenset(ends) for piece in [main, *sides] for ends in zip(piece, piece[1:]) if ends[0] != ends[1]}
+    # The hike has more stops, so a part is between two of the trail's own
+    # places with no way around.
+    bends, walked = set().union(*parts), set()
+    marks = [index for index, spot in enumerate(line) if spot in bends]
+    for start, end in zip(marks, marks[1:]):
+        if trails.length(line[start:end + 1]) < trails.meters(line[start], line[end]) + 0.5:
+            walked.add(frozenset((line[start], line[end])))
+    return parts <= walked
 
 
 def entries(folder, region, paths, links, heights, areas, mapped=()):
