@@ -156,15 +156,21 @@ class RecordModel(
     private val now get() = sensors.now.plusNanos((correction * 1e9).toLong())
     private val seconds get() = recorder?.seconds(now) ?: 0.0
 
-    /** Finds a run that was cut off. */
-    suspend fun wake() {
-        if (phase != RecordState.Phase.CLOSED) return
+    /** Finds a run that was cut off. Goes on when the screen that asked is gone, and looks only once at a time. */
+    fun wake() {
+        if (phase != RecordState.Phase.CLOSED || isWaking) return
         isWaking = true
-        val item = try {
-            withContext(files) { shelf.interrupted() }
-        } finally {
-            isWaking = false
+        scope.launch {
+            val item = try {
+                withContext(files) { shelf.interrupted() }
+            } finally {
+                isWaking = false
+            }
+            woke(item)
         }
+    }
+
+    private fun woke(item: RecordingShelf.Item?) {
         val wanted = wanted
         this.wanted = null
         if (phase != RecordState.Phase.CLOSED) return

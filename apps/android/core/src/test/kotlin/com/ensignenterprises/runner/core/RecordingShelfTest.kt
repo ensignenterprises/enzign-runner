@@ -131,8 +131,12 @@ class RecordingShelfTest {
                 it.seek(stored)
                 it.write(ByteArray((end - stored).toInt()))
             }
+            // The next write fills the hole too, before anything newer counts.
+            events.subList(320, 332).forEach(journal::add)
+            assertFalse(file(id).readText().contains('\u0000'))
+            assertFalse(journal.isSaved)
             journal.failsSync = false
-            events.drop(320).forEach(journal::add)
+            events.drop(332).forEach(journal::add)
             journal.sync()
             assertTrue(journal.isSaved)
         }

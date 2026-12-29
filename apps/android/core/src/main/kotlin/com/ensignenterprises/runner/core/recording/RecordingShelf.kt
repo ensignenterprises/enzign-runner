@@ -164,12 +164,17 @@ class RecordingJournal internal constructor(path: File) : Closeable {
     /** Makes sure that everything is on disk, or says that it isn't. */
     @Throws(IOException::class)
     fun sync() {
-        // After a failure nobody knows which lines were stored, so all go again.
-        if (hasSyncFailed) written = 0
-        hasSyncFailed = true
         write()
-        if (failsSync) throw IOException("Can't sync")
-        file.fd.sync()
+        try {
+            if (failsSync) throw IOException("Can't sync")
+            file.fd.sync()
+        } catch (problem: IOException) {
+            // Nobody knows which lines were stored, so the next write begins with
+            // all of them again. A newer line alone would hide the hole before it.
+            written = 0
+            hasSyncFailed = true
+            throw problem
+        }
         hasSyncFailed = false
         synced += waiting.length
         waiting.clear()

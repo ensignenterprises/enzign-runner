@@ -8,10 +8,8 @@ import com.ensignenterprises.runner.core.recording.RecordState.Phase
 import com.ensignenterprises.runner.core.recording.RecordState.Problem
 import com.ensignenterprises.runner.core.recording.RecordingShelf
 import com.ensignenterprises.runner.core.recording.RunSensors
-import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.cancelChildren
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
@@ -176,6 +174,7 @@ class RecordModelTest {
         val after = Phone(this)
         after.access = LocationAccess.APPROXIMATE
         after.model.wake()
+        runCurrent()
         after.model.resumeInterrupted()
         assertEquals(Phase.INTERRUPTED, after.state.phase)
         assertFalse(after.isOn)
@@ -202,6 +201,7 @@ class RecordModelTest {
         val after = Phone(this, Instant.ofEpochSecond(1_800_000_000 - 100))
         after.north = before.north
         after.model.wake()
+        runCurrent()
         assertEquals(Phase.INTERRUPTED, after.state.phase)
         assertEquals(100.0, after.state.time, 2.0)
         assertEquals(300.0, after.state.distance, 15.0)
@@ -216,11 +216,10 @@ class RecordModelTest {
     @Test
     fun `starting waits until the app has looked for a cut-off run`() = runTest {
         val before = Phone(this)
-        val first = launch(start = CoroutineStart.UNDISPATCHED) { before.model.wake() }
-        // It is reading the files now.
+        before.model.wake()
         before.model.open(Activity.RUN)
         assertEquals(Phase.CLOSED, before.state.phase)
-        first.join()
+        runCurrent()
         assertEquals(Phase.READY, before.state.phase)
         before.fix()
         before.model.start()
@@ -229,9 +228,12 @@ class RecordModelTest {
         backgroundScope.coroutineContext.cancelChildren()
 
         val after = Phone(this)
-        val second = launch(start = CoroutineStart.UNDISPATCHED) { after.model.wake() }
+        after.model.wake()
+        // The screen was turned, and the new one asks too.
+        after.model.wake()
         after.model.open(Activity.RUN)
-        second.join()
+        assertEquals(Phase.CLOSED, after.state.phase)
+        runCurrent()
         assertEquals(Phase.INTERRUPTED, after.state.phase)
         assertEquals(180.0, after.state.distance, 15.0)
     }
