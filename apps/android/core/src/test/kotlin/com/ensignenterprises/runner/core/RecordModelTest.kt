@@ -18,7 +18,6 @@ import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.io.TempDir
 import java.io.File
 import java.time.Instant
-import java.util.UUID
 import kotlin.coroutines.ContinuationInterceptor
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -82,8 +81,6 @@ class RecordModelTest {
 
     @Test
     fun `records, pauses and saves a run`() = phone {
-        var finished: UUID? = null
-        model.onFinished = { finished = it }
         model.open(Activity.RUN)
         assertTrue(isOn)
         assertFalse(state.canStart)
@@ -112,7 +109,9 @@ class RecordModelTest {
         assertEquals(Phase.CLOSED, state.phase)
         assertFalse(isOn || runsLocked)
         val run = shelf.finished().single()
-        assertEquals(finished.toString(), run.id)
+        assertEquals(model.finished.value.toString(), run.id)
+        model.openedFinished()
+        assertNull(model.finished.value)
         assertEquals(Activity.HIKE, run.activity)
         assertEquals(900.0, run.distance, 20.0)
         assertEquals(300.0, run.time, 3.0)

@@ -106,8 +106,14 @@ class RecordModel(
     private val _state = MutableStateFlow(RecordState(access = sensors.access))
     val state: StateFlow<RecordState> = _state.asStateFlow()
 
-    /** Called with a run that was just saved. */
-    var onFinished: (UUID) -> Unit = {}
+    private val _finished = MutableStateFlow<UUID?>(null)
+
+    /** A run that was just saved, until a screen has opened it. There may be no screen at that moment. */
+    val finished: StateFlow<UUID?> = _finished.asStateFlow()
+
+    fun openedFinished() {
+        _finished.value = null
+    }
 
     private var id = UUID.randomUUID()
     private var recorder: RunRecorder? = null
@@ -277,9 +283,8 @@ class RecordModel(
             show(RecordState.Phase.FULL)
             return
         }
-        val saved = id
+        _finished.value = id
         close()
-        onFinished(saved)
     }
 
     // Sensors

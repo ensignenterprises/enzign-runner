@@ -36,7 +36,7 @@
 ## 4. Android
 
 - [x] The same analysis in Kotlin, tested against the same sample runs as iOS
-- [ ] Record with the phone's GPS, also with the screen locked
+- [x] Record with the phone's GPS, also with the screen locked, and see the hills afterwards
 - [ ] Import from Health Connect, history and records, and private sharing
 - [ ] Trails, offline maps, a page about hiking, drawing hikes and weather
 - [ ] Heart rate from a Bluetooth strap

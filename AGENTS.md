@@ -7,8 +7,8 @@ for what's next.
 ## Rules
 
 1. **We never upload runs.** No account, server, analytics, ads or remote
-   logging. A run leaves the phone only when its owner shares it. Apple Maps
-   sees the area on screen, so load a map only on a screen that shows one, and
+   logging. A run leaves the phone only when its owner shares it. Apple Maps,
+   and OpenFreeMap on Android, sees the area on screen, so load a map only on a screen that shows one, and
    never in a list. Trail downloads show GitHub and the elevation host which
    region or trail someone saves, so search on the phone and download only when
    asked. The National Weather Service sees about where an opened trail is, so
@@ -34,12 +34,14 @@ for what's next.
 | `apps/ios/App/Drawing` | Drawing a hike and sharing it. Only the line along mapped paths may leave the phone, never the recording it came from. |
 | `apps/ios/App/Trails/TrailMap.json` | The look of the offline map, in MapLibre's style format. |
 | `apps/android/core` | The Android app's logic in Kotlin. No Android classes, so it tests without a phone. It follows `RunnerCore`. |
+| `apps/android/app` | The Android app (Jetpack Compose): sensors, the recording service and the screens. Android must never back runs up to Google Drive. |
 | `testdata/` | Made-up runs and what the analysis says about them. [Both apps must agree](testdata/README.md). |
 | `trails/` | Hikes that people added, as GeoJSON. [How to add one](trails/README.md). |
 | `tools/` | Scripts used by people and CI. |
 | `tools/trails/` | Makes the trail list and map of a state from OpenStreetMap, which the app downloads from the `trail-maps` release. |
 
-Icons are Lucide, stored as `Icons/<name>` in the asset catalog. Gold marks only
+Icons are Lucide, stored as `Icons/<name>` in the asset catalog on iOS, and made
+for Android with `tools/android-icons.py`. Gold marks only
 the one main action on a screen. Use an icon and a number before a sentence.
 
 Units inside the code are SI: meters, seconds, meters per second, Celsius.
@@ -53,6 +55,9 @@ macOS, which CI covers. Look at its screenshots after changing a screen.
 
 `./gradlew :core:test` in `apps/android` tests the Kotlin code, with Java 21. A
 change to the analysis goes in both apps, or `testdata` fails.
+
+`./gradlew :app:lintRelease :app:assemblePreview` checks the Android app and builds one
+to test on a phone, signed with this computer's debug key.
 
 CI skips the iPhone job when only files listed in the `changes` job of `ci.yml`
 changed. Add a path there only if the iPhone app can't use it.
