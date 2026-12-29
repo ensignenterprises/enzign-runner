@@ -32,7 +32,7 @@ jobs:
           BASE: ${{ github.event_name == 'pull_request' && 'HEAD^1' || github.event.before }}
         run: |
           # Anything not listed here runs the iPhone job, and so does a base that git doesn't know.
-          others='^(apps/android/|docs/|server/|testdata/|tools/trails/|trails/|[A-Za-z]+\.md$)'
+          others='^(apps/android/|docs/|server/|testdata/|tools/trails/|trails/|\.github/workflows/trail-maps\.yml$|[A-Za-z]+\.md$)'
           ios=true
           if files=$(git -c core.quotePath=false diff --name-only --no-renames "$BASE" HEAD) && [ -n "$files" ]; then
             echo "$files"
