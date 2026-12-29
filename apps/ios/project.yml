@@ -72,6 +72,8 @@ targets:
         INFOPLIST_KEY_NSHealthUpdateUsageDescription: Save the runs and hikes you record here, with their distance and route.
         INFOPLIST_KEY_NSLocationWhenInUseUsageDescription: Record your route, distance and pace, also while the screen is locked, and find trails near you. This app never uploads where you are.
         INFOPLIST_KEY_NSMotionUsageDescription: Measure how far you climb with the barometer.
+        # As in Enzign Archive: exempt under EAR Category 5 Part 2 Note 4. This is a running app, and
+        # its encryption only protects what people send to their friends and to a group's server.
         INFOPLIST_KEY_ITSAppUsesNonExemptEncryption: "NO"
         INFOPLIST_KEY_UILaunchScreen_Generation: "YES"
         INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone: UIInterfaceOrientationPortrait

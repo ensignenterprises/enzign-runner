@@ -23,7 +23,14 @@ was, but not who or where you are.
 A picture or text you share has no coordinates. A friend with the app can get your
 times, and also the map if you turn that on. The route near your start and finish is
 always left out, and then the distance and time leave it out too. A hike shows the
-trail from the map and never your recording. A hike you draw and share has only its
+trail from the map and never your recording.
+
+A [group](docs/groups.md) shares by itself, through a small server that one member runs
+on a computer of their own. You choose what the group sees, and what each person in it
+sees instead. Results are locked for the people they are for, so the server can't read
+them, and neither can we. The host sees who is in the group and when phones connect.
+
+A hike you draw and share has only its
 line along mapped paths, its name and your notes.
 
 A trail's page asks the US National Weather Service for the weather there. It

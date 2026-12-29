@@ -31,14 +31,16 @@ for what's next.
 
 | Path | Contents |
 | --- | --- |
-| `apps/ios/RunnerKit/Sources/RunnerCore` | Analysis, map, history and sharing logic. Foundation only, so it builds and tests on Linux. `Map` holds real coordinates, so nothing in it may reach `Sharing`. `Friends` is what people send each other, and the only way out for a map. |
+| `apps/ios/RunnerKit/Sources/RunnerCore` | Analysis, map, history and sharing logic. Foundation only, so it builds and tests on Linux. `Map` holds real coordinates, so nothing in it may reach `Sharing`. `Friends` is what people send each other, and the only way out for a map. `Groups` sends it by itself, as `docs/groups.md` says. |
 | `apps/ios/RunnerKit/Sources/RunnerHealth` | Reads runs from Apple Health. Keep it thin; logic belongs in `RunnerCore`. |
+| `apps/ios/RunnerKit/Sources/RunnerSeal` | Signs and locks what people send, with Apple's cryptography. Its tests run only on a Mac. |
 | `apps/ios/App` | The iPhone app (SwiftUI), one folder per screen. `Design` holds colors and shared parts; `Samples` holds made-up runs for debug builds. |
 | `apps/ios/UITests` | Walks through the app and saves screenshots, which CI keeps as `screens`. |
 | `apps/ios/App/Drawing` | Drawing a hike and sharing it. Only the line along mapped paths may leave the phone, never the recording it came from. |
 | `apps/ios/App/Trails/TrailMap.json` | The look of the offline map, in MapLibre's style format. Colors such as `@paper` come from the theme. |
 | `apps/android/core` | The Android app's logic in Kotlin. No Android classes, so it tests without a phone. It follows `RunnerCore`. |
 | `apps/android/app` | The Android app (Jetpack Compose): sensors, the recording service and the screens. Android must never back runs up to Google Drive. |
+| `server/phone/` | The apps' end of a group's tunnel. `tools/build-tunnel.sh` makes a library out of it. |
 | `server/` | The server of a [group](docs/groups.md), in Go, which a member runs. It must never be able to read a result. |
 | `testdata/` | Made-up runs and what the analysis says about them. [Both apps must agree](testdata/README.md). |
 | `trails/` | Hikes that people added, as GeoJSON. [How to add one](trails/README.md). |
