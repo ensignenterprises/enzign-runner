@@ -138,6 +138,10 @@ class RecordModel(
     private var correction = 0.0
     private var countdown: Job? = null
     private var ticks: Job? = null
+    private var isWaking = false
+
+    /** What someone wanted to start while the app was still looking for a run that was cut off. */
+    private var wanted: Activity? = null
 
     init {
         sensors.onFix = ::receive
@@ -155,8 +159,19 @@ class RecordModel(
     /** Finds a run that was cut off. */
     suspend fun wake() {
         if (phase != RecordState.Phase.CLOSED) return
-        val item = withContext(files) { shelf.interrupted() } ?: return
+        isWaking = true
+        val item = try {
+            withContext(files) { shelf.interrupted() }
+        } finally {
+            isWaking = false
+        }
+        val wanted = wanted
+        this.wanted = null
         if (phase != RecordState.Phase.CLOSED) return
+        if (item == null) {
+            wanted?.let(::open)
+            return
+        }
         id = item.id
         recorder = item.recorder
         show(RecordState.Phase.INTERRUPTED)
@@ -166,6 +181,10 @@ class RecordModel(
 
     fun open(activity: Activity) {
         if (phase != RecordState.Phase.CLOSED) return
+        if (isWaking) {
+            wanted = activity
+            return
+        }
         _state.value = RecordState(RecordState.Phase.READY, activity, access = sensors.access)
         sensors.start()
     }
@@ -205,6 +224,9 @@ class RecordModel(
         // Android only allows this while the app is open, and the phone may be
         // in a pocket before the countdown ends.
         keepsRunning = sensors.keepRunning()
+        // A warning about the last try ends here, and not before someone has seen it.
+        isSaved = true
+        _state.value = state.value.copy(problem = null)
         countdown = scope.launch {
             for (left in 3 downTo 1) {
                 _state.value = state.value.copy(countdown = left)
@@ -232,6 +254,7 @@ class RecordModel(
         }
         if (journal == null) {
             RecordingShelf.attempt { shelf.remove(id) }
+            isSaved = false
             _state.value = state.value.copy(countdown = null, problem = RecordState.Problem.STORAGE)
             // Nothing is being recorded, so nothing should go on with the phone locked.
             sensors.stop()
@@ -239,7 +262,6 @@ class RecordModel(
             return
         }
         this.journal = journal
-        isSaved = true
         session = 0
         recorder = RunRecorder(state.value.activity, Instant.ofEpochMilli(startedAt))
         goLive()

@@ -104,14 +104,25 @@ class RecordingShelf(private val folder: File) {
 class RecordingJournal internal constructor(path: File) : Closeable {
     private val file = RandomAccessFile(path, "rw")
 
-    /** Lines that couldn't be written yet, such as on a full disk. */
-    private var waiting = StringBuilder()
+    /**
+     * Lines that may not be on disk yet. Android can take a line and still fail
+     * to store it later, so each stays here until a sync has worked. JSON from
+     * here is plain ASCII, so a character is a byte.
+     */
+    private val waiting = StringBuilder()
+
+    /** How much of [waiting] the file has taken. */
+    private var written = 0
+
+    /** Where [waiting] begins in the file. */
+    private var synced = 0L
     private var skips = 0
     private var unsynced = 0
     private var hasSyncFailed = false
 
     /** Tests put a full disk here. */
     internal var isDiskFull = false
+    internal var failsSync = false
 
     init {
         try {
@@ -121,14 +132,15 @@ class RecordingJournal internal constructor(path: File) : Closeable {
                 file.seek(end - 1)
                 if (file.read() != '\n'.code) file.write('\n'.code)
             }
+            synced = file.length()
         } catch (problem: IOException) {
             file.close()
             throw problem
         }
     }
 
-    /** False while events are waiting to be written. */
-    val isSaved: Boolean get() = waiting.isEmpty() && !hasSyncFailed
+    /** False while something is known to be missing on disk. */
+    val isSaved: Boolean get() = written == waiting.length && !hasSyncFailed
 
     fun add(event: RunRecorder.Event) {
         // A reading that can't be written must not hold up the others.
@@ -143,7 +155,7 @@ class RecordingJournal internal constructor(path: File) : Closeable {
             write()
             unsynced += 1
             // A crash of the app loses nothing. This is for a dead battery.
-            if (unsynced >= 15) sync()
+            if (unsynced >= 15 || hasSyncFailed) sync()
         } catch (_: IOException) {
             skips = 10
         }
@@ -152,26 +164,32 @@ class RecordingJournal internal constructor(path: File) : Closeable {
     /** Makes sure that everything is on disk, or says that it isn't. */
     @Throws(IOException::class)
     fun sync() {
-        write()
+        // After a failure nobody knows which lines were stored, so all go again.
+        if (hasSyncFailed) written = 0
         hasSyncFailed = true
+        write()
+        if (failsSync) throw IOException("Can't sync")
         file.fd.sync()
         hasSyncFailed = false
+        synced += waiting.length
+        waiting.clear()
+        written = 0
         unsynced = 0
     }
 
     private fun write() {
-        if (waiting.isEmpty()) return
+        if (written == waiting.length) return
         val end = file.length()
-        file.seek(end)
         try {
             if (isDiskFull) throw IOException("No space left")
-            file.write(waiting.toString().toByteArray())
+            file.seek(synced + written)
+            file.write(waiting.substring(written).toByteArray())
         } catch (problem: IOException) {
             // Take back half a write, or trying again would add it twice.
-            file.setLength(end)
+            if (file.length() > end) file.setLength(end)
             throw problem
         }
-        waiting = StringBuilder()
+        written = waiting.length
     }
 
     override fun close() = file.close()

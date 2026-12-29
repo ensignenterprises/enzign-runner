@@ -113,6 +113,33 @@ class RecordingShelfTest {
         assertEquals(RunRecorder.of(events)?.recording(), saved(id).recording())
     }
 
+    /** Android can take the lines and lose them before they are stored. */
+    @Test
+    fun `lines lost before a sync are written again`() {
+        val events = loop.events()
+        val id = UUID.randomUUID()
+        shelf.journal(id).use { journal ->
+            events.take(300).forEach(journal::add)
+            journal.sync()
+            val stored = file(id).length()
+            journal.failsSync = true
+            events.subList(300, 320).forEach(journal::add)
+            assertFalse(journal.isSaved)
+            val end = file(id).length()
+            assertTrue(end > stored)
+            RandomAccessFile(file(id), "rw").use {
+                it.seek(stored)
+                it.write(ByteArray((end - stored).toInt()))
+            }
+            journal.failsSync = false
+            events.drop(320).forEach(journal::add)
+            journal.sync()
+            assertTrue(journal.isSaved)
+        }
+        assertEquals(events.size, file(id).readLines().size)
+        assertEquals(RunRecorder.of(events)?.recording(), saved(id).recording())
+    }
+
     @Test
     fun `a broken reading does not stop the rest`() {
         val route = loop.route.toMutableList()

@@ -8,9 +8,11 @@ import com.ensignenterprises.runner.core.recording.RecordState.Phase
 import com.ensignenterprises.runner.core.recording.RecordState.Problem
 import com.ensignenterprises.runner.core.recording.RecordingShelf
 import com.ensignenterprises.runner.core.recording.RunSensors
-import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.cancelChildren
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
@@ -18,7 +20,6 @@ import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.io.TempDir
 import java.io.File
 import java.time.Instant
-import kotlin.coroutines.ContinuationInterceptor
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -69,7 +70,7 @@ class RecordModelTest {
             onHeight(north * 0.05)
         }
 
-        val model = RecordModel(this, shelf, scope.backgroundScope, scope.coroutineContext[ContinuationInterceptor] as CoroutineDispatcher)
+        val model = RecordModel(this, shelf, scope.backgroundScope, StandardTestDispatcher(scope.testScheduler))
         val state get() = model.state.value
 
         fun begin() {
@@ -213,6 +214,29 @@ class RecordModelTest {
     }
 
     @Test
+    fun `starting waits until the app has looked for a cut-off run`() = runTest {
+        val before = Phone(this)
+        val first = launch(start = CoroutineStart.UNDISPATCHED) { before.model.wake() }
+        // It is reading the files now.
+        before.model.open(Activity.RUN)
+        assertEquals(Phase.CLOSED, before.state.phase)
+        first.join()
+        assertEquals(Phase.READY, before.state.phase)
+        before.fix()
+        before.model.start()
+        advanceTimeBy(3001)
+        before.run(60)
+        backgroundScope.coroutineContext.cancelChildren()
+
+        val after = Phone(this)
+        val second = launch(start = CoroutineStart.UNDISPATCHED) { after.model.wake() }
+        after.model.open(Activity.RUN)
+        second.join()
+        assertEquals(Phase.INTERRUPTED, after.state.phase)
+        assertEquals(180.0, after.state.distance, 15.0)
+    }
+
+    @Test
     fun `an interrupted run can be saved or thrown away`() = runTest {
         repeat(2) { round ->
             val before = Phone(this)
@@ -249,6 +273,9 @@ class RecordModelTest {
         assertEquals(Problem.STORAGE, state.problem)
         assertFalse(runsLocked)
         assertTrue(File(folder, "runs").listFiles().orEmpty().isEmpty())
+        // Someone takes the phone out of a pocket and must still see why.
+        model.accessChanged()
+        assertEquals(Problem.STORAGE, state.problem)
         // Someone deletes a video and tries again.
         shelf.isDiskFull = false
         model.start()
