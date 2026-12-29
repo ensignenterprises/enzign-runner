@@ -44,4 +44,5 @@ for a new one.
 
 `go test ./...` in this folder runs everything, with a relay on your computer and
 without the internet. `group` has the members and their boxes, and `tunnel` the way
-in.
+in. `phone` is the apps' end of the tunnel, which `tools/build-tunnel.sh` makes into a
+library.
