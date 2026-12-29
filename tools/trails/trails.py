@@ -12,7 +12,7 @@ import re
 WALKABLE = {"path", "footway", "track", "bridleway", "steps", "cycleway", "pedestrian"}
 # May join the parts of a trail, but are no trails themselves.
 ROADS = {"living_street", "primary", "primary_link", "residential", "road", "secondary", "secondary_link", "service",
-         "tertiary", "tertiary_link", "unclassified"}
+         "tertiary", "tertiary_link", "trunk", "trunk_link", "unclassified"}
 OPEN = {"yes", "designated", "permissive", "official"}
 CLOSED = {"no", "private", "military", "customers", "permit", "discouraged"}
 # A road, railroad or its number, unless it is also marked for walking.
@@ -100,7 +100,7 @@ def is_open(tags):
     foot = tags.get("foot")
     if foot in CLOSED:
         return False
-    return foot in OPEN or tags.get("access") not in CLOSED
+    return foot in OPEN or (tags.get("access") not in CLOSED and tags.get("motorroad") != "yes")
 
 
 def is_ski_run(tags):

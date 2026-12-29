@@ -9,6 +9,7 @@ public struct PathNetwork: Sendable {
     private struct Edge: Sendable {
         let to: Stop
         let meters: Double
+        var isHighway = false
     }
 
     /// In 4096ths of a tile of the deepest zoom, from the corner of the world.
@@ -203,6 +204,7 @@ public struct PathNetwork: Sendable {
             let b: Point
             let isPath: Bool
             let isApart: Bool
+            let isHighway: Bool
             /// Shares of the way from `a` to `b` where something else meets it.
             var cuts: [Double] = []
 
@@ -213,13 +215,16 @@ public struct PathNetwork: Sendable {
         private static let near = 12.0
         /// Meters between two stops at most.
         private static let step = 30.0
+        /// Meters along a highway at most, from where one path or road meets it
+        /// to the next.
+        private static let across = 300.0
         /// Far more than any real area has. A damaged or hostile map must not
         /// fill the memory: in one place, every line could cross every other.
         private static let mostPieces = 400_000, mostInACell = 600, mostEntries = 3_000_000, mostLinks = 400_000, mostStops = 1_500_000
 
         private var pieces: [Piece] = []
-        private var ends: [Point] = []
-        private var links: [(Point, Point)] = []
+        private var ends: [(at: Point, isHighway: Bool)] = []
+        private var links: [(a: Point, b: Point, isHighway: Bool)] = []
 
         mutating func add(_ way: PathTile.Way, in tile: MapTile) throws {
             guard pieces.count + way.points.count <= Self.mostPieces else { throw TileArchive.Problem.tooLarge }
@@ -229,11 +234,11 @@ public struct PathNetwork: Sendable {
                 // Neighbors have what is beyond the edge.
                 guard let (from, to) = Self.inside((Double(a.x), Double(a.y)), (Double(b.x), Double(b.y))), from != to else { continue }
                 let start = (from.x + left, from.y + top), end = (to.x + left, to.y + top)
-                pieces.append(Piece(a: start, b: end, isPath: way.isPath, isApart: way.isApart))
-                if last.map({ $0 != start }) ?? true { ends += [last, start].compactMap { $0 } }
+                pieces.append(Piece(a: start, b: end, isPath: way.isPath, isApart: way.isApart, isHighway: way.isHighway))
+                if last.map({ $0 != start }) ?? true { ends += [last, start].compactMap { $0 }.map { ($0, way.isHighway) } }
                 last = end
             }
-            if let last { ends.append(last) }
+            if let last { ends.append((last, way.isHighway)) }
         }
 
         /// The part of a line within the tile.
@@ -274,12 +279,12 @@ public struct PathNetwork: Sendable {
                         guard let (first, second) = Self.crossing(pieces[i], pieces[j]) else { continue }
                         pieces[i].cuts.append(first)
                         pieces[j].cuts.append(second)
-                        links.append((pieces[i].at(first), pieces[j].at(second)))
+                        links.append((pieces[i].at(first), pieces[j].at(second), pieces[i].isHighway && pieces[j].isHighway))
                     }
                 }
             }
             // A path that ends at another one, or at the edge of its tile.
-            for (count, end) in ends.enumerated() {
+            for (count, (end, isHighway)) in ends.enumerated() {
                 if count % 1000 == 0 { try Task.checkCancellation() }
                 guard links.count <= Self.mostLinks else { throw TileArchive.Problem.tooLarge }
                 for index in Set(Cell.around(end, Self.near).flatMap { cells[$0] ?? [] }) {
@@ -289,7 +294,7 @@ public struct PathNetwork: Sendable {
                     let foot = piece.at(share)
                     guard hypot(foot.x - end.x, foot.y - end.y) <= Self.near else { continue }
                     pieces[index].cuts.append(share)
-                    links.append((end, foot))
+                    links.append((end, foot, isHighway && piece.isHighway))
                 }
             }
         }
@@ -322,11 +327,17 @@ public struct PathNetwork: Sendable {
                 if isPath { isOnPath[number] = true }
                 return number
             }
-            func connect(_ a: Stop, _ b: Stop) {
-                guard a != b, !edges[a].contains(where: { $0.to == b }) else { return }
+            func connect(_ a: Stop, _ b: Stop, isHighway: Bool) {
+                guard a != b else { return }
+                if let known = edges[a].firstIndex(where: { $0.to == b }) {
+                    // A path along the same line can be walked all the way.
+                    guard edges[a][known].isHighway, !isHighway, let back = edges[b].firstIndex(where: { $0.to == a }) else { return }
+                    (edges[a][known].isHighway, edges[b][back].isHighway) = (false, false)
+                    return
+                }
                 let meters = hypot(points[a].x - points[b].x, points[a].y - points[b].y) * PathNetwork.unit(at: points[a].y)
-                edges[a].append(Edge(to: b, meters: meters))
-                edges[b].append(Edge(to: a, meters: meters))
+                edges[a].append(Edge(to: b, meters: meters, isHighway: isHighway))
+                edges[b].append(Edge(to: a, meters: meters, isHighway: isHighway))
             }
             for piece in pieces {
                 guard points.count <= Self.mostStops else { throw TileArchive.Problem.tooLarge }
@@ -337,16 +348,37 @@ public struct PathNetwork: Sendable {
                     let count = max(1, Int(((to - from) * length / Self.step).rounded(.up)))
                     for index in 1...count {
                         let next = stop(piece.at(from + (to - from) * Double(index) / Double(count)), piece.isPath)
-                        connect(last, next)
+                        connect(last, next, isHighway: piece.isHighway)
                         last = next
                     }
                 }
             }
-            for (a, b) in links {
+            for (a, b, isHighway) in links {
                 guard let a = numbers[Spot(a)], let b = numbers[Spot(b)] else { continue }
-                connect(a, b)
+                connect(a, b, isHighway: isHighway)
             }
-            return (points, edges, isOnPath)
+            return (points, Self.onlyAcross(edges), isOnPath)
+        }
+
+        /// Leaves of each highway only what leads from one path or road to
+        /// another close by.
+        private static func onlyAcross(_ edges: [[Edge]]) -> [[Edge]] {
+            /// Meters along the highway to the closest path or road.
+            var away = [Double](repeating: .infinity, count: edges.count), open = Heap()
+            for stop in edges.indices where edges[stop].contains(where: { !$0.isHighway }) {
+                away[stop] = 0
+                open.add(stop, 0)
+            }
+            while let (stop, meters) = open.next() {
+                guard meters <= away[stop] else { continue }
+                for edge in edges[stop] where edge.isHighway && meters + edge.meters < min(away[edge.to], across) {
+                    away[edge.to] = meters + edge.meters
+                    open.add(edge.to, meters + edge.meters)
+                }
+            }
+            return edges.indices.map { stop in
+                edges[stop].filter { !$0.isHighway || away[stop] + $0.meters + away[$0.to] <= across }
+            }
         }
     }
 }

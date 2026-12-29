@@ -11,6 +11,9 @@ struct PathTile {
         let isPath: Bool
         /// A bridge or a tunnel doesn't meet what it crosses.
         let isApart: Bool
+        /// Only for getting across. Walking along some of them is forbidden, and
+        /// the map doesn't say which.
+        let isHighway: Bool
     }
 
     static let side = 4096
@@ -31,6 +34,7 @@ struct PathTile {
         "living_street", "primary", "primary_link", "residential", "road", "secondary", "secondary_link", "service", "tertiary",
         "tertiary_link", "unclassified",
     ]
+    private static let highways: Set<String> = ["trunk", "trunk_link"]
     private static let closed: Set<String> = ["no", "private", "military", "customers", "permit", "discouraged"]
     private static let sidewalks: Set<String> = ["sidewalk", "crossing", "traffic_island", "access_aisle"]
 
@@ -80,9 +84,9 @@ struct PathTile {
             }
         }
         let kind = tags["kind_detail"] ?? "", isPath = tags["kind"] == "path" && !sidewalks.contains(kind)
-        guard isLine, isPath || roads.contains(kind), !closed.contains(tags["access"] ?? "") else { return [] }
+        guard isLine, isPath || roads.contains(kind) || highways.contains(kind), !closed.contains(tags["access"] ?? "") else { return [] }
         let isApart = tags["is_bridge"] == "true" || tags["is_tunnel"] == "true"
-        return try lines(shape).map { Way(points: $0, isPath: isPath, isApart: isApart) }
+        return try lines(shape).map { Way(points: $0, isPath: isPath, isApart: isApart, isHighway: !isPath && highways.contains(kind)) }
     }
 
     private static func lines(_ shape: ArraySlice<UInt8>) throws -> [[(x: Int, y: Int)]] {

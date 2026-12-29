@@ -73,9 +73,7 @@ final class TrailTests: XCTestCase {
         XCTAssertEqual(own.count, 2)
         save("96-your-hikes")
         own.firstMatch.tap()
-        let isOpen = app.buttons["Share"].waitForExistence(timeout: 30)
-        if !isOpen { save("96a-hike-not-open") }
-        XCTAssertTrue(isOpen, "The hike didn't open")
+        XCTAssertTrue(app.buttons["Share"].waitForExistence(timeout: 30), "The hike didn't open")
         for _ in 0..<2 {
             app.navigationBars.buttons.element(boundBy: 0).tap()
             sleep(1)
