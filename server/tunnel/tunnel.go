@@ -122,7 +122,7 @@ func (s *Service) logf(format string, args ...any) {
 
 // isKnown is asked again each time a phone tries.
 func (s *Service) isKnown(k key.NodePublic) bool {
-	_, _, err := s.store.ByTunnel(k.String())
+	_, err := s.store.Look(k.String())
 	return err == nil
 }
 

@@ -90,7 +90,7 @@ const (
 
 type caller struct {
 	Member
-	isIn bool
+	view View
 }
 
 func (c caller) now() Caller { return Caller{ID: c.ID, Tunnel: c.Tunnel} }
@@ -101,7 +101,8 @@ func (a *API) as(least role, next func(http.ResponseWriter, *http.Request, calle
 	return func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Cache-Control", "no-store")
 		key, _ := Tunnel(r.Context())
-		m, isIn, err := a.Store.ByTunnel(key)
+		view, err := a.Store.Look(key)
+		m, isIn := view.Me, view.IsIn
 		switch {
 		case key == "" || errors.Is(err, ErrNotFound):
 			w.WriteHeader(http.StatusUnauthorized)
@@ -113,7 +114,7 @@ func (a *API) as(least role, next func(http.ResponseWriter, *http.Request, calle
 			w.WriteHeader(http.StatusForbidden)
 			return
 		}
-		if err := next(w, r, caller{Member: m, isIn: isIn}); err != nil {
+		if err := next(w, r, caller{Member: m, view: view}); err != nil {
 			a.fail(w, err)
 		}
 	}
@@ -167,26 +168,9 @@ func id(r *http.Request, name string) (uuid.UUID, error) {
 }
 
 func (a *API) group(w http.ResponseWriter, _ *http.Request, c caller) error {
-	name, err := a.Store.Meta("name")
-	if err != nil {
-		return err
-	}
-	id, err := a.Store.ID()
-	if err != nil {
-		return err
-	}
-	view := groupView{ID: id, Name: string(name), IsIn: c.isIn}
-	if c.isIn {
-		in, waiting, err := a.Store.Members()
-		if err != nil {
-			return err
-		}
-		view.Members = views(in)
-		if c.Host {
-			view.Waiting = views(waiting)
-		}
-	}
-	return answer(w, view)
+	return answer(w, groupView{
+		ID: c.view.ID, Name: c.view.Name, IsIn: c.view.IsIn, Members: views(c.view.Members), Waiting: views(c.view.Waiting),
+	})
 }
 
 func views(members []Member) (views []memberView) {
@@ -284,7 +268,7 @@ func (a *API) boxes(w http.ResponseWriter, r *http.Request, c caller) error {
 	if err != nil {
 		return errRequest
 	}
-	boxes, more, err := a.Store.After(c.ID, after)
+	boxes, more, err := a.Store.After(c.now(), after)
 	if err != nil {
 		return err
 	}

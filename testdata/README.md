@@ -10,3 +10,9 @@ run `tools/swift.sh test --package-path apps/ios/RunnerKit`, copy `out/analysis.
 change the Kotlin code until its tests pass too.
 
 Never add a real run.
+
+# A sample letter
+
+`group-letter.json` is a locked letter in a [group](../docs/groups.md), with made-up
+keys and every step on the way. Both apps have to open it in their tests. The server's
+tests make it: `go test ./group -run Example -update` in `server`.

@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"slices"
 	"time"
 
 	"github.com/google/uuid"
@@ -189,24 +190,45 @@ func all(b *bolt.Bucket) (members []Member, err error) {
 	return members, err
 }
 
-// ByTunnel finds who has a tunnel key, and whether the host let them in.
-func (s *Store) ByTunnel(key string) (found Member, isIn bool, err error) {
+// View is what someone may see of the group.
+type View struct {
+	ID      uuid.UUID
+	Name    string
+	Me      Member
+	IsIn    bool
+	Members []Member // for members
+	Waiting []Member // for the host
+}
+
+// Look finds who has a tunnel key, and what they may see. All of it is from one
+// moment, so nobody sees more than they still may.
+func (s *Store) Look(tunnel string) (view View, err error) {
 	err = s.db.View(func(tx *bolt.Tx) error {
-		for _, name := range [][]byte{memberBucket, waitingBucket} {
-			members, err := all(tx.Bucket(name))
-			if err != nil {
-				return err
-			}
-			for _, m := range members {
-				if m.Tunnel == key {
-					found, isIn = m, bytes.Equal(name, memberBucket)
-					return nil
-				}
-			}
+		in, err := all(tx.Bucket(memberBucket))
+		if err != nil {
+			return err
 		}
-		return ErrNotFound
+		waiting, err := all(tx.Bucket(waitingBucket))
+		if err != nil {
+			return err
+		}
+		isMe := func(m Member) bool { return m.Tunnel == tunnel }
+		if i := slices.IndexFunc(in, isMe); i >= 0 {
+			view.Me, view.IsIn, view.Members = in[i], true, in
+			if in[i].Host {
+				view.Waiting = waiting
+			}
+		} else if i := slices.IndexFunc(waiting, isMe); i >= 0 {
+			view.Me = waiting[i]
+		} else {
+			return ErrNotFound
+		}
+		meta := tx.Bucket(metaBucket)
+		view.Name = string(meta.Get([]byte("name")))
+		view.ID, err = uuid.FromBytes(meta.Get([]byte("id")))
+		return err
 	})
-	return found, isIn, err
+	return view, err
 }
 
 // Members returns who is in the group and who waits.
@@ -538,14 +560,18 @@ func count(index *bolt.Bucket, sender uuid.UUID) (n int) {
 
 // After returns what came for a member after a number, oldest first, and
 // whether there is more.
-func (s *Store) After(recipient uuid.UUID, number uint64) (boxes []Box, more bool, err error) {
+func (s *Store) After(c Caller, number uint64) (boxes []Box, more bool, err error) {
+	recipient := c.ID
 	err = s.db.View(func(tx *bolt.Tx) error {
+		if err := c.check(tx, false); err != nil {
+			return err
+		}
 		b := tx.Bucket(boxBucket).Bucket(recipient[:])
 		if b == nil || number == ^uint64(0) {
 			return nil
 		}
-		size, c := 0, b.Cursor()
-		for k, v := c.Seek(binary.BigEndian.AppendUint64(nil, number+1)); k != nil; k, v = c.Next() {
+		size, cursor := 0, b.Cursor()
+		for k, v := cursor.Seek(binary.BigEndian.AppendUint64(nil, number+1)); k != nil; k, v = cursor.Next() {
 			if size > 0 && size+len(v) > partSize {
 				more = true
 				return nil

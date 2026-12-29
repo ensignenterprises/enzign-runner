@@ -39,95 +39,163 @@ Everything goes through [tailcat](https://github.com/tailscale/tailcat), an
 encrypted tunnel without an account, an open port or a VPN. The server only answers
 phones whose tunnel key it knows.
 
+## How things are written
+
+- **JSON** is UTF-8. Unknown fields are ignored. Bytes in JSON are Base64 with
+  padding. Ids are UUIDs, in small or capital letters, and count as the same.
+- **Signatures** are ECDSA with P-256 and SHA-256 over the exact bytes named, in DER.
+- **Public keys** are P-256, uncompressed as in X9.63: 65 bytes that begin with 4.
+- An **envelope** has the signed text as a string, so its exact bytes survive:
+  `version` 1, the text under a name of its own, the signer's `key` and the
+  `signature` over the text. The signer's id is the first 16 bytes of the SHA-256 of
+  `key`, as in [shared-outings.md](shared-outings.md).
+
+[`testdata/group-letter.json`](../testdata/group-letter.json) is one example with
+every step on the way and made-up keys. Both apps have to open it in their tests, and
+the server's tests check that it follows this document.
+
 ## A member's card
 
-A member is the same person as in [a shared file](shared-outings.md): the `id` comes
-from their signing key. Their card is an envelope like the one around an outing, with
-`card` in the place of `outing`:
+An envelope with the text under `card`:
 
 | Field | Meaning |
 | --- | --- |
 | `version` | 1 |
-| `id` | Belongs to the key that signed the card |
-| `name` | Up to 40 letters |
-| `box` | Their public key for locking, P-256 as in X9.63, in Base64 |
-
-Everyone in the group has everyone's card, so joining also takes a `proof`: the
-signing key's signature, in DER, over the text `enzign-runner join 1`, the invite's
-code and the phone's public tunnel key, with a line break between them.
+| `id` | The signer's id |
+| `name` | 1 to 40 letters, without control characters or spaces around it |
+| `box` | Their public key for locking. Not the one for signing |
 
 The server can't change a card, because it can't sign one. A phone keeps the `box`
 key it saw first for a member, and tells its owner when it changes.
 
-## A locked result
+## Joining, step by step
+
+An invite is `enzign-runner://join?addr=ADDRESS&code=CODE`, both percent-encoded. The
+address is a tailcat address.
+
+1. The phone makes a tunnel key for this group, a WireGuard key as tailcat uses them,
+   and keeps it. It uses the same one for the invite's address and for the group's.
+2. It writes the proof's text: `enzign-runner join 1`, a line feed, the code, a line
+   feed, and its public tunnel key as Tailscale writes it, `nodekey:` and 64 small
+   hexadecimal digits. No line feed at the end. It signs that with the key of its card.
+3. Through the tunnel to the invite's address, to TCP port 80, it sends
+   `POST /v1/join`:
+
+   ```json
+   {"code": "CODE", "card": {"version": 1, "card": "{…}", "key": "…", "signature": "…"}, "proof": "…"}
+   ```
+
+4. The answer is `{"group": "…", "address": "…", "isIn": false}`. The phone keeps the
+   group's id and address. It refuses to join a second group with the same id.
+5. Until `GET /v1/group` at the group's address says `isIn`, the host hasn't let them
+   in.
+
+The proof is needed because everyone in the group has everyone's card. A wrong code
+gives 403, and five of them end the invite. A request that makes no sense gives 400
+and uses the invite up if its code was right. 409 means that the tunnel key belongs to
+someone else.
+
+## A letter
 
 The server decides what arrives and when, so it must not be able to pass off an old
 result as a new one, or say that someone took one back. Each result travels in a
-letter, an envelope like the one around a card with `letter` in the place of `card`,
-signed by who it is from:
+letter, an envelope with the text under `letter`:
 
 | Field | Meaning |
 | --- | --- |
 | `version` | 1 |
-| `group` | The group's `id`, so nothing from one group counts in another |
-| `to` | The `id` of the member it is for |
-| `outing` | The `id` of the outing |
-| `revision` | A whole number from 1, which goes up as described below |
-| `file` | The file from [shared-outings.md](shared-outings.md), as text. Missing when the sender took the outing back |
-
-**Sending.** A phone keeps the last revision for each group, member and outing, and saves
-the next one before it sends. The next one is the time in milliseconds since 1970, or
-one more than the last when that is higher, so a clock that was set back does no
-harm. It sends one letter about an outing to a member at a time. The server refuses
-one that isn't newer than what it has and says which `latest` it knows. The phone then
-goes on from there, unless that is over a day ahead of its clock: a server that lies
-could use the numbers up. A person's keys never leave their phone, so a new phone is a new
-person, and nobody has two phones that count apart.
-
-**Reading.** A phone refuses a letter unless all of this is true:
-
-- The key that signed it belongs to a member of this group, and that member is the
-  `from` that the server gave for the box.
-- `group` is this group, and `to` is the phone's owner.
-- `outing` is the one that the server gave for the box.
-- With a `file`: the file is signed by the same key, and its `id` is `outing`.
-- `revision` is higher than the last one that it accepted for this group, sender and
-  outing. It keeps that number also for what was taken back, and when a member leaves
-  and comes back.
-
-The group's `id` comes with the answer to joining, and the phone keeps it. It refuses
-to join a second group with the same one.
+| `group` | The group's id, so nothing from one group counts in another |
+| `to` | The id of the member it is for |
+| `outing` | The id of the outing |
+| `revision` | A whole number from 1 to 2^63 - 1 |
+| `file` | The file from [shared-outings.md](shared-outings.md), as a string. Missing when the sender took the outing back |
 
 The letter is locked for that member:
 
 1. Make a new P-256 key for this one letter.
-2. Agree on a secret with the member's `box` key (ECDH).
-3. HKDF-SHA256 over the secret, with the new public key and then the member's as
-   salt, and `enzign-runner group 1` as info, gives 32 bytes.
-4. AES-256-GCM with a nonce of 12 zero bytes, which is fine because the key is used
-   once. The ids of the group, the sender, the member and the outing are
-   authenticated with it, in this order and 16 bytes each.
+2. ECDH with the member's `box` key. The secret is the X coordinate, 32 bytes.
+3. HKDF with SHA-256. The secret goes in, the salt is the new public key and then the
+   member's `box` key (130 bytes), the info is the text `enzign-runner group 1`, and 32
+   bytes come out.
+4. AES-256-GCM over the envelope's bytes, with a nonce of 12 zero bytes. That is fine
+   because the key is used once. The authenticated data is the ids of the group, the
+   sender, the member and the outing, as 16 bytes each and in this order: 64 bytes.
 
-The box is one byte `1`, the new public key (65 bytes), and what AES made. It can have
-524,288 bytes, counted at the very end.
+The box is one byte 1, the new public key (65 bytes), what GCM encrypted, and then its
+tag (16 bytes). The nonce isn't in it. CryptoKit's `combined` begins with the nonce, so
+don't use that. A box has at most 524,288 bytes, counted at the very end.
 
 An outing that is larger goes without its flyover, or else without its map, or else
 not at all. The phone only takes fields out of what it sent first of that outing, as
 [shared-outings.md](shared-outings.md) says. It never works the numbers out again:
 the whole distance would tell what the map of someone else leaves out.
 
+## Sending
+
+A phone doesn't queue letters. It keeps what each member should have of each outing:
+a certain file, or nothing, and the revision it last sent that with. Sending means
+making the two the same, so an old wish is never sent again after a newer one.
+
+1. Take what the member should have now.
+2. Pick the revision: the time in milliseconds since 1970, or one more than the last
+   one for this group, member and outing when that is higher. Save it before sending.
+3. Make the letter and the box, and `PUT` it. Only one at a time for the same member and
+   outing.
+4. With 204, note that the member has this. When nobody answers, start over at step 1.
+5. With 409, the server has one that is as new or newer, and says which revision it
+   has as `latest`. If that is over a day ahead of the phone's clock, the server is
+   lying or broken, and the phone stops there and says so. Otherwise it saves `latest`
+   as the last one and starts over at step 1.
+
+A person's keys never leave their phone, so a new phone is a new person, and nobody has
+two phones that count apart.
+
+## Reading
+
+A phone keeps the number of the last box it is done with, 0 at first, and asks for what
+is after it until `more` is false. It is done with a box when what came of it is saved,
+together with its number.
+
+A letter counts only when all of this is true:
+
+- It opens with the sender's id that the server gave as `from`, and is signed by them.
+- They are a member of this group.
+- `group` is this group, `to` is the phone's owner, and `outing` is what the server gave.
+- With a `file`: the file is good, signed by the same key, and its `id` is `outing`.
+- `revision` is higher than the last one that counted for this group, sender and
+  outing. The phone keeps that number also for what was taken back, and when a member
+  leaves and comes back.
+
+When the sender isn't a member as far as the phone knows, it asks for the group again
+first, because someone can have joined in between. If they still aren't one, they were
+removed, and the phone is done with the box. It is also done with one that is damaged,
+or not newer: later ones must not wait for it. When the answer was cut off or the phone
+can't save, it isn't done, and asks again later.
+
 ## The server's paths
 
-JSON, through the tunnel. The tunnel key says who is asking.
+HTTP to port 80 through the tunnel. The tunnel key says who is asking. Everything is
+JSON, except the body of a box.
 
 | Path | Who | What |
 | --- | --- | --- |
-| `POST /v1/join` | An invite's address only | `code`, `card` and `proof`. Gives the group's `id` as `group`, its `address`, and whether the phone is in already (`isIn`) |
-| `GET /v1/group` | Members, and who is waiting | The `id` and `name`, and for members everyone's `card`. The host also sees who is `waiting` |
-| `PUT /v1/group` | Host | A new `name` |
-| `PUT /v1/card` | Members | Their own new card, with the same `id` |
-| `POST /v1/invites` | Host | `minutes`. Gives a `link` and when it `expires` |
+| `POST /v1/join` | An invite's address only | See above |
+| `GET /v1/group` | Members, and who is waiting | `id`, `name` and `isIn`. For members also `members`, and for the host `waiting`: each has a `card`, `since`, and `host` when they are |
+| `PUT /v1/group` | Host | `{"name": "…"}`, by the rules for a member's name |
+| `PUT /v1/card` | Members | Their own new card, with the same id |
+| `POST /v1/invites` | Host | `{"minutes": 60}`, from 5 to 1440. Gives `link` and `expires` |
 | `POST /v1/members/{id}/approve` | Host | Lets someone in |
 | `DELETE /v1/members/{id}` | Host, or oneself | Removes a member, or someone who waits |
-| `PUT /v1/boxes/{member}/{outing}?revision=N` | Members | A box for a member, at most 512 KB, with the same revision as in the letter. Takes the place of an older one from the same sender. 409 with `latest` when there is a newer one |
-| `GET /v1/boxes?after=N` | Members | What came for them after number `N`, a part at a time. Numbers never start over, also not for someone who left and came back |
+| `PUT /v1/boxes/{member}/{outing}?revision=N` | Members | The box as it is, not JSON and not Base64. `N` is the letter's revision. It takes the place of an older one from the same sender |
+| `GET /v1/boxes?after=N` | Members | `{"boxes": [{"number": 7, "from": "…", "outing": "…", "revision": 1, "box": "…"}], "more": false}`, oldest first, with `box` in Base64. Numbers never start over, also not for someone who left and came back |
+
+A change that worked gives 204. Otherwise:
+
+| Status | Meaning |
+| --- | --- |
+| 400 | The request makes no sense |
+| 401 | Nobody here has this tunnel key, such as after being removed |
+| 403 | Not allowed, or not in yet |
+| 404 | There is no such member |
+| 409 | For a box, `{"latest": N}`. Otherwise the host can't be removed, or three invites are open already |
+| 413, 507 | The box is too large, or there is no room for more |

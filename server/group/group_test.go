@@ -204,7 +204,7 @@ func TestNobodyJoinsAsSomeoneElse(t *testing.T) {
 			t.Errorf("%s: %v", name, err)
 		}
 	}
-	if m, _, err := w.store.ByTunnel(host.tunnel); err != nil || m.ID != host.id {
+	if view, err := w.store.Look(host.tunnel); err != nil || view.Me.ID != host.id {
 		t.Fatal("the host lost their place")
 	}
 	// The host's own new phone keeps their place, and the old tunnel closes.
@@ -214,7 +214,7 @@ func TestNobodyJoinsAsSomeoneElse(t *testing.T) {
 	if err != nil || !isIn || len(closed) != 1 || closed[0] != old {
 		t.Fatal(isIn, closed, err)
 	}
-	if m, _, _ := w.store.ByTunnel(host.tunnel); !m.Host {
+	if view, _ := w.store.Look(host.tunnel); !view.Me.Host {
 		t.Fatal("no host anymore")
 	}
 }
@@ -401,7 +401,7 @@ func TestARemovedMemberChangesNothing(t *testing.T) {
 	old.Tunnel = "nodekey:old"
 	for name, err := range map[string]error{
 		"put": w.store.Put(old, theo.id, uuid.New(), 1, []byte("x")), "card": w.store.SetCard(old, maya.card),
-		"rename": w.store.Rename(theo.caller(), "Mine"), "approve": w.store.Approve(theo.caller(), late.id, time.Now()),
+		"read": func() error { _, _, err := w.store.After(old, 0); return err }(), "rename": w.store.Rename(theo.caller(), "Mine"), "approve": w.store.Approve(theo.caller(), late.id, time.Now()),
 		"invite": w.store.CheckHost(theo.caller()), "remove": func() error { _, err := w.store.Remove(theo.caller(), late.id); return err }(),
 		"stranger": w.store.Put(newPhone(t, "X").caller(), theo.id, uuid.New(), 1, []byte("x")), "waiting": w.store.Put(late.caller(), theo.id, uuid.New(), 1, []byte("x")),
 	} {
