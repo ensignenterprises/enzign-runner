@@ -76,7 +76,7 @@ struct PlaceView: View {
     }
 
     private var raceButton: some View {
-        Button { isRacing = true } label: { GoldCircle(icon: "play", size: 60) }
+        Button { isRacing = true } label: { MainCircle(icon: "play", size: 60) }
             .buttonStyle(.plain)
             .dynamicTypeSize(...DynamicTypeSize.accessibility1)
             .accessibilityLabel("Race")

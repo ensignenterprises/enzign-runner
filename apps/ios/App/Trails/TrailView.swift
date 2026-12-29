@@ -66,7 +66,7 @@ struct TrailView: View {
             .padding(20)
         }
         .safeAreaInset(edge: .bottom) {
-            Button { start(TrailChoice(trail, saved: saved)) } label: { GoldCircle(icon: "navigation", size: 60) }
+            Button { start(TrailChoice(trail, saved: saved)) } label: { MainCircle(icon: "navigation", size: 60) }
                 .buttonStyle(.plain)
                 .accessibilityLabel("Start")
                 .frame(maxWidth: .infinity)
@@ -97,7 +97,7 @@ struct TrailView: View {
             PublishView(id: trail.id, trails: model) { isPublishing = false }
         }
         .fullScreenCover(isPresented: $isMapOpen) {
-            if let saved { OfflineMapView(saved: saved, whereabouts: model.whereabouts) }
+            FullTrailMap(trail: trail, saved: saved, whereabouts: model.whereabouts)
         }
     }
 
@@ -126,7 +126,7 @@ struct TrailView: View {
     @ViewBuilder private func level(_ trail: Trail) -> some View {
         if let level = trail.level {
             HStack(spacing: 6) {
-                Icon(level.icon, size: 16)
+                Icon(level.icon, size: 16).foregroundStyle(Theme.level(level))
                 Text(level.name)
             }
             .fixedSize()
@@ -158,6 +158,7 @@ struct TrailView: View {
                             Text(hike.startedAt.label).frame(maxWidth: .infinity, alignment: .leading)
                             Text(hike.distance.map(format.distance) ?? "–").foregroundStyle(Theme.muted)
                             Text(format.duration(hike.time))
+                            Icon("chevron-right", size: 16).foregroundStyle(Theme.muted)
                         }
                         .monospacedDigit()
                         .frame(minHeight: 44)
@@ -173,63 +174,101 @@ struct TrailView: View {
     }
 }
 
-/// Where a trail goes: on its offline map, or else on Apple's.
+/// Where a trail goes: on its offline map, or else on Apple's, which can also
+/// show the ground from above.
 struct TrailPageMap: View {
     let trail: Trail
     let saved: SavedTrail?
     var fix: Fix?
     /// Nil when the map doesn't open.
     var onOpen: (() -> Void)?
+    @AppStorage(FullTrailMap.satelliteKey) private var isSatellite = false
 
     // The status bar, and the credit at the bottom.
     private let insets = EdgeInsets(top: 60, leading: 12, bottom: 24, trailing: 12)
+    /// A page without the button always shows the plain map.
+    private var showsSatellite: Bool { isSatellite && onOpen != nil }
 
     var body: some View {
         Group {
-            if let saved { offline(saved) } else { online }
+            if let saved, !showsSatellite { offline(saved) } else { online }
+        }
+        .accessibilityHidden(true)
+        .overlay {
+            if let onOpen {
+                // The offline map takes no touches, so the page scrolls. Apple's
+                // gets its own, or nobody could tap its Legal link.
+                Color.clear.contentShape(.rect).onTapGesture(perform: onOpen)
+                    .allowsHitTesting(saved != nil && !showsSatellite)
+                    .accessibilityElement()
+                    .accessibilityLabel("Open map")
+                    .accessibilityAddTraits(.isButton)
+                    .accessibilityAction { onOpen() }
+            }
         }
         .overlay(alignment: .bottomTrailing) { MapCredit().padding(8) }
+        .overlay(alignment: .bottomLeading) {
+            if onOpen != nil {
+                // Above Apple's logo.
+                MapToggle(icon: "layers", label: "Satellite", isOn: isSatellite) { isSatellite.toggle() }
+                    .padding(.leading, 20)
+                    .padding(.bottom, 44)
+            }
+        }
     }
 
     private func offline(_ saved: SavedTrail) -> some View {
         TrailMap(saved: saved, fix: fix, isInteractive: false, insets: insets)
             // Another download is another map.
             .id(saved.folder)
-            .accessibilityHidden(true)
-            .overlay {
-                if let onOpen {
-                    // The map itself takes no touches, so the page scrolls.
-                    Color.clear.contentShape(.rect).onTapGesture(perform: onOpen)
-                        .accessibilityElement()
-                        .accessibilityLabel("Open map")
-                        .accessibilityAddTraits(.isButton)
-                }
-            }
     }
 
     private var online: some View {
-        let lines = [trail.places] + trail.sidePlaces
-        return MapCanvas(
-            lines: [MapCanvas.Line(parts: lines, color: Theme.paper, width: 8), MapCanvas.Line(parts: lines, color: Theme.ink)],
-            markers: trail.places.first.map { [MapCanvas.Marker("start", at: $0, .ring)] } ?? [],
-            isInteractive: false, insets: insets
+        MapCanvas(
+            lines: trail.mapLines, markers: trail.startMarkers, isSatellite: showsSatellite, isInteractive: false, insets: insets,
+            onTap: { _, _, _ in onOpen?() }
         )
-        .accessibilityHidden(true)
     }
 }
 
-/// The whole screen as a map, for finding the way without a signal.
-struct OfflineMapView: View {
-    let saved: SavedTrail
+extension Trail {
+    fileprivate var mapLines: [MapCanvas.Line] {
+        let lines = [places] + sidePlaces
+        return [MapCanvas.Line(parts: lines, color: Theme.paper, width: 8), MapCanvas.Line(parts: lines, color: Theme.route)]
+    }
+
+    fileprivate var startMarkers: [MapCanvas.Marker] { places.first.map { [MapCanvas.Marker("start", at: $0, .ring)] } ?? [] }
+}
+
+/// The whole screen as a map: the offline one, for finding the way without a
+/// signal, or Apple's.
+struct FullTrailMap: View {
+    static let satelliteKey = "satellite-trail"
+
+    let trail: Trail
+    let saved: SavedTrail?
     let whereabouts: Whereabouts
+    @AppStorage(FullTrailMap.satelliteKey) private var isSatellite = false
     @State private var isFollowing = false
+    /// The person moved Apple's map, so it stays where they left it.
+    @State private var wasMoved = false
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
-        TrailMap(
-            saved: saved, fix: whereabouts.fix, isFollowing: isFollowing,
-            insets: EdgeInsets(top: 60, leading: 12, bottom: 40, trailing: 12), onMove: { isFollowing = false }
-        )
+        Group {
+            if let saved, !isSatellite {
+                TrailMap(saved: saved, fix: whereabouts.fix, isFollowing: isFollowing, insets: insets, onMove: { isFollowing = false })
+            } else {
+                MapCanvas(
+                    lines: trail.mapLines, markers: trail.startMarkers + (whereabouts.fix.map { [$0.marker] } ?? []), camera: camera,
+                    isSatellite: isSatellite, insets: insets,
+                    onMove: {
+                        isFollowing = false
+                        wasMoved = true
+                    }
+                )
+            }
+        }
         .ignoresSafeArea()
         .accessibilityHidden(true)
         .overlay(alignment: .top) {
@@ -237,7 +276,15 @@ struct OfflineMapView: View {
                 MapToggle(icon: "x", label: "Close") { dismiss() }
                 Spacer()
                 if whereabouts.fix != nil {
-                    MapToggle(icon: "locate", label: "Follow", isOn: isFollowing) { isFollowing.toggle() }
+                    MapToggle(icon: "locate", label: "Follow", isOn: isFollowing) {
+                        isFollowing.toggle()
+                        wasMoved = false
+                    }
+                }
+                MapToggle(icon: "layers", label: "Satellite", isOn: isSatellite) {
+                    isSatellite.toggle()
+                    // The other map begins with the whole trail.
+                    wasMoved = false
                 }
             }
             .padding(.horizontal, 20)
@@ -246,5 +293,12 @@ struct OfflineMapView: View {
         .overlay(alignment: .bottomTrailing) { MapCredit().padding(8) }
         .background(Theme.paper)
         .task { await whereabouts.follow() }
+    }
+
+    private let insets = EdgeInsets(top: 60, leading: 12, bottom: 40, trailing: 12)
+
+    private var camera: MapCanvas.Camera {
+        if isFollowing, let fix = whereabouts.fix { return fix.camera(meters: 1200) }
+        return wasMoved ? .free : .fit
     }
 }

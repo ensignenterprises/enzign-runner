@@ -15,6 +15,7 @@
 - [x] A recap of any week, month or year, and a picture of it to share
 - [x] TestFlight
 - [x] Record a run or hike on the iPhone, also with the screen locked, and save it to Apple Health
+- [x] Five color themes, and satellite maps
 
 ## 2. Trails
 

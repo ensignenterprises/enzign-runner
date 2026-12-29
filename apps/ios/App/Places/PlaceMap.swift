@@ -59,7 +59,7 @@ struct PlaceDrawing: Sendable {
         var lines = [MapCanvas.Line(parts: way.whole, color: Theme.paper, width: 8)]
         // The run that a hill is a part of.
         if key.isHill { lines.append(MapCanvas.Line(parts: way.whole, color: Theme.lineStrong, width: 3)) }
-        lines.append(MapCanvas.Line(parts: way.part, color: Theme.ink))
+        lines.append(MapCanvas.Line(parts: way.part, color: Theme.route))
         return PlaceDrawing(key: key, way: way, lines: lines)
     }
 }

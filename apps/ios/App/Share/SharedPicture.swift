@@ -8,7 +8,7 @@ struct SharedPicture: Transferable {
     let image: Image
 
     @MainActor init?(_ card: some View) {
-        let renderer = ImageRenderer(content: card.environment(\.colorScheme, .dark))
+        let renderer = ImageRenderer(content: card.environment(\.colorScheme, Theme.current.isLight ? .light : .dark))
         renderer.scale = 3
         renderer.isOpaque = true
         guard let picture = renderer.uiImage, let png = picture.pngData() else { return nil }
@@ -33,7 +33,7 @@ struct SendButton: View {
             item: picture, message: message.map { Text($0) },
             preview: SharePreview("Enzign Runner", image: picture.image)
         ) {
-            GoldCircle(icon: "send", size: size)
+            MainCircle(icon: "send", size: size)
         }
         .buttonStyle(.plain)
         .accessibilityLabel("Send")

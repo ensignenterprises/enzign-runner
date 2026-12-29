@@ -39,6 +39,49 @@ final class HomeTests: XCTestCase {
         seeHikeRecords(records, in: app)
     }
 
+    /// Every theme on both pages, a run and a trail with its offline map.
+    @MainActor func testThemes() {
+        let app = launch(["-sample-runs", "-sample-trails"])
+        waitUntilRead(app)
+        openHiking(in: app)
+        app.buttons["Download New Hampshire"].tap()
+        let trail = app.buttons.matching(identifier: "trail").firstMatch, back = app.navigationBars.buttons.element(boundBy: 0)
+        XCTAssertTrue(trail.waitForExistence(timeout: 30))
+        @MainActor func openTrail() {
+            for _ in 0..<4 where !(trail.exists && trail.isHittable) { app.swipeUp() }
+            trail.tap()
+        }
+        openTrail()
+        app.buttons["Download map"].tap()
+        XCTAssertTrue(app.buttons["Offline map"].waitForExistence(timeout: 60))
+        back.tap()
+        for (index, name) in ["Pine", "Dusk", "Lake", "Daylight", "Ember"].enumerated() {
+            app.buttons["Settings"].tap()
+            let theme = app.buttons[name]
+            XCTAssertTrue(theme.waitForExistence(timeout: 10))
+            theme.tap()
+            waitUntil("\(name) isn't chosen") { theme.isSelected }
+            let picture = "11\(index)-\(name.lowercased())"
+            save("\(picture)-settings")
+            app.swipeDown(velocity: .fast)
+            waitUntil("The settings stayed") { !theme.exists }
+            // The phone draws the picture of the map in the new colors.
+            sleep(3)
+            save("\(picture)-hiking")
+            openTrail()
+            XCTAssertTrue(app.buttons["Offline map"].waitForExistence(timeout: 10))
+            saveMap("\(picture)-trail")
+            back.tap()
+            app.buttons["Running"].tap()
+            save("\(picture)-running")
+            app.buttons.matching(identifier: "run").firstMatch.tap()
+            XCTAssertTrue(app.buttons["Replay"].waitForExistence(timeout: 30))
+            saveMap("\(picture)-run")
+            back.tap()
+            app.buttons["Hiking"].tap()
+        }
+    }
+
     @MainActor func testLargeTextStillFits() {
         let app = launch(["-sample-runs", "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityL"])
         waitUntilRead(app)

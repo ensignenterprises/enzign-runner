@@ -30,7 +30,7 @@ struct ReplayView: View {
     /// The person moved the map, so it stays where they left it.
     @State private var wasMoved = false
     @State private var isTilted = true
-    @State private var isSatellite = false
+    @AppStorage private var isSatellite: Bool
     @State private var showsRivals = true
     @Environment(\.dismiss) private var dismiss
     @Environment(\.scenePhase) private var scenePhase
@@ -48,6 +48,7 @@ struct ReplayView: View {
         self.format = format
         self.race = race
         self.part = part
+        _isSatellite = AppStorage(satelliteFor: map.activity)
         start = race?.start ?? 0
         end = race?.end ?? replay.duration
         let first = replay.moment(at: start)
@@ -143,7 +144,7 @@ struct ReplayView: View {
                 strip: strip, share: shown.time / (end - start), spoken: shown.spoken(format), isScrubbing: $isScrubbing
             ) { jump(to: start + $0 * (end - start)) }
             ZStack {
-                Button { togglePlaying() } label: { GoldCircle(icon: isPlaying ? "pause" : "play", size: 60) }
+                Button { togglePlaying() } label: { MainCircle(icon: isPlaying ? "pause" : "play", size: 60) }
                     .buttonStyle(.plain)
                     .dynamicTypeSize(...DynamicTypeSize.accessibility1)
                     .accessibilityLabel(isPlaying ? "Pause" : "Play")

@@ -40,7 +40,7 @@ struct PeriodBars: View {
         HStack(alignment: .bottom, spacing: 8) {
             ForEach(bars) { bar in
                 UnevenRoundedRectangle(topLeadingRadius: 4, topTrailingRadius: 4)
-                    .fill(current == nil || bar.id == current ? Theme.ink : Theme.lineStrong)
+                    .fill(current == nil || bar.id == current ? Theme.route : Theme.lineStrong)
                     // A single year would be one huge block.
                     .frame(maxWidth: 64)
                     .frame(height: max(2, height * CGFloat((bar.meters ?? 0) / longest)))

@@ -45,7 +45,6 @@ struct EnzignRunnerApp: App {
         WindowGroup {
             RootView(activity: activity, history: history, record: record, trails: trails)
                 .environment(forecasts)
-                .preferredColorScheme(.dark)
         }
     }
 }

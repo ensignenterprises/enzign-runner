@@ -8,16 +8,24 @@ import SwiftUI
 final class MapModel {
     /// A finished map, with what it was made from.
     struct Drawing: Sendable {
+        struct Way: Sendable {
+            let level: VisitMap.Level
+            let parts: [[RouteTrack.Place]]
+        }
+
         let filter: VisitFilter
         /// Of the history.
         let revision: Int
         let map: VisitMap
         let streets: [VisitMap.Line]
         /// The same streets, one line for each level.
-        let lines: [MapCanvas.Line]
+        let ways: [Way]
         let opening: [RouteTrack.Place]
         /// The ones with a route, newest first.
         let runs: [HealthRun]
+
+        /// In the colors of now, because the map outlives a change of the theme.
+        var lines: [MapCanvas.Line] { ways.map { MapCanvas.Line(parts: $0.parts, color: $0.level.color, width: $0.level.width) } }
     }
 
     /// What the list below the map shows.
@@ -113,9 +121,9 @@ final class MapModel {
         return Drawing(
             filter: filter, revision: known.revision, map: map, streets: streets,
             // The ones passed most often go on top.
-            lines: VisitMap.Level.allCases.compactMap { level in
+            ways: VisitMap.Level.allCases.compactMap { level in
                 let parts = streets.filter { $0.level == level }.map(\.places)
-                return parts.isEmpty ? nil : MapCanvas.Line(parts: parts, color: level.color, width: level.width)
+                return parts.isEmpty ? nil : Drawing.Way(level: level, parts: parts)
             },
             opening: map.opening(of: streets), runs: runs.filter { ids.contains($0.id) }
         )

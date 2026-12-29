@@ -41,6 +41,13 @@ final class TrailTests: XCTestCase {
         app.buttons["Follow"].tap()
         XCTAssertTrue(app.buttons["Follow"].isSelected)
         saveMap("88-offline-map-here")
+        // The page behind the map has the same button, for the same choice.
+        let satellite = app.buttons.matching(identifier: "Satellite")
+        satellite.allElementsBoundByIndex.first { $0.isHittable }?.tap()
+        waitUntil("The satellite map didn't open") { satellite.firstMatch.isSelected }
+        saveMap("88a-satellite")
+        satellite.allElementsBoundByIndex.first { $0.isHittable }?.tap()
+        waitUntil("The offline map didn't come back") { !satellite.firstMatch.isSelected }
         app.buttons["Close"].tap()
 
         hike(in: app)
@@ -63,7 +70,14 @@ final class TrailTests: XCTestCase {
         XCTAssertNotNil(recent.firstMatch.label.range(of: #"^Hike, [0-9.]+ (mi|km), "#, options: .regularExpression), recent.firstMatch.label)
         save("81-hiking")
 
+        // It opens as the hike, which plays. Its trail is one tap further.
         old.tap()
+        let replay = app.buttons["Replay"], trail = app.buttons["trail of hike"]
+        XCTAssertTrue(replay.waitForExistence(timeout: 30), "The hike has no replay")
+        XCTAssertEqual(trail.label, "Old Jackson Road")
+        saveMap("96a-own-hike")
+        play(replay, in: app)
+        trail.tap()
         let own = app.buttons.matching(identifier: "own hike")
         XCTAssertTrue(app.buttons["Start"].waitForExistence(timeout: 10))
         // The row can be behind the bar with the button, where it still counts as
@@ -74,11 +88,26 @@ final class TrailTests: XCTestCase {
         save("96-your-hikes")
         own.firstMatch.tap()
         XCTAssertTrue(app.buttons["Share"].waitForExistence(timeout: 30), "The hike didn't open")
-        for _ in 0..<2 {
+        for _ in 0..<3 {
             app.navigationBars.buttons.element(boundBy: 0).tap()
             sleep(1)
         }
         saveSomeAndLookBack(in: app)
+    }
+
+    /// Follows a hike from above, on the ground as it looks.
+    @MainActor private func play(_ replay: XCUIElement, in app: XCUIApplication) {
+        XCTAssertTrue(app.buttons["Satellite"].isSelected)
+        replay.tap()
+        let play = app.buttons["Play"], position = app.descendants(matching: .any)["Position"].firstMatch
+        XCTAssertTrue(play.waitForExistence(timeout: 10))
+        XCTAssertTrue(app.buttons["Satellite"].firstMatch.isSelected)
+        let start = position.value as? String
+        play.tap()
+        saveMap("96b-hike-replay")
+        XCTAssertNotEqual(position.value as? String, start, "The replay stands still")
+        app.buttons["Close"].tap()
+        XCTAssertTrue(replay.waitForExistence(timeout: 10))
     }
 
     @MainActor func testRemovesATrailAndARegion() {

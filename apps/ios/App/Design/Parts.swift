@@ -24,7 +24,7 @@ struct Figure: View {
 
     var body: some View {
         HStack(spacing: 6) {
-            Icon(icon, size: 16).foregroundStyle(Theme.muted)
+            Icon(icon, size: 16).foregroundStyle(Theme.tint(ofIcon: icon))
             Text(value).lineLimit(1).minimumScaleFactor(0.7)
         }
         .monospacedDigit()
@@ -70,7 +70,7 @@ struct Meter: View {
         GeometryReader { area in
             ZStack(alignment: .leading) {
                 Capsule().fill(Theme.line)
-                Capsule().fill(Theme.ink).frame(width: area.size.width * CGFloat(min(max(share, 0), 1)))
+                Capsule().fill(Theme.route).frame(width: area.size.width * CGFloat(min(max(share, 0), 1)))
             }
         }
         .frame(height: 4)
@@ -139,10 +139,12 @@ struct Chip: View {
     let icon: String
     let text: String
     var isOn = true
+    /// Nil for the color of the text.
+    var tint: Color?
 
     var body: some View {
         HStack(spacing: 8) {
-            Icon(icon, size: 16)
+            Icon(icon, size: 16).foregroundStyle(tint ?? (isOn ? Theme.ink : Theme.muted))
             Text(text).monospacedDigit()
         }
         .font(.subheadline)
@@ -169,15 +171,15 @@ struct RoundBarItem<Content: View>: ToolbarContent {
 }
 
 /// The look of the one main action on a screen.
-struct GoldCircle: View {
+struct MainCircle: View {
     let icon: String
     var size: CGFloat = 52
 
     var body: some View {
         Icon(icon)
-            .foregroundStyle(Theme.onGold)
+            .foregroundStyle(Theme.onAccent)
             .frame(width: size, height: size)
-            .background(Theme.gold, in: .circle)
+            .background(Theme.accent, in: .circle)
     }
 }
 
@@ -207,7 +209,7 @@ struct EmptyStateView: View {
     let icon: String
     let action: String
     var text: String?
-    /// False when another button is the gold one.
+    /// False when another button is the main one.
     var isMain = true
     let perform: () -> Void
 
@@ -218,10 +220,10 @@ struct EmptyStateView: View {
             Button(action: perform) {
                 Text(action)
                     .fontWeight(.medium)
-                    .foregroundStyle(isMain ? Theme.onGold : Theme.ink)
+                    .foregroundStyle(isMain ? Theme.onAccent : Theme.ink)
                     .padding(.horizontal, 24)
                     .frame(minHeight: 48)
-                    .background(isMain ? Theme.gold : .clear, in: .capsule)
+                    .background(isMain ? Theme.accent : .clear, in: .capsule)
                     .overlay { if !isMain { Capsule().stroke(Theme.lineStrong) } }
             }
             .buttonStyle(.plain)

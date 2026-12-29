@@ -13,7 +13,7 @@ struct RecapCard: View {
                 if picture.activity == .hike { Icon(Activity.hike.icon, size: 24).foregroundStyle(Theme.muted) }
                 Text(picture.title).font(Theme.serif(.title3)).frame(maxWidth: .infinity, alignment: .leading)
                 if let outline = picture.outline {
-                    RouteView(shape: outline.shape).foregroundStyle(Theme.muted).frame(width: 56, height: 56)
+                    RouteView(shape: outline.shape).foregroundStyle(Theme.route).frame(width: 56, height: 56)
                 }
             }
             // Keeps its height while the outline loads.

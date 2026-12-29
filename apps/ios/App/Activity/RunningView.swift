@@ -79,7 +79,7 @@ private struct NewestRun: View {
 
     var body: some View {
         HStack(spacing: 12) {
-            RunOutline(run: run, outline: outline).foregroundStyle(Theme.ink).frame(width: 56, height: 56)
+            RunOutline(run: run, outline: outline).foregroundStyle(Theme.route).frame(width: 56, height: 56)
             VStack(alignment: .leading, spacing: 2) {
                 RunDistance(run: run, format: format)
                 Text(format.duration(run.time))
@@ -114,7 +114,7 @@ struct RunRow: View {
 
     var body: some View {
         HStack(spacing: 12) {
-            RunOutline(run: run, outline: outline).foregroundStyle(Theme.muted).frame(width: 44, height: 44)
+            RunOutline(run: run, outline: outline).foregroundStyle(Theme.route).frame(width: 44, height: 44)
             VStack(alignment: .leading, spacing: 2) {
                 RunDistance(run: run, format: format)
                 Text(run.startedAt, format: date).foregroundStyle(Theme.muted)

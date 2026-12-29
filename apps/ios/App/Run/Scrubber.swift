@@ -57,7 +57,7 @@ struct Scrubber: View {
         return ZStack(alignment: .leading) {
             path(strip, in: size, isArea: true).fill(Theme.lineStrong.opacity(0.22))
             line.stroke(Theme.lineStrong, style: style)
-            line.stroke(Theme.ink, style: style).mask(alignment: .leading) { Rectangle().frame(width: passed(width)) }
+            line.stroke(Theme.climb, style: style).mask(alignment: .leading) { Rectangle().frame(width: passed(width)) }
         }
     }
 

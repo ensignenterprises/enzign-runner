@@ -86,7 +86,6 @@ struct MapCanvas: UIViewRepresentable {
     func makeUIView(context: Context) -> SizedMapView {
         let map = SizedMapView()
         map.delegate = context.coordinator
-        map.overrideUserInterfaceStyle = .dark
         map.showsCompass = false
         map.insetsLayoutMarginsFromSafeArea = false
         let tap = UITapGestureRecognizer(target: context.coordinator, action: #selector(Coordinator.tapped))
@@ -110,6 +109,7 @@ struct MapCanvas: UIViewRepresentable {
     }
 
     func updateUIView(_ map: SizedMapView, context: Context) {
+        map.overrideUserInterfaceStyle = Theme.current.isLight ? .light : .dark
         context.coordinator.update(map, to: self)
     }
 
@@ -406,6 +406,12 @@ struct MapCanvas: UIViewRepresentable {
     }
 }
 
+extension AppStorage where Value == Bool {
+    /// Whether maps of runs or hikes show the ground from above. The phone
+    /// remembers it. Hikes start with it, because Apple's plain map has few trails.
+    init(satelliteFor activity: Activity) { self.init(wrappedValue: activity == .hike, "satellite-\(activity.rawValue)") }
+}
+
 extension MapCanvas.Camera {
     /// It changes many times a second, so the map shouldn't animate to it.
     fileprivate var isMoving: Bool {
@@ -474,7 +480,6 @@ private final class MarkerView: MKAnnotationView {
         isUserInteractionEnabled = false
         displayPriority = .required
         collisionMode = .none
-        icon.tintColor = UIColor(Theme.ink)
         label.font = Self.font
         label.textAlignment = .center
         badge.layer.cornerRadius = 6
@@ -517,6 +522,7 @@ private final class MarkerView: MKAnnotationView {
         dot.layer.borderColor = (marker.style == .dot ? paper : ink).cgColor
         dot.layer.borderWidth = isIcon ? 0 : 3
         icon.isHidden = !isIcon
+        icon.tintColor = ink
         icon.frame = bounds.insetBy(dx: 5, dy: 5)
 
         badge.isHidden = marker.label == nil
