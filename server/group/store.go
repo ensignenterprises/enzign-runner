@@ -16,7 +16,7 @@ import (
 
 // Limits keep one member from filling the host's disk.
 const (
-	MaxBox        = 256 << 10
+	MaxBox        = 512 << 10
 	maxMembers    = 100
 	maxWaiting    = 20
 	maxBoxes      = 20_000  // from one member to another
@@ -30,6 +30,8 @@ var (
 	ErrNotFound = errors.New("group: not found")
 	ErrFull     = errors.New("group: full")
 	ErrHost     = errors.New("group: the host can't be removed")
+	// ErrRefused means that the caller may not do this, or not anymore.
+	ErrRefused = errors.New("group: refused")
 )
 
 // Member is someone in the group, or someone who waits for the host.
@@ -41,12 +43,42 @@ type Member struct {
 	Since  time.Time `json:"since"`
 }
 
-// Box is one locked result. Without a body it was taken back.
+// Caller is who asks for a change. Each change looks them up again in its own
+// transaction: they may have been removed since the request began.
+type Caller struct {
+	ID     uuid.UUID
+	Tunnel string
+}
+
+func (c Caller) check(tx *bolt.Tx, asHost bool) error {
+	m, ok := read(tx.Bucket(memberBucket), c.ID)
+	if !ok || m.Tunnel != c.Tunnel || asHost && !m.Host {
+		return ErrRefused
+	}
+	return nil
+}
+
+// CheckHost says whether someone is the host right now.
+func (s *Store) CheckHost(c Caller) error {
+	return s.db.View(func(tx *bolt.Tx) error { return c.check(tx, true) })
+}
+
+// Rename is for the host.
+func (s *Store) Rename(c Caller, name string) error {
+	return s.db.Update(func(tx *bolt.Tx) error {
+		if err := c.check(tx, true); err != nil {
+			return err
+		}
+		return tx.Bucket(metaBucket).Put([]byte("name"), []byte(name))
+	})
+}
+
+// Box is one locked result.
 type Box struct {
 	Number uint64    `json:"number"`
 	From   uuid.UUID `json:"from"`
 	Outing uuid.UUID `json:"outing"`
-	Body   []byte    `json:"box,omitempty"`
+	Body   []byte    `json:"box"`
 }
 
 var (
@@ -159,41 +191,58 @@ func (s *Store) Members() (in, waiting []Member, err error) {
 	return in, waiting, err
 }
 
-// Join adds someone with an invite, whose code was already checked. A host comes
-// in at once. A member who joins again only gets a new tunnel, and the old one
-// comes back to be closed.
-func (s *Store) Join(request Request, tunnel string, asHost bool, now time.Time) (isIn bool, oldTunnel string, err error) {
+// Join adds someone with an invite, whose code was already checked. A member who
+// joins again only gets a new tunnel. With asHost, they come in at once and take
+// the place of the host before, who is gone: that is the way back after a phone
+// was lost. It returns the tunnels that must be closed.
+func (s *Store) Join(request Request, tunnel string, asHost bool, now time.Time) (isIn bool, closing []string, err error) {
 	text, err := request.open(tunnel)
 	if err != nil {
-		return false, "", err
+		return false, nil, err
 	}
-	card := request.Card
 	err = s.db.Update(func(tx *bolt.Tx) error {
+		closing = nil
 		members, waiting := tx.Bucket(memberBucket), tx.Bucket(waitingBucket)
-		m := Member{ID: text.ID, Card: card, Tunnel: tunnel, Since: now}
-		if old, ok := read(members, m.ID); ok || asHost {
-			if ok {
-				m.Since, m.Host = old.Since, old.Host
-				if old.Tunnel != tunnel {
-					oldTunnel = old.Tunnel
+		m := Member{ID: text.ID, Card: request.Card, Tunnel: tunnel, Since: now}
+		old, isKnown := read(members, m.ID)
+		if isKnown {
+			m.Since, m.Host = old.Since, old.Host
+			if old.Tunnel != tunnel {
+				closing = append(closing, old.Tunnel)
+			}
+		}
+		if asHost {
+			in, err := all(members)
+			if err != nil {
+				return err
+			}
+			for _, before := range in {
+				if before.Host && before.ID != m.ID {
+					if err := drop(tx, before); err != nil {
+						return err
+					}
+					closing = append(closing, before.Tunnel)
 				}
 			}
-			if !ok && members.Stats().KeyN >= maxMembers {
+			m.Host = true
+		}
+		if isKnown || asHost {
+			if !isKnown && members.Stats().KeyN >= maxMembers {
 				return ErrFull
 			}
-			m.Host, isIn = m.Host || asHost, true
+			isIn = true
 			if err := waiting.Delete(m.ID[:]); err != nil {
 				return err
 			}
 			return write(members, m)
 		}
 		// Someone who never got an answer makes room.
-		old, err := all(waiting)
+		others, err := all(waiting)
 		if err != nil {
 			return err
 		}
 		count := 0
-		for _, w := range old {
+		for _, w := range others {
 			if now.Sub(w.Since) > waitingFor {
 				if err := waiting.Delete(w.ID[:]); err != nil {
 					return err
@@ -207,12 +256,15 @@ func (s *Store) Join(request Request, tunnel string, asHost bool, now time.Time)
 		}
 		return write(waiting, m)
 	})
-	return isIn, oldTunnel, err
+	return isIn, closing, err
 }
 
-// Approve lets someone in who waits.
-func (s *Store) Approve(id uuid.UUID, now time.Time) error {
+// Approve is for the host, and lets someone in who waits.
+func (s *Store) Approve(c Caller, id uuid.UUID, now time.Time) error {
 	return s.db.Update(func(tx *bolt.Tx) error {
+		if err := c.check(tx, true); err != nil {
+			return err
+		}
 		members, waiting := tx.Bucket(memberBucket), tx.Bucket(waitingBucket)
 		m, ok := read(waiting, id)
 		if !ok {
@@ -230,32 +282,40 @@ func (s *Store) Approve(id uuid.UUID, now time.Time) error {
 }
 
 // SetCard takes a member's own new card, such as with another name.
-func (s *Store) SetCard(id uuid.UUID, card Card) error {
+func (s *Store) SetCard(c Caller, card Card) error {
 	text, err := card.open()
 	if err != nil {
 		return err
 	}
-	if text.ID != id {
+	if text.ID != c.ID {
 		return errCard
 	}
 	return s.db.Update(func(tx *bolt.Tx) error {
-		members := tx.Bucket(memberBucket)
-		m, ok := read(members, id)
-		if !ok {
-			return ErrNotFound
+		if err := c.check(tx, false); err != nil {
+			return err
 		}
+		members := tx.Bucket(memberBucket)
+		m, _ := read(members, c.ID)
 		m.Card = card
 		return write(members, m)
 	})
 }
 
-// Remove forgets someone, with everything from them and for them. It returns
-// their tunnel key, to close it.
-func (s *Store) Remove(id uuid.UUID) (tunnel string, err error) {
+// Remove forgets someone, with everything from them and for them. The host can
+// remove anybody else, and everybody themselves. It returns their tunnel key, to
+// close it.
+func (s *Store) Remove(c Caller, id uuid.UUID) (tunnel string, err error) {
 	err = s.db.Update(func(tx *bolt.Tx) error {
 		members, waiting := tx.Bucket(memberBucket), tx.Bucket(waitingBucket)
-		if m, ok := read(waiting, id); ok {
-			tunnel = m.Tunnel
+		w, isWaiting := read(waiting, id)
+		// Someone who waits can go, too.
+		if isSelf := id == c.ID && isWaiting && w.Tunnel == c.Tunnel; !isSelf {
+			if err := c.check(tx, id != c.ID); err != nil {
+				return err
+			}
+		}
+		if isWaiting {
+			tunnel = w.Tunnel
 			return waiting.Delete(id[:])
 		}
 		m, ok := read(members, id)
@@ -266,33 +326,37 @@ func (s *Store) Remove(id uuid.UUID) (tunnel string, err error) {
 			return ErrHost
 		}
 		tunnel = m.Tunnel
-		in, err := all(members)
-		if err != nil {
-			return err
-		}
-		for _, other := range in {
-			if other.ID == id {
-				continue
-			}
-			if err := forget(tx, other.ID, id); err != nil {
-				return err
-			}
-		}
-		// Others can send to them no more, so what they sent counts for less.
-		if err := refund(tx, id); err != nil {
-			return err
-		}
-		for _, name := range [][]byte{boxBucket, indexBucket} {
-			if err := tx.Bucket(name).DeleteBucket(id[:]); err != nil && !errors.Is(err, bolt.ErrBucketNotFound) {
-				return err
-			}
-		}
-		if err := tx.Bucket(sentBucket).Delete(id[:]); err != nil {
-			return err
-		}
-		return members.Delete(id[:])
+		return drop(tx, m)
 	})
 	return tunnel, err
+}
+
+func drop(tx *bolt.Tx, m Member) error {
+	members := tx.Bucket(memberBucket)
+	in, err := all(members)
+	if err != nil {
+		return err
+	}
+	for _, other := range in {
+		if other.ID != m.ID {
+			if err := forget(tx, other.ID, m.ID); err != nil {
+				return err
+			}
+		}
+	}
+	// What others sent to them doesn't count against those anymore.
+	if err := refund(tx, m.ID); err != nil {
+		return err
+	}
+	for _, name := range [][]byte{boxBucket, indexBucket} {
+		if err := tx.Bucket(name).DeleteBucket(m.ID[:]); err != nil && !errors.Is(err, bolt.ErrBucketNotFound) {
+			return err
+		}
+	}
+	if err := tx.Bucket(sentBucket).Delete(m.ID[:]); err != nil {
+		return err
+	}
+	return members.Delete(m.ID[:])
 }
 
 // forget deletes every box that one member sent to another.
@@ -364,13 +428,16 @@ func addSent(tx *bolt.Tx, sender uuid.UUID, change int64) error {
 	return b.Put(sender[:], binary.BigEndian.AppendUint64(nil, uint64(used)))
 }
 
-// Put saves a box for a member, in the place of an older one of the same
-// outing. An empty body takes it back.
-func (s *Store) Put(recipient, sender, outing uuid.UUID, body []byte) error {
+// Put saves a box for a member, in the place of an older one of the same outing.
+func (s *Store) Put(c Caller, recipient, outing uuid.UUID, body []byte) error {
 	if len(body) > MaxBox {
 		return ErrFull
 	}
+	sender := c.ID
 	return s.db.Update(func(tx *bolt.Tx) error {
+		if err := c.check(tx, false); err != nil {
+			return err
+		}
 		if _, ok := read(tx.Bucket(memberBucket), recipient); !ok || recipient == sender {
 			return ErrNotFound
 		}
@@ -392,8 +459,6 @@ func (s *Store) Put(recipient, sender, outing uuid.UUID, body []byte) error {
 			if err := boxes.Delete(old); err != nil {
 				return err
 			}
-		} else if len(body) == 0 {
-			return ErrNotFound
 		} else if count(index, sender) >= maxBoxes {
 			return ErrFull
 		}

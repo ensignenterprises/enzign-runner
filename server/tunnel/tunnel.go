@@ -46,8 +46,12 @@ type Service struct {
 	http   *http.Server
 	conns  *connections
 
-	mu      sync.Mutex
-	invites map[*invite]struct{}
+	mu       sync.Mutex
+	invites  map[*invite]struct{}
+	isClosed bool
+	// opening counts invites that aren't ready yet. Closing waits for them, or
+	// their addresses would stay open.
+	opening sync.WaitGroup
 }
 
 // identity is what makes the group's address stay the same. It is as secret as
@@ -139,8 +143,12 @@ func (s *Service) Disconnect(tunnel string) {
 func (s *Service) Close() error {
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
+	s.mu.Lock()
+	s.isClosed = true
+	s.mu.Unlock()
 	err := s.http.Shutdown(ctx)
 	s.stop()
+	s.opening.Wait()
 	s.mu.Lock()
 	open := make([]*invite, 0, len(s.invites))
 	for i := range s.invites {
@@ -203,25 +211,53 @@ type invite struct {
 	wrong int
 	used  bool
 	once  sync.Once
+	over  chan struct{}
 }
 
 // Invite opens an address that only takes one phone.
-func (s *Service) Invite(ctx context.Context, validFor time.Duration, asHost bool) (string, time.Time, error) {
-	i := &invite{code: rand.Text(), asHost: asHost, expires: s.now().Add(validFor)}
+func (s *Service) Invite(ctx context.Context, validFor time.Duration) (link string, expires time.Time, err error) {
+	i, link, err := s.open(ctx, validFor, false)
+	if err != nil {
+		return "", time.Time{}, err
+	}
+	return link, i.expires, nil
+}
+
+// InviteHost is for the host's phone, and for the one that replaces it. The
+// channel closes when the invite was used or expired.
+func (s *Service) InviteHost(ctx context.Context, validFor time.Duration) (link string, expires time.Time, over <-chan struct{}, err error) {
+	i, link, err := s.open(ctx, validFor, true)
+	if err != nil {
+		return "", time.Time{}, nil, err
+	}
+	return link, i.expires, i.over, nil
+}
+
+func (s *Service) open(ctx context.Context, validFor time.Duration, asHost bool) (*invite, string, error) {
+	ctx, cancel := context.WithCancel(ctx)
+	defer cancel()
+	defer context.AfterFunc(s.life, cancel)()
+	i := &invite{code: rand.Text(), asHost: asHost, expires: s.now().Add(validFor), over: make(chan struct{})}
 	s.mu.Lock()
-	if len(s.invites) >= maxInvites && !asHost {
+	switch {
+	case s.isClosed:
 		s.mu.Unlock()
-		return "", time.Time{}, group.ErrTooManyInvites
+		return nil, "", net.ErrClosed
+	case len(s.invites) >= maxInvites && !asHost:
+		s.mu.Unlock()
+		return nil, "", group.ErrTooManyInvites
 	}
 	s.invites[i] = struct{}{}
+	s.opening.Add(1)
 	s.mu.Unlock()
+	defer s.opening.Done()
 
 	// A key of its own, in the same region, so no other relay is asked.
 	i.server = &tailcat.Server{Region: s.region, Logf: s.logf}
 	ln, err := i.server.Listen(ctx, "tcp", ":80")
 	if err != nil {
 		s.end(i)
-		return "", time.Time{}, fmt.Errorf("tunnel: open an invite: %w", err)
+		return nil, "", fmt.Errorf("tunnel: open an invite: %w", err)
 	}
 	mux := http.NewServeMux()
 	mux.HandleFunc("POST /v1/join", func(w http.ResponseWriter, r *http.Request) { s.join(w, r, i) })
@@ -230,7 +266,7 @@ func (s *Service) Invite(ctx context.Context, validFor time.Duration, asHost boo
 	i.timer = time.AfterFunc(validFor, func() { s.end(i) })
 	i.mu.Unlock()
 	link := "enzign-runner://join?" + url.Values{"addr": {string(i.server.TailcatAddr())}, "code": {i.code}}.Encode()
-	return link, i.expires, nil
+	return i, link, nil
 }
 
 func (s *Service) end(i *invite) {
@@ -251,6 +287,7 @@ func (s *Service) end(i *invite) {
 		if i.server != nil {
 			_ = i.server.Close()
 		}
+		close(i.over)
 	})
 }
 
@@ -294,7 +331,7 @@ func (s *Service) join(w http.ResponseWriter, r *http.Request, i *invite) {
 		return
 	}
 	tunnel, _ := group.Tunnel(r.Context())
-	isIn, old, err := s.store.Join(request, tunnel, i.asHost, s.now())
+	isIn, closing, err := s.store.Join(request, tunnel, i.asHost, s.now())
 	switch {
 	case errors.Is(err, group.ErrFull):
 		w.WriteHeader(http.StatusInsufficientStorage)
@@ -304,7 +341,9 @@ func (s *Service) join(w http.ResponseWriter, r *http.Request, i *invite) {
 		w.WriteHeader(http.StatusBadRequest)
 		return
 	}
-	s.Disconnect(old)
+	for _, old := range closing {
+		s.Disconnect(old)
+	}
 	s.log.Info("someone used an invite", "in", isIn)
 	w.Header().Set("Content-Type", "application/json")
 	_ = json.NewEncoder(w).Encode(struct {

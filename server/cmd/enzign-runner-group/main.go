@@ -32,10 +32,15 @@ func run() error {
 	data := flag.String("data", env("GROUP_DATA", filepath.Join(home, "enzign-runner-group")), "folder for the group")
 	name := flag.String("name", env("GROUP_NAME", "Our group"), "name of a new group")
 	relay := flag.String("relay", env("GROUP_RELAY", ""), "host name of a relay of your own, instead of Tailscale's")
-	newHost := flag.Bool("new-host", false, "show an invite for another host, such as after losing a phone")
+	newHost := flag.Bool("new-host", false, "make an invite for a phone that takes the host's place, such as after losing it")
+	show := flag.Bool("show-invite", false, "show the host's invite of the server that is running, and stop")
 	debug := flag.Bool("debug", false, "say more")
 	flag.Parse()
 
+	invitePath := filepath.Join(*data, "host-invite.txt")
+	if *show {
+		return showInvite(invitePath)
+	}
 	level := slog.LevelInfo
 	if *debug {
 		level = slog.LevelDebug
@@ -68,7 +73,7 @@ func run() error {
 	log.Info("the group is running")
 	hasHost, err := hasHost(store)
 	if err == nil && (!hasHost || *newHost) {
-		err = invite(starting, service)
+		err = invite(starting, service, invitePath, log)
 	}
 	if err != nil {
 		return errors.Join(err, service.Close())
@@ -88,19 +93,41 @@ func hasHost(store *group.Store) (bool, error) {
 	return false, err
 }
 
-// invite shows the way in for the host's phone. It goes to the terminal and not
-// to the log, because whoever has it becomes a host.
-func invite(ctx context.Context, service *tunnel.Service) error {
-	link, expires, err := service.Invite(ctx, time.Hour, true)
+// invite makes the way in for the host's phone. Whoever has it becomes the host,
+// so it goes to a file that only this user can read, and to a terminal, but never
+// to where a log may keep it.
+func invite(ctx context.Context, service *tunnel.Service, path string, log *slog.Logger) error {
+	link, _, over, err := service.InviteHost(ctx, time.Hour)
 	if err != nil {
 		return err
 	}
-	code, err := qrcode.New(link, qrcode.Low)
+	if err := os.WriteFile(path, []byte(link), 0o600); err != nil {
+		return err
+	}
+	go func() {
+		<-over
+		_ = os.Remove(path)
+	}()
+	if info, err := os.Stdout.Stat(); err == nil && info.Mode()&os.ModeCharDevice != 0 {
+		return showInvite(path)
+	}
+	log.Info("run this again with -show-invite to see the invite for the host's phone")
+	return nil
+}
+
+func showInvite(path string) error {
+	link, err := os.ReadFile(path)
+	if errors.Is(err, os.ErrNotExist) {
+		return errors.New("there is no open invite for a host; start the server with -new-host for one")
+	}
 	if err != nil {
 		return err
 	}
-	fmt.Printf("\n%s\nScan this with the host's phone, or open the link on it. Keep it to yourself.\n\n%s\n\nIt works once, until %s. Start again for a new one.\n\n",
-		code.ToSmallString(false), link, expires.Local().Format("15:04"))
+	code, err := qrcode.New(string(link), qrcode.Low)
+	if err != nil {
+		return err
+	}
+	fmt.Printf("\n%s\nScan this with the host's phone, or open the link on it. Keep it to yourself.\nIt works once, for an hour.\n\n%s\n\n", code.ToSmallString(false), link)
 	return nil
 }
 

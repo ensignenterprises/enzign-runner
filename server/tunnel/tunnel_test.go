@@ -173,13 +173,18 @@ func start(t *testing.T, path string, relay *tailcfg.DERPRegion) (*Service, *gro
 func TestAGroupOverTheTunnel(t *testing.T) {
 	relay, path := startRelay(t), filepath.Join(t.TempDir(), "group.db")
 	s, store := start(t, path, relay)
-	link, _, err := s.Invite(t.Context(), time.Hour, true)
+	link, _, over, err := s.InviteHost(t.Context(), time.Hour)
 	if err != nil {
 		t.Fatal(err)
 	}
 	host, maya, stranger := newPhone(t, "Rae"), newPhone(t, "Maya"), newPhone(t, "Stranger")
 	if status, isIn, err := host.join(link); status != 200 || !isIn {
 		t.Fatal(status, isIn, err)
+	}
+	select {
+	case <-over:
+	case <-time.After(grace + 5*time.Second):
+		t.Fatal("the invite stays open after it was used")
 	}
 	// It works once.
 	if status, _, _ := stranger.join(link); status == 200 {
@@ -232,7 +237,7 @@ func TestAGroupOverTheTunnel(t *testing.T) {
 func TestWrongCodesUseAnInviteUp(t *testing.T) {
 	s, store := start(t, filepath.Join(t.TempDir(), "group.db"), startRelay(t))
 	defer func() { _ = s.Close(); _ = store.Close() }()
-	link, _, err := s.Invite(t.Context(), time.Hour, false)
+	link, _, err := s.Invite(t.Context(), time.Hour)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -254,7 +259,7 @@ func TestWrongCodesUseAnInviteUp(t *testing.T) {
 		t.Fatal("it still works after guessing")
 	}
 	for range maxInvites - 1 {
-		if _, _, err := s.Invite(t.Context(), time.Hour, false); err != nil {
+		if _, _, err := s.Invite(t.Context(), time.Hour); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -263,12 +268,41 @@ func TestWrongCodesUseAnInviteUp(t *testing.T) {
 func TestAnInviteExpires(t *testing.T) {
 	s, store := start(t, filepath.Join(t.TempDir(), "group.db"), startRelay(t))
 	defer func() { _ = s.Close(); _ = store.Close() }()
-	link, _, err := s.Invite(t.Context(), time.Hour, false)
+	link, _, err := s.Invite(t.Context(), time.Hour)
 	if err != nil {
 		t.Fatal(err)
 	}
 	s.now = func() time.Time { return time.Now().Add(2 * time.Hour) }
 	if status, _, _ := newPhone(t, "Late").join(link); status == 200 {
 		t.Fatal("an old invite still works")
+	}
+}
+
+// Stopping while an invite opens must not leave its address behind.
+func TestStoppingWhileAnInviteOpens(t *testing.T) {
+	s, store := start(t, filepath.Join(t.TempDir(), "group.db"), startRelay(t))
+	defer store.Close()
+	done := make(chan (<-chan struct{}), maxInvites)
+	for range maxInvites {
+		go func() {
+			_, _, over, err := s.InviteHost(context.Background(), time.Hour)
+			if err != nil {
+				over = nil
+			}
+			done <- over
+		}()
+	}
+	_ = s.Close()
+	for range maxInvites {
+		if over := <-done; over != nil {
+			select {
+			case <-over:
+			case <-time.After(5 * time.Second):
+				t.Fatal("an invite outlives the server")
+			}
+		}
+	}
+	if _, _, err := s.Invite(t.Context(), time.Hour); err == nil {
+		t.Fatal("a stopped server still invites")
 	}
 }

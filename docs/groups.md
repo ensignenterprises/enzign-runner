@@ -13,6 +13,8 @@ each, and take out what is for them. Leaderboards are worked out on the phones.
 | Who is in the group, by the name they chose | Any run or hike, its time, day or map |
 | When a phone connects, and how much it sends to whom | What a member shows to others and not to the host |
 
+It can also hold back a letter, and nobody would know.
+
 The host decides who joins. A host who lets in a made-up member gets what the
 others share with the whole group, so every phone shows who is in it, and says when
 someone new came.
@@ -23,12 +25,14 @@ they send, but not what. They are Tailscale's public ones, or the host's own.
 ## Joining
 
 1. The first time, the server shows an invite for the host's own phone.
-2. The host's phone makes more invites. Each works once, for an hour to a day, and
+2. The host's phone makes more invites. Each works once, for five minutes to a day, and
    has an address of its own, so an old invite never shows the way to the server.
 3. A phone that uses an invite waits until the host lets it in.
 4. The host can remove someone at any time, and anybody can leave. Then the server
    forgets everything from them and for them. What others already got stays on
    their phones until they remove it.
+5. A host who lost their phone starts the server with `-new-host`. The phone that uses
+   that invite is the host from then on, and the lost one is out.
 
 Everything goes through [tailcat](https://github.com/tailscale/tailcat), an
 encrypted tunnel without an account, an open port or a VPN. The server only answers
@@ -56,10 +60,26 @@ key it saw first for a member, and tells its owner when it changes.
 
 ## A locked result
 
-The content is the file from [shared-outings.md](shared-outings.md), signed by who
-it is from. It is locked for one member:
+The server decides what arrives and when, so it must not be able to pass off an old
+result as a new one, or say that someone took one back. Each result travels in a
+letter, an envelope like the one around a card with `letter` in the place of `card`,
+signed by who it is from:
 
-1. Make a new P-256 key for this one result.
+| Field | Meaning |
+| --- | --- |
+| `version` | 1 |
+| `to` | The `id` of the member it is for |
+| `outing` | The `id` of the outing |
+| `revision` | A number that goes up with each letter about this outing to this member, such as milliseconds since 1970 |
+| `file` | The file from [shared-outings.md](shared-outings.md), as text. Missing when the sender took the outing back |
+
+A phone refuses a letter that isn't to its owner, whose file is from someone else or
+has another `id`, and one with a `revision` that isn't higher than the last one for
+that outing. It remembers the last one also for what was taken back.
+
+The letter is locked for that member:
+
+1. Make a new P-256 key for this one letter.
 2. Agree on a secret with the member's `box` key (ECDH).
 3. HKDF-SHA256 over the secret, with the new public key and then the member's as
    salt, and `enzign-runner group 1` as info, gives 32 bytes.
@@ -67,7 +87,9 @@ it is from. It is locked for one member:
    once. The ids of the sender, the member and the outing are authenticated with it,
    16 bytes each.
 
-The box is one byte `1`, the new public key (65 bytes), and what AES made.
+The box is one byte `1`, the new public key (65 bytes), and what AES made. It can have
+512 KB. A phone sends an outing that is larger without its flyover, or else without
+its map.
 
 ## The server's paths
 
@@ -82,6 +104,5 @@ JSON, through the tunnel. The tunnel key says who is asking.
 | `POST /v1/invites` | Host | `minutes`. Gives a `link` and when it `expires` |
 | `POST /v1/members/{id}/approve` | Host | Lets someone in |
 | `DELETE /v1/members/{id}` | Host, or oneself | Removes a member, or someone who waits |
-| `PUT /v1/boxes/{member}/{outing}` | Members | A box for a member, at most 256 KB. Takes the place of an older one |
-| `DELETE /v1/boxes/{member}/{outing}` | Members | Takes back one's own box |
-| `GET /v1/boxes?after=N` | Members | What came for them after number `N`, a part at a time. One without a `box` was taken back |
+| `PUT /v1/boxes/{member}/{outing}` | Members | A box for a member, at most 512 KB. Takes the place of an older one from the same sender |
+| `GET /v1/boxes?after=N` | Members | What came for them after number `N`, a part at a time |

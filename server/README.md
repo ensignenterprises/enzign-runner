@@ -15,7 +15,7 @@ With Docker:
 docker build -t enzign-runner-group server
 docker run -d --name group --restart unless-stopped --read-only --cap-drop ALL \
   -v enzign-runner-group:/data -e GROUP_NAME="Sunday crew" enzign-runner-group
-docker logs group
+docker exec group /enzign-runner-group -show-invite
 ```
 
 Or with Go 1.27:
@@ -24,7 +24,7 @@ Or with Go 1.27:
 cd server && go run ./cmd/enzign-runner-group -name "Sunday crew"
 ```
 
-The first time, it shows a QR code. Scan it with your phone, which then is the host's
+The first time, there is a QR code. Scan it with your phone, which then is the host's
 and can invite everyone else. The code works once, for an hour. Start the server again
 for a new one.
 
@@ -35,7 +35,8 @@ for a new one.
 | `-name` | `GROUP_NAME` | The name of a new group. The host's phone can change it. |
 | `-data` | `GROUP_DATA` | The folder with the group. Whoever has it can pretend to be the server, so keep it private. |
 | `-relay` | `GROUP_RELAY` | The host name of a [relay](https://tailscale.com/kb/1118/custom-derp-servers) of your own. Without it, Tailscale's public ones help phones find the server. |
-| `-new-host` | | Shows an invite for another host, such as after you lost your phone. |
+| `-new-host` | | Makes an invite for a phone that takes the host's place, such as after you lost yours. The lost one is out once the new one joins. |
+| `-show-invite` | | Shows the host's invite of the server that is running. It is never in the log. |
 
 ## Work on it
 

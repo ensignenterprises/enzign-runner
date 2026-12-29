@@ -16,7 +16,7 @@ import (
 // Inviter opens and closes ways into the group.
 type Inviter interface {
 	// Invite returns a link that works once.
-	Invite(ctx context.Context, validFor time.Duration, asHost bool) (link string, expires time.Time, err error)
+	Invite(ctx context.Context, validFor time.Duration) (link string, expires time.Time, err error)
 	// Disconnect closes the tunnel of someone who was removed.
 	Disconnect(tunnel string)
 }
@@ -45,9 +45,10 @@ func Tunnel(ctx context.Context) (string, bool) {
 	return key, ok && key != ""
 }
 
+// Minutes that an invite can last.
 const (
-	minInvite = 5 * time.Minute
-	maxInvite = 24 * time.Hour
+	minInvite = 5
+	maxInvite = 24 * 60
 )
 
 type (
@@ -75,7 +76,6 @@ func (a *API) Handler() http.Handler {
 	mux.HandleFunc("DELETE /v1/members/{id}", a.as(anyone, a.remove))
 	mux.HandleFunc("GET /v1/boxes", a.as(member, a.boxes))
 	mux.HandleFunc("PUT /v1/boxes/{member}/{outing}", a.as(member, a.put))
-	mux.HandleFunc("DELETE /v1/boxes/{member}/{outing}", a.as(member, a.takeBack))
 	return mux
 }
 
@@ -92,8 +92,10 @@ type caller struct {
 	isIn bool
 }
 
-// as looks the caller up for every request, so someone who was removed is out
-// at once.
+func (c caller) now() Caller { return Caller{ID: c.ID, Tunnel: c.Tunnel} }
+
+// as looks the caller up before it reads the request. Every change does so again
+// when it is made.
 func (a *API) as(least role, next func(http.ResponseWriter, *http.Request, caller) error) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Cache-Control", "no-store")
@@ -123,6 +125,8 @@ func (a *API) fail(w http.ResponseWriter, err error) {
 	switch {
 	case errors.Is(err, ErrNotFound):
 		w.WriteHeader(http.StatusNotFound)
+	case errors.Is(err, ErrRefused):
+		w.WriteHeader(http.StatusForbidden)
 	case errors.Is(err, errCard), errors.Is(err, errRequest):
 		w.WriteHeader(http.StatusBadRequest)
 	case errors.Is(err, ErrHost), errors.Is(err, ErrTooManyInvites):
@@ -187,7 +191,7 @@ func views(members []Member) (views []memberView) {
 	return views
 }
 
-func (a *API) rename(w http.ResponseWriter, r *http.Request, _ caller) error {
+func (a *API) rename(w http.ResponseWriter, r *http.Request, c caller) error {
 	var body struct {
 		Name string `json:"name"`
 	}
@@ -197,7 +201,7 @@ func (a *API) rename(w http.ResponseWriter, r *http.Request, _ caller) error {
 	if !isName(body.Name) {
 		return errRequest
 	}
-	if err := a.Store.SetMeta("name", []byte(body.Name)); err != nil {
+	if err := a.Store.Rename(c.now(), body.Name); err != nil {
 		return err
 	}
 	w.WriteHeader(http.StatusNoContent)
@@ -209,25 +213,27 @@ func (a *API) setCard(w http.ResponseWriter, r *http.Request, c caller) error {
 	if err := decode(w, r, &card); err != nil {
 		return err
 	}
-	if err := a.Store.SetCard(c.ID, card); err != nil {
+	if err := a.Store.SetCard(c.now(), card); err != nil {
 		return err
 	}
 	w.WriteHeader(http.StatusNoContent)
 	return nil
 }
 
-func (a *API) invite(w http.ResponseWriter, r *http.Request, _ caller) error {
+func (a *API) invite(w http.ResponseWriter, r *http.Request, c caller) error {
 	var body struct {
 		Minutes int `json:"minutes"`
 	}
 	if err := decode(w, r, &body); err != nil {
 		return err
 	}
-	validFor := time.Duration(body.Minutes) * time.Minute
-	if body.Minutes > int(maxInvite/time.Minute) || validFor < minInvite {
+	if body.Minutes < minInvite || body.Minutes > maxInvite {
 		return errRequest
 	}
-	link, expires, err := a.Inviter.Invite(r.Context(), validFor, false)
+	if err := a.Store.CheckHost(c.now()); err != nil {
+		return err
+	}
+	link, expires, err := a.Inviter.Invite(r.Context(), time.Duration(body.Minutes)*time.Minute)
 	if err != nil {
 		return err
 	}
@@ -237,12 +243,12 @@ func (a *API) invite(w http.ResponseWriter, r *http.Request, _ caller) error {
 	}{link, expires})
 }
 
-func (a *API) approve(w http.ResponseWriter, r *http.Request, _ caller) error {
+func (a *API) approve(w http.ResponseWriter, r *http.Request, c caller) error {
 	id, err := id(r, "id")
 	if err != nil {
 		return err
 	}
-	if err := a.Store.Approve(id, a.Now()); err != nil {
+	if err := a.Store.Approve(c.now(), id, a.Now()); err != nil {
 		return err
 	}
 	w.WriteHeader(http.StatusNoContent)
@@ -254,11 +260,7 @@ func (a *API) remove(w http.ResponseWriter, r *http.Request, c caller) error {
 	if err != nil {
 		return err
 	}
-	if id != c.ID && !(c.isIn && c.Host) {
-		w.WriteHeader(http.StatusForbidden)
-		return nil
-	}
-	tunnel, err := a.Store.Remove(id)
+	tunnel, err := a.Store.Remove(c.now(), id)
 	if err != nil {
 		return err
 	}
@@ -294,19 +296,7 @@ func (a *API) put(w http.ResponseWriter, r *http.Request, c caller) error {
 	if len(body) == 0 {
 		return errRequest
 	}
-	if err := a.Store.Put(recipient, c.ID, outing, body); err != nil {
-		return err
-	}
-	w.WriteHeader(http.StatusNoContent)
-	return nil
-}
-
-func (a *API) takeBack(w http.ResponseWriter, r *http.Request, c caller) error {
-	recipient, outing, err := boxPath(r)
-	if err != nil {
-		return err
-	}
-	if err := a.Store.Put(recipient, c.ID, outing, nil); err != nil {
+	if err := a.Store.Put(c.now(), recipient, outing, body); err != nil {
 		return err
 	}
 	w.WriteHeader(http.StatusNoContent)
