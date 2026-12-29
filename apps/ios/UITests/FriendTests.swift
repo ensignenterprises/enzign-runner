@@ -26,20 +26,20 @@ final class FriendTests: XCTestCase {
         let hidden = app.descendants(matching: .any).matching(identifier: "locked").firstMatch
         XCTAssertEqual(map.value as? String, "0", "A run's map is off until it is chosen")
         let whole = distance(in: app)
-        save("110-send-time")
+        save("130-send-time")
         flyover.tapSwitch()
         waitUntil("A flyover needs the map") { map.value as? String == "1" }
         waitUntil("The numbers still tell how far the door is") { self.distance(in: app) != whole }
         XCTAssertTrue(hidden.waitForExistence(timeout: 5), "Nothing says what is hidden")
         XCTAssertEqual(hidden.label, "Start and finish")
-        save("111-send-map")
+        save("131-send-map")
         map.tapSwitch()
         waitUntil("The map is still in it") { self.distance(in: app) == whole }
         XCTAssertEqual(flyover.value as? String, "0")
         XCTAssertFalse(hidden.exists)
         app.buttons["Send to a friend"].tap()
         waitForShareSheet(in: app)
-        save("118-send-sheet")
+        save("138-send-sheet")
     }
 
     @MainActor func testComparesWithFriends() {
@@ -47,16 +47,16 @@ final class FriendTests: XCTestCase {
         waitUntilRead(app)
         let friends = app.buttons["Friends"]
         XCTAssertTrue(friends.waitForExistence(timeout: 60), "No friends")
-        save("112-running-friends")
+        save("132-running-friends")
         friends.tap()
         let outings = app.buttons.matching(identifier: "friend outing")
         XCTAssertTrue(outings.firstMatch.waitForExistence(timeout: 10), "They sent nothing")
-        save("113-friends")
+        save("133-friends")
         app.buttons["Theo"].tap()
         waitUntil("Still shows everyone") { !outings.matching(NSPredicate(format: "label BEGINSWITH 'Maya'")).firstMatch.exists }
         outings.matching(NSPredicate(format: "label CONTAINS 'run'")).firstMatch.tap()
         XCTAssertTrue(app.buttons["Remove"].waitForExistence(timeout: 10), "The run didn't open")
-        saveMap("114-friend-run")
+        saveMap("134-friend-run")
         back(in: app)
         back(in: app)
 
@@ -65,7 +65,7 @@ final class FriendTests: XCTestCase {
         XCTAssertTrue(ranks.firstMatch.waitForExistence(timeout: 10), "No friends in the records")
         XCTAssertEqual(ranks.count, 3)
         XCTAssertTrue(ranks.element(boundBy: 0).label.contains("Theo") && ranks.element(boundBy: 1).label.contains("You"), ranks.element(boundBy: 0).label)
-        save("115-friend-records")
+        save("135-friend-records")
         app.buttons["Friends"].tap()
         XCTAssertTrue(app.buttons.matching(identifier: "record").firstMatch.waitForExistence(timeout: 5), "The own records are gone")
         back(in: app)
@@ -75,15 +75,18 @@ final class FriendTests: XCTestCase {
         let hike = app.buttons.matching(identifier: "recent hike").matching(NSPredicate(format: "label CONTAINS 'Old Jackson Road'")).firstMatch
         XCTAssertTrue(hike.waitForExistence(timeout: 90), "The hike has no name")
         hike.tap()
+        let trail = app.buttons["trail of hike"]
+        XCTAssertTrue(trail.waitForExistence(timeout: 30), "The hike didn't open")
+        trail.tap()
         XCTAssertTrue(app.buttons["Start"].waitForExistence(timeout: 10), "The trail didn't open")
         waitUntil("No best times") { ranks.count == 3 }
         for _ in 0..<5 where !ranks.element(boundBy: 2).isHittable { app.swipeUp() }
-        save("116-trail-best-times")
+        save("136-trail-best-times")
         XCTAssertTrue(ranks.element(boundBy: 0).label.contains("Theo") && ranks.element(boundBy: 1).label.contains("You"), ranks.element(boundBy: 0).label)
         sleep(1)
         ranks.element(boundBy: 0).tap()
         XCTAssertTrue(app.buttons["Remove"].waitForExistence(timeout: 10), "The friend's hike didn't open")
-        saveMap("117-friend-hike")
+        saveMap("137-friend-hike")
     }
 
     /// The figure on the ticket, such as "6.13 mi".
