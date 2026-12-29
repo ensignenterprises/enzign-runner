@@ -155,6 +155,8 @@ private struct RunDetails: View {
                 }
             }
             PartsTable(run: run, format: format, selected: $selected)
+            // The name of the trail is from there.
+            if trail != nil { MapCredit().frame(maxWidth: .infinity) }
         }
         .padding(.horizontal, 20)
         .padding(.vertical, 12)
