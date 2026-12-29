@@ -231,6 +231,12 @@
       "speed" : 967.511853,
       "time" : 159850.800085
     },
+    "recorder" : {
+      "distance" : 3093.702232,
+      "savedGain" : 39.168395,
+      "savedMovingTime" : 1016.201188,
+      "time" : 1016.201188
+    },
     "sections" : [
       {
         "stretch" : {
@@ -582,6 +588,13 @@
       "speed" : 967.511853,
       "time" : 159850.800085
     },
+    "recorder" : {
+      "climb" : 39.027312,
+      "distance" : 3100.002237,
+      "savedGain" : 39.445051,
+      "savedMovingTime" : 1016.201188,
+      "time" : 1016.201188
+    },
     "sections" : [
       {
         "stretch" : {
@@ -932,6 +945,12 @@
       "heartRate" : 47442.722222,
       "speed" : 967.511853,
       "time" : 159850.800085
+    },
+    "recorder" : {
+      "distance" : 3100.002237,
+      "savedGain" : 39.249595,
+      "savedMovingTime" : 1016.201188,
+      "time" : 1016.201188
     },
     "sections" : [
       {
@@ -1545,6 +1564,12 @@
       "speed" : 2718.391357,
       "time" : 955512.876642
     },
+    "recorder" : {
+      "distance" : 8017.942753,
+      "savedGain" : 49.705881,
+      "savedMovingTime" : 2358.644359,
+      "time" : 2358.644359
+    },
     "sections" : [
       {
         "stretch" : {
@@ -2008,6 +2033,12 @@
       "heartRate" : 95059.236314,
       "speed" : 1941.941541,
       "time" : 637367.618476
+    },
+    "recorder" : {
+      "distance" : 6215.098997,
+      "savedGain" : 79.122478,
+      "savedMovingTime" : 2032.402377,
+      "time" : 2032.402377
     },
     "sections" : [
       {
@@ -2687,6 +2718,12 @@
       "speed" : 840.5,
       "time" : 4059022.222222
     },
+    "recorder" : {
+      "distance" : 8000.005772,
+      "savedGain" : 477.864001,
+      "savedMovingTime" : 7768.777778,
+      "time" : 9577.777778
+    },
     "sections" : [
       {
         "stretch" : {
@@ -3270,6 +3307,12 @@
       "speed" : 840.5,
       "time" : 3577822.222222
     },
+    "recorder" : {
+      "distance" : 8000.005772,
+      "savedGain" : 477.265086,
+      "savedMovingTime" : 7768.777778,
+      "time" : 8377.777778
+    },
     "sections" : [
       {
         "stretch" : {
@@ -3575,6 +3618,12 @@
       "heartRate" : 47442.722222,
       "speed" : 967.511853,
       "time" : 159850.800085
+    },
+    "recorder" : {
+      "distance" : 3100.002237,
+      "savedGain" : 39.249595,
+      "savedMovingTime" : 1016.201188,
+      "time" : 1016.201188
     },
     "sections" : [
       {
@@ -3927,6 +3976,12 @@
       "speed" : 967.511853,
       "time" : 159850.800085
     },
+    "recorder" : {
+      "distance" : 3133.101364,
+      "savedGain" : 39.847446,
+      "savedMovingTime" : 1016.201188,
+      "time" : 1016.201188
+    },
     "sections" : [
       {
         "stretch" : {
@@ -4066,6 +4121,11 @@
       "heartRate" : 0,
       "speed" : 0,
       "time" : 0
+    },
+    "recorder" : {
+      "distance" : 0,
+      "savedMovingTime" : 1016.201188,
+      "time" : 1016.201188
     },
     "sections" : [
 
@@ -4481,6 +4541,12 @@
       "heartRate" : 91503.663415,
       "speed" : 1866.067273,
       "time" : 589122.257053
+    },
+    "recorder" : {
+      "distance" : 6000.004329,
+      "savedGain" : 24.27406,
+      "savedMovingTime" : 1943.573668,
+      "time" : 1943.573668
     },
     "sections" : [
       {
@@ -4941,6 +5007,11 @@
       "heartRate" : 47442.722222,
       "speed" : 967.511853,
       "time" : 159850.800085
+    },
+    "recorder" : {
+      "distance" : 0,
+      "savedMovingTime" : 1016.201188,
+      "time" : 1016.201188
     },
     "sections" : [
 

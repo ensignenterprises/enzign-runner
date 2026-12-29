@@ -3,6 +3,7 @@ import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 // Analysis, history and sharing logic. No Android here, so it tests without a phone.
 plugins {
     alias(libs.plugins.kotlin.jvm)
+    alias(libs.plugins.kotlin.serialization)
 }
 
 kotlin {
@@ -27,6 +28,8 @@ tasks.test {
 }
 
 dependencies {
+    api(libs.coroutines.core)
+    implementation(libs.serialization.json)
     testImplementation(libs.kotlin.test)
-    testImplementation(libs.serialization.json)
+    testImplementation(libs.coroutines.test)
 }

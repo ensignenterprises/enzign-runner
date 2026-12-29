@@ -1,5 +1,6 @@
 package com.ensignenterprises.runner.core.recording
 
+import kotlinx.serialization.Serializable
 import java.time.Instant
 import kotlin.math.PI
 import kotlin.math.asin
@@ -8,6 +9,7 @@ import kotlin.math.min
 import kotlin.math.sin
 import kotlin.math.sqrt
 
+@Serializable
 enum class Activity { RUN, HIKE }
 
 /**
@@ -35,6 +37,7 @@ data class RunRecording(
     val pauses: List<Span> = emptyList(),
 )
 
+@Serializable
 data class RoutePoint(
     val time: Double,
     val latitude: Double,
