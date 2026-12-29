@@ -2,7 +2,7 @@
   "type": "Feature",
   "properties": {
     "name": "College M",
-    "notes": "The gentler way up to the M, with wide switchbacks. The steep trail starts at the same place and is half as long."
+    "notes": "The gentler way up to the M, with wide switchbacks. The steep trail starts at the same place and is a third as long."
   },
   "geometry": {
     "type": "LineString",
