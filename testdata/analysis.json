@@ -1,0 +1,4962 @@
+{
+  "a pause and a red light" : {
+    "energySource" : "recorded",
+    "highest" : 139.23,
+    "kilometers" : [
+      {
+        "isFull" : "yes",
+        "number" : 1,
+        "stretch" : {
+          "averageHeartRate" : 145.003067,
+          "end" : 1000,
+          "energy" : 57.291667,
+          "flatDistance" : 1002.757085,
+          "flatSpeed" : 3.208823,
+          "gain" : 0.4,
+          "grade" : 0.0004,
+          "loss" : 0,
+          "maxHeartRate" : 152.666667,
+          "movingTime" : 312.5,
+          "speed" : 3.2,
+          "start" : 0,
+          "time" : 312.5
+        }
+      },
+      {
+        "isFull" : "yes",
+        "number" : 2,
+        "stretch" : {
+          "averageHeartRate" : 165.44734,
+          "end" : 2000,
+          "energy" : 82.561404,
+          "flatDistance" : 1197.431318,
+          "flatSpeed" : 3.213446,
+          "gain" : 38.83,
+          "grade" : 0.0316,
+          "loss" : 7.23,
+          "maxHeartRate" : 168,
+          "movingTime" : 372.631579,
+          "speed" : 2.683616,
+          "start" : 1000,
+          "time" : 372.631579
+        }
+      },
+      {
+        "isFull" : "yes",
+        "number" : 3,
+        "stretch" : {
+          "averageHeartRate" : 148.704722,
+          "end" : 3000,
+          "energy" : 51.273345,
+          "flatDistance" : 921.561514,
+          "flatSpeed" : 3.084089,
+          "gain" : 0,
+          "grade" : -0.016,
+          "loss" : 16,
+          "maxHeartRate" : 150,
+          "movingTime" : 298.811545,
+          "speed" : 3.346591,
+          "start" : 2000,
+          "time" : 298.811545
+        }
+      },
+      {
+        "isFull" : "no",
+        "number" : 4,
+        "stretch" : {
+          "averageHeartRate" : 148,
+          "end" : 3100,
+          "energy" : 5.913978,
+          "flatDistance" : 100,
+          "flatSpeed" : 3.1,
+          "gain" : 0,
+          "grade" : 0,
+          "loss" : 0,
+          "maxHeartRate" : 148,
+          "movingTime" : 32.258065,
+          "speed" : 3.1,
+          "start" : 3000,
+          "time" : 32.258065
+        }
+      }
+    ],
+    "miles" : [
+      {
+        "isFull" : "yes",
+        "number" : 1,
+        "stretch" : {
+          "averageHeartRate" : 155.073195,
+          "end" : 1609.344,
+          "energy" : 114.163773,
+          "flatDistance" : 1792.613422,
+          "flatSpeed" : 3.222748,
+          "gain" : 30.4672,
+          "grade" : 0.018931,
+          "loss" : 0,
+          "maxHeartRate" : 168,
+          "movingTime" : 556.2376,
+          "speed" : 2.893267,
+          "start" : 0,
+          "time" : 556.2376
+        }
+      },
+      {
+        "isFull" : "no",
+        "number" : 2,
+        "stretch" : {
+          "averageHeartRate" : 152.002687,
+          "end" : 3100,
+          "energy" : 82.87662,
+          "flatDistance" : 1429.136495,
+          "flatSpeed" : 3.107064,
+          "gain" : 8.7628,
+          "grade" : -0.009705,
+          "loss" : 23.23,
+          "maxHeartRate" : 168,
+          "movingTime" : 459.963588,
+          "speed" : 3.240813,
+          "start" : 1609.344,
+          "time" : 459.963588
+        }
+      }
+    ],
+    "pointCount" : 311,
+    "points" : [
+      {
+        "altitude" : 100,
+        "distance" : 0,
+        "energyRate" : 11,
+        "grade" : 0,
+        "heartRate" : 145,
+        "speed" : 3.2,
+        "time" : 0
+      },
+      {
+        "altitude" : 100,
+        "distance" : 300,
+        "energyRate" : 11,
+        "grade" : 0,
+        "heartRate" : 145,
+        "speed" : 3.2,
+        "time" : 93.75
+      },
+      {
+        "altitude" : 100,
+        "distance" : 600,
+        "energyRate" : 11,
+        "grade" : 0,
+        "heartRate" : 145,
+        "speed" : 3.2,
+        "time" : 187.5
+      },
+      {
+        "altitude" : 100,
+        "distance" : 900,
+        "energyRate" : 11,
+        "grade" : 0,
+        "heartRate" : 145,
+        "speed" : 3.2,
+        "time" : 281.25
+      },
+      {
+        "altitude" : 110,
+        "distance" : 1200,
+        "energyRate" : 14,
+        "grade" : 0.05,
+        "heartRate" : 168,
+        "speed" : 2.5,
+        "time" : 392.5
+      },
+      {
+        "altitude" : 125,
+        "distance" : 1500,
+        "energyRate" : 14,
+        "grade" : 0.05,
+        "heartRate" : 168,
+        "speed" : 2.5,
+        "time" : 512.5
+      },
+      {
+        "altitude" : 139.23,
+        "distance" : 1800,
+        "energyRate" : 11.5,
+        "grade" : -0.00164,
+        "heartRate" : 159,
+        "speed" : 3.15,
+        "time" : 632.5
+      },
+      {
+        "altitude" : 128,
+        "distance" : 2100,
+        "energyRate" : 9,
+        "grade" : -0.04,
+        "heartRate" : 150,
+        "speed" : 3.8,
+        "time" : 711.447368
+      },
+      {
+        "altitude" : 116.32,
+        "distance" : 2400,
+        "energyRate" : 10,
+        "grade" : -0.01696,
+        "heartRate" : 149.055556,
+        "speed" : 3.45,
+        "time" : 790.394737
+      },
+      {
+        "altitude" : 116,
+        "distance" : 2700,
+        "energyRate" : 11,
+        "grade" : 0,
+        "heartRate" : 148,
+        "speed" : 3.1,
+        "time" : 887.16893
+      },
+      {
+        "altitude" : 116,
+        "distance" : 3000,
+        "energyRate" : 11,
+        "grade" : 0,
+        "heartRate" : 148,
+        "speed" : 3.1,
+        "time" : 983.943124
+      }
+    ],
+    "pointSums" : {
+      "altitude" : 35507.75,
+      "distance" : 482050,
+      "energyRate" : 3548.473306,
+      "grade" : 1.6,
+      "heartRate" : 47442.722222,
+      "speed" : 967.511853,
+      "time" : 159850.800085
+    },
+    "sections" : [
+      {
+        "stretch" : {
+          "averageHeartRate" : 145,
+          "end" : 990,
+          "energy" : 56.71875,
+          "flatDistance" : 991.55211,
+          "flatSpeed" : 3.205017,
+          "gain" : 0.2,
+          "grade" : 0.000202,
+          "loss" : 0,
+          "maxHeartRate" : 145,
+          "movingTime" : 309.375,
+          "speed" : 3.2,
+          "start" : 0,
+          "time" : 309.375
+        },
+        "terrain" : "flat"
+      },
+      {
+        "stretch" : {
+          "averageHeartRate" : 167.765766,
+          "end" : 1790,
+          "energy" : 74.30625,
+          "flatDistance" : 1032.716003,
+          "flatSpeed" : 3.236086,
+          "gain" : 38.9,
+          "grade" : 0.048625,
+          "loss" : 0,
+          "maxHeartRate" : 168,
+          "movingTime" : 319.125,
+          "speed" : 2.506855,
+          "start" : 990,
+          "time" : 319.125
+        },
+        "terrain" : "uphill"
+      },
+      {
+        "stretch" : {
+          "averageHeartRate" : 150.443429,
+          "end" : 2400,
+          "energy" : 24.617544,
+          "flatDistance" : 499.553086,
+          "flatSpeed" : 3.085666,
+          "gain" : 0.13,
+          "grade" : -0.037344,
+          "loss" : 22.91,
+          "maxHeartRate" : 168,
+          "movingTime" : 161.894737,
+          "speed" : 3.76788,
+          "start" : 1790,
+          "time" : 161.894737
+        },
+        "terrain" : "downhill"
+      },
+      {
+        "stretch" : {
+          "averageHeartRate" : 148.001169,
+          "end" : 3100,
+          "energy" : 41.397849,
+          "flatDistance" : 697.928718,
+          "flatSpeed" : 3.090827,
+          "gain" : 0,
+          "grade" : -0.000457,
+          "loss" : 0.32,
+          "maxHeartRate" : 149.055556,
+          "movingTime" : 225.806452,
+          "speed" : 3.1,
+          "start" : 2400,
+          "time" : 225.806452
+        },
+        "terrain" : "flat"
+      }
+    ],
+    "terrain" : [
+      {
+        "averageHeartRate" : 167.765766,
+        "distance" : 800,
+        "energy" : 74.30625,
+        "movingTime" : 319.125,
+        "speed" : 2.506855,
+        "terrain" : "uphill",
+        "time" : 319.125
+      },
+      {
+        "averageHeartRate" : 150.443429,
+        "distance" : 610,
+        "energy" : 24.617544,
+        "movingTime" : 161.894737,
+        "speed" : 3.76788,
+        "terrain" : "downhill",
+        "time" : 161.894737
+      },
+      {
+        "averageHeartRate" : 146.266268,
+        "distance" : 1690,
+        "energy" : 98.116599,
+        "movingTime" : 535.181452,
+        "speed" : 3.157807,
+        "terrain" : "flat",
+        "time" : 535.181452
+      }
+    ],
+    "total" : {
+      "averageHeartRate" : 153.683389,
+      "end" : 3100,
+      "energy" : 197.040393,
+      "flatDistance" : 3221.749917,
+      "flatSpeed" : 3.170386,
+      "gain" : 39.23,
+      "grade" : 0.005161,
+      "loss" : 23.23,
+      "maxHeartRate" : 168,
+      "movingTime" : 1016.201188,
+      "speed" : 3.050577,
+      "start" : 0,
+      "time" : 1016.201188
+    }
+  },
+  "barometer" : {
+    "energySource" : "recorded",
+    "highest" : 139.276013,
+    "kilometers" : [
+      {
+        "isFull" : "yes",
+        "number" : 1,
+        "stretch" : {
+          "averageHeartRate" : 145.003067,
+          "end" : 1000,
+          "energy" : 57.291667,
+          "flatDistance" : 1002.321993,
+          "flatSpeed" : 3.20743,
+          "gain" : 0.508914,
+          "grade" : 0.000281,
+          "loss" : 0,
+          "maxHeartRate" : 152.666667,
+          "movingTime" : 312.5,
+          "speed" : 3.2,
+          "start" : 0,
+          "time" : 312.5
+        }
+      },
+      {
+        "isFull" : "yes",
+        "number" : 2,
+        "stretch" : {
+          "averageHeartRate" : 165.44734,
+          "end" : 2000,
+          "energy" : 82.561404,
+          "flatDistance" : 1197.646133,
+          "flatSpeed" : 3.214022,
+          "gain" : 38.936128,
+          "grade" : 0.03163,
+          "loss" : 7.306494,
+          "maxHeartRate" : 168,
+          "movingTime" : 372.631579,
+          "speed" : 2.683616,
+          "start" : 1000,
+          "time" : 372.631579
+        }
+      },
+      {
+        "isFull" : "yes",
+        "number" : 3,
+        "stretch" : {
+          "averageHeartRate" : 148.704722,
+          "end" : 3000,
+          "energy" : 51.273345,
+          "flatDistance" : 922.065552,
+          "flatSpeed" : 3.085776,
+          "gain" : 0,
+          "grade" : -0.015887,
+          "loss" : 16.162064,
+          "maxHeartRate" : 150,
+          "movingTime" : 298.811545,
+          "speed" : 3.346591,
+          "start" : 2000,
+          "time" : 298.811545
+        }
+      },
+      {
+        "isFull" : "no",
+        "number" : 4,
+        "stretch" : {
+          "averageHeartRate" : 148,
+          "end" : 3100,
+          "energy" : 5.913978,
+          "flatDistance" : 99.205999,
+          "flatSpeed" : 3.075386,
+          "gain" : 0,
+          "grade" : -0.001694,
+          "loss" : 0,
+          "maxHeartRate" : 148,
+          "movingTime" : 32.258065,
+          "speed" : 3.1,
+          "start" : 3000,
+          "time" : 32.258065
+        }
+      }
+    ],
+    "miles" : [
+      {
+        "isFull" : "yes",
+        "number" : 1,
+        "stretch" : {
+          "averageHeartRate" : 155.073195,
+          "end" : 1609.344,
+          "energy" : 114.163773,
+          "flatDistance" : 1792.401879,
+          "flatSpeed" : 3.222367,
+          "gain" : 30.601035,
+          "grade" : 0.018873,
+          "loss" : 0,
+          "maxHeartRate" : 168,
+          "movingTime" : 556.2376,
+          "speed" : 2.893267,
+          "start" : 0,
+          "time" : 556.2376
+        }
+      },
+      {
+        "isFull" : "no",
+        "number" : 2,
+        "stretch" : {
+          "averageHeartRate" : 152.002687,
+          "end" : 3100,
+          "energy" : 82.87662,
+          "flatDistance" : 1428.837799,
+          "flatSpeed" : 3.106415,
+          "gain" : 8.844007,
+          "grade" : -0.00974,
+          "loss" : 23.468558,
+          "maxHeartRate" : 168,
+          "movingTime" : 459.963588,
+          "speed" : 3.240813,
+          "start" : 1609.344,
+          "time" : 459.963588
+        }
+      }
+    ],
+    "pointCount" : 311,
+    "points" : [
+      {
+        "altitude" : 100.059144,
+        "distance" : 0,
+        "energyRate" : 11,
+        "grade" : -0.007606,
+        "heartRate" : 145,
+        "speed" : 3.2,
+        "time" : 0
+      },
+      {
+        "altitude" : 100.00588,
+        "distance" : 300,
+        "energyRate" : 11,
+        "grade" : -0.002829,
+        "heartRate" : 145,
+        "speed" : 3.2,
+        "time" : 93.75
+      },
+      {
+        "altitude" : 99.922159,
+        "distance" : 600,
+        "energyRate" : 11,
+        "grade" : 0.001245,
+        "heartRate" : 145,
+        "speed" : 3.2,
+        "time" : 187.5
+      },
+      {
+        "altitude" : 99.988444,
+        "distance" : 900,
+        "energyRate" : 11,
+        "grade" : -1.5e-05,
+        "heartRate" : 145,
+        "speed" : 3.2,
+        "time" : 281.25
+      },
+      {
+        "altitude" : 109.924368,
+        "distance" : 1200,
+        "energyRate" : 14,
+        "grade" : 0.052328,
+        "heartRate" : 168,
+        "speed" : 2.5,
+        "time" : 392.5
+      },
+      {
+        "altitude" : 124.934158,
+        "distance" : 1500,
+        "energyRate" : 14,
+        "grade" : 0.05132,
+        "heartRate" : 168,
+        "speed" : 2.5,
+        "time" : 512.5
+      },
+      {
+        "altitude" : 139.276013,
+        "distance" : 1800,
+        "energyRate" : 11.5,
+        "grade" : -0.002993,
+        "heartRate" : 159,
+        "speed" : 3.15,
+        "time" : 632.5
+      },
+      {
+        "altitude" : 128.064143,
+        "distance" : 2100,
+        "energyRate" : 9,
+        "grade" : -0.03773,
+        "heartRate" : 150,
+        "speed" : 3.8,
+        "time" : 711.447368
+      },
+      {
+        "altitude" : 116.459194,
+        "distance" : 2400,
+        "energyRate" : 10,
+        "grade" : -0.020834,
+        "heartRate" : 149.055556,
+        "speed" : 3.45,
+        "time" : 790.394737
+      },
+      {
+        "altitude" : 115.855485,
+        "distance" : 2700,
+        "energyRate" : 11,
+        "grade" : -0.001402,
+        "heartRate" : 148,
+        "speed" : 3.1,
+        "time" : 887.16893
+      },
+      {
+        "altitude" : 116.082267,
+        "distance" : 3000,
+        "energyRate" : 11,
+        "grade" : 0.000964,
+        "heartRate" : 148,
+        "speed" : 3.1,
+        "time" : 983.943124
+      }
+    ],
+    "pointSums" : {
+      "altitude" : 35505.609001,
+      "distance" : 482050,
+      "energyRate" : 3548.473306,
+      "grade" : 1.585734,
+      "heartRate" : 47442.722222,
+      "speed" : 967.511853,
+      "time" : 159850.800085
+    },
+    "sections" : [
+      {
+        "stretch" : {
+          "averageHeartRate" : 145,
+          "end" : 990,
+          "energy" : 56.71875,
+          "flatDistance" : 991.175604,
+          "flatSpeed" : 3.2038,
+          "gain" : 0.319852,
+          "grade" : 9.3e-05,
+          "loss" : 0,
+          "maxHeartRate" : 145,
+          "movingTime" : 309.375,
+          "speed" : 3.2,
+          "start" : 0,
+          "time" : 309.375
+        },
+        "terrain" : "flat"
+      },
+      {
+        "stretch" : {
+          "averageHeartRate" : 167.765766,
+          "end" : 1790,
+          "energy" : 74.30625,
+          "flatDistance" : 1033.222977,
+          "flatSpeed" : 3.237675,
+          "gain" : 38.98893,
+          "grade" : 0.048736,
+          "loss" : 0,
+          "maxHeartRate" : 168,
+          "movingTime" : 319.125,
+          "speed" : 2.506855,
+          "start" : 990,
+          "time" : 319.125
+        },
+        "terrain" : "uphill"
+      },
+      {
+        "stretch" : {
+          "averageHeartRate" : 150.397292,
+          "end" : 2410,
+          "energy" : 25.208942,
+          "flatDistance" : 508.851774,
+          "flatSpeed" : 3.081699,
+          "gain" : 0.136259,
+          "grade" : -0.03692,
+          "loss" : 23.026701,
+          "maxHeartRate" : 168,
+          "movingTime" : 165.120543,
+          "speed" : 3.754833,
+          "start" : 1790,
+          "time" : 165.120543
+        },
+        "terrain" : "downhill"
+      },
+      {
+        "stretch" : {
+          "averageHeartRate" : 148,
+          "end" : 3100,
+          "energy" : 40.806452,
+          "flatDistance" : 687.989322,
+          "flatSpeed" : 3.090967,
+          "gain" : 0,
+          "grade" : -0.000488,
+          "loss" : 0.441857,
+          "maxHeartRate" : 148,
+          "movingTime" : 222.580645,
+          "speed" : 3.1,
+          "start" : 2410,
+          "time" : 222.580645
+        },
+        "terrain" : "flat"
+      }
+    ],
+    "terrain" : [
+      {
+        "averageHeartRate" : 167.765766,
+        "distance" : 800,
+        "energy" : 74.30625,
+        "movingTime" : 319.125,
+        "speed" : 2.506855,
+        "terrain" : "uphill",
+        "time" : 319.125
+      },
+      {
+        "averageHeartRate" : 150.397292,
+        "distance" : 620,
+        "energy" : 25.208942,
+        "movingTime" : 165.120543,
+        "speed" : 3.754833,
+        "terrain" : "downhill",
+        "time" : 165.120543
+      },
+      {
+        "averageHeartRate" : 146.255259,
+        "distance" : 1680,
+        "energy" : 97.525202,
+        "movingTime" : 531.955645,
+        "speed" : 3.158158,
+        "terrain" : "flat",
+        "time" : 531.955645
+      }
+    ],
+    "total" : {
+      "averageHeartRate" : 153.683389,
+      "end" : 3100,
+      "energy" : 197.040393,
+      "flatDistance" : 3221.239677,
+      "flatSpeed" : 3.169884,
+      "gain" : 39.445041,
+      "grade" : 0.005114,
+      "loss" : 23.468558,
+      "maxHeartRate" : 168,
+      "movingTime" : 1016.201188,
+      "speed" : 3.050577,
+      "start" : 0,
+      "time" : 1016.201188
+    }
+  },
+  "calories from body weight" : {
+    "energySource" : "estimated",
+    "highest" : 139.2496,
+    "kilometers" : [
+      {
+        "isFull" : "yes",
+        "number" : 1,
+        "stretch" : {
+          "averageHeartRate" : 145.003067,
+          "end" : 1000,
+          "energy" : 60.395503,
+          "flatDistance" : 1002.757085,
+          "flatSpeed" : 3.208823,
+          "gain" : 0.4,
+          "grade" : 0.0004,
+          "loss" : 0,
+          "maxHeartRate" : 152.666667,
+          "movingTime" : 312.5,
+          "speed" : 3.2,
+          "start" : 0,
+          "time" : 312.5
+        }
+      },
+      {
+        "isFull" : "yes",
+        "number" : 2,
+        "stretch" : {
+          "averageHeartRate" : 165.44734,
+          "end" : 2000,
+          "energy" : 72.122107,
+          "flatDistance" : 1197.455929,
+          "flatSpeed" : 3.213512,
+          "gain" : 38.8496,
+          "grade" : 0.0316,
+          "loss" : 7.2496,
+          "maxHeartRate" : 168,
+          "movingTime" : 372.631579,
+          "speed" : 2.683616,
+          "start" : 1000,
+          "time" : 372.631579
+        }
+      },
+      {
+        "isFull" : "yes",
+        "number" : 3,
+        "stretch" : {
+          "averageHeartRate" : 148.704722,
+          "end" : 3000,
+          "energy" : 55.505139,
+          "flatDistance" : 921.561514,
+          "flatSpeed" : 3.084089,
+          "gain" : 0,
+          "grade" : -0.016,
+          "loss" : 16,
+          "maxHeartRate" : 150,
+          "movingTime" : 298.811545,
+          "speed" : 3.346591,
+          "start" : 2000,
+          "time" : 298.811545
+        }
+      },
+      {
+        "isFull" : "no",
+        "number" : 4,
+        "stretch" : {
+          "averageHeartRate" : 148,
+          "end" : 3100,
+          "energy" : 6.022945,
+          "flatDistance" : 100,
+          "flatSpeed" : 3.1,
+          "gain" : 0,
+          "grade" : 0,
+          "loss" : 0,
+          "maxHeartRate" : 148,
+          "movingTime" : 32.258065,
+          "speed" : 3.1,
+          "start" : 3000,
+          "time" : 32.258065
+        }
+      }
+    ],
+    "miles" : [
+      {
+        "isFull" : "yes",
+        "number" : 1,
+        "stretch" : {
+          "averageHeartRate" : 155.073195,
+          "end" : 1609.344,
+          "energy" : 107.968112,
+          "flatDistance" : 1792.613422,
+          "flatSpeed" : 3.222748,
+          "gain" : 30.4672,
+          "grade" : 0.018931,
+          "loss" : 0,
+          "maxHeartRate" : 168,
+          "movingTime" : 556.2376,
+          "speed" : 2.893267,
+          "start" : 0,
+          "time" : 556.2376
+        }
+      },
+      {
+        "isFull" : "no",
+        "number" : 2,
+        "stretch" : {
+          "averageHeartRate" : 152.002687,
+          "end" : 3100,
+          "energy" : 86.077581,
+          "flatDistance" : 1429.161106,
+          "flatSpeed" : 3.107118,
+          "gain" : 8.7824,
+          "grade" : -0.009705,
+          "loss" : 23.2496,
+          "maxHeartRate" : 168,
+          "movingTime" : 459.963588,
+          "speed" : 3.240813,
+          "start" : 1609.344,
+          "time" : 459.963588
+        }
+      }
+    ],
+    "pointCount" : 311,
+    "points" : [
+      {
+        "altitude" : 100,
+        "distance" : 0,
+        "energyRate" : 11.564054,
+        "grade" : 0,
+        "heartRate" : 145,
+        "speed" : 3.2,
+        "time" : 0
+      },
+      {
+        "altitude" : 100,
+        "distance" : 300,
+        "energyRate" : 11.564054,
+        "grade" : 0,
+        "heartRate" : 145,
+        "speed" : 3.2,
+        "time" : 93.75
+      },
+      {
+        "altitude" : 100,
+        "distance" : 600,
+        "energyRate" : 11.564054,
+        "grade" : 0,
+        "heartRate" : 145,
+        "speed" : 3.2,
+        "time" : 187.5
+      },
+      {
+        "altitude" : 100,
+        "distance" : 900,
+        "energyRate" : 11.701081,
+        "grade" : 0,
+        "heartRate" : 145,
+        "speed" : 3.2,
+        "time" : 281.25
+      },
+      {
+        "altitude" : 110,
+        "distance" : 1200,
+        "energyRate" : 11.757782,
+        "grade" : 0.05,
+        "heartRate" : 168,
+        "speed" : 2.5,
+        "time" : 392.5
+      },
+      {
+        "altitude" : 125,
+        "distance" : 1500,
+        "energyRate" : 11.757782,
+        "grade" : 0.05,
+        "heartRate" : 168,
+        "speed" : 2.5,
+        "time" : 512.5
+      },
+      {
+        "altitude" : 139.2496,
+        "distance" : 1800,
+        "energyRate" : 11.315881,
+        "grade" : -0.001718,
+        "heartRate" : 159,
+        "speed" : 3.15,
+        "time" : 632.5
+      },
+      {
+        "altitude" : 128,
+        "distance" : 2100,
+        "energyRate" : 11.049773,
+        "grade" : -0.04,
+        "heartRate" : 150,
+        "speed" : 3.8,
+        "time" : 711.447368
+      },
+      {
+        "altitude" : 116.32,
+        "distance" : 2400,
+        "energyRate" : 11.10813,
+        "grade" : -0.01696,
+        "heartRate" : 149.055556,
+        "speed" : 3.45,
+        "time" : 790.394737
+      },
+      {
+        "altitude" : 116,
+        "distance" : 2700,
+        "energyRate" : 11.202677,
+        "grade" : 0,
+        "heartRate" : 148,
+        "speed" : 3.1,
+        "time" : 887.16893
+      },
+      {
+        "altitude" : 116,
+        "distance" : 3000,
+        "energyRate" : 11.202677,
+        "grade" : 0,
+        "heartRate" : 148,
+        "speed" : 3.1,
+        "time" : 983.943124
+      }
+    ],
+    "pointSums" : {
+      "altitude" : 35507.848,
+      "distance" : 482050,
+      "energyRate" : 3554.628305,
+      "grade" : 1.6,
+      "heartRate" : 47442.722222,
+      "speed" : 967.511853,
+      "time" : 159850.800085
+    },
+    "sections" : [
+      {
+        "stretch" : {
+          "averageHeartRate" : 145,
+          "end" : 990,
+          "energy" : 59.720634,
+          "flatDistance" : 991.55211,
+          "flatSpeed" : 3.205017,
+          "gain" : 0.2,
+          "grade" : 0.000202,
+          "loss" : 0,
+          "maxHeartRate" : 145,
+          "movingTime" : 309.375,
+          "speed" : 3.2,
+          "start" : 0,
+          "time" : 309.375
+        },
+        "terrain" : "flat"
+      },
+      {
+        "stretch" : {
+          "averageHeartRate" : 167.765766,
+          "end" : 1790,
+          "energy" : 62.20532,
+          "flatDistance" : 1032.805788,
+          "flatSpeed" : 3.236368,
+          "gain" : 38.91568,
+          "grade" : 0.048645,
+          "loss" : 0,
+          "maxHeartRate" : 168,
+          "movingTime" : 319.125,
+          "speed" : 2.506855,
+          "start" : 990,
+          "time" : 319.125
+        },
+        "terrain" : "uphill"
+      },
+      {
+        "stretch" : {
+          "averageHeartRate" : 150.443429,
+          "end" : 2400,
+          "energy" : 30.08388,
+          "flatDistance" : 499.487912,
+          "flatSpeed" : 3.085263,
+          "gain" : 0.13392,
+          "grade" : -0.03737,
+          "loss" : 22.9296,
+          "maxHeartRate" : 168,
+          "movingTime" : 161.894737,
+          "speed" : 3.76788,
+          "start" : 1790,
+          "time" : 161.894737
+        },
+        "terrain" : "downhill"
+      },
+      {
+        "stretch" : {
+          "averageHeartRate" : 148.001169,
+          "end" : 3100,
+          "energy" : 42.03586,
+          "flatDistance" : 697.928718,
+          "flatSpeed" : 3.090827,
+          "gain" : 0,
+          "grade" : -0.000457,
+          "loss" : 0.32,
+          "maxHeartRate" : 149.055556,
+          "movingTime" : 225.806452,
+          "speed" : 3.1,
+          "start" : 2400,
+          "time" : 225.806452
+        },
+        "terrain" : "flat"
+      }
+    ],
+    "terrain" : [
+      {
+        "averageHeartRate" : 167.765766,
+        "distance" : 800,
+        "energy" : 62.20532,
+        "movingTime" : 319.125,
+        "speed" : 2.506855,
+        "terrain" : "uphill",
+        "time" : 319.125
+      },
+      {
+        "averageHeartRate" : 150.443429,
+        "distance" : 610,
+        "energy" : 30.08388,
+        "movingTime" : 161.894737,
+        "speed" : 3.76788,
+        "terrain" : "downhill",
+        "time" : 161.894737
+      },
+      {
+        "averageHeartRate" : 146.266268,
+        "distance" : 1690,
+        "energy" : 101.756493,
+        "movingTime" : 535.181452,
+        "speed" : 3.157807,
+        "terrain" : "flat",
+        "time" : 535.181452
+      }
+    ],
+    "total" : {
+      "averageHeartRate" : 153.683389,
+      "end" : 3100,
+      "energy" : 194.045693,
+      "flatDistance" : 3221.774528,
+      "flatSpeed" : 3.17041,
+      "gain" : 39.2496,
+      "grade" : 0.005161,
+      "loss" : 23.2496,
+      "maxHeartRate" : 168,
+      "movingTime" : 1016.201188,
+      "speed" : 3.050577,
+      "start" : 0,
+      "time" : 1016.201188
+    }
+  },
+  "gaps in every sensor" : {
+    "energySource" : "recorded",
+    "highest" : 149.770495,
+    "kilometers" : [
+      {
+        "isFull" : "yes",
+        "number" : 1,
+        "stretch" : {
+          "averageHeartRate" : 150,
+          "end" : 1000,
+          "energy" : 60.083728,
+          "flatDistance" : 1055.112669,
+          "flatSpeed" : 3.512141,
+          "gain" : 9.937341,
+          "grade" : 0.009937,
+          "loss" : 0,
+          "maxHeartRate" : 150,
+          "movingTime" : 300.418642,
+          "speed" : 3.328688,
+          "start" : 0,
+          "time" : 300.418642
+        }
+      },
+      {
+        "isFull" : "yes",
+        "number" : 2,
+        "stretch" : {
+          "end" : 2000,
+          "energy" : 60.083728,
+          "flatDistance" : 1055.463015,
+          "flatSpeed" : 3.513307,
+          "gain" : 10.003941,
+          "grade" : 0.010004,
+          "loss" : 0,
+          "movingTime" : 300.418642,
+          "speed" : 3.328688,
+          "start" : 1000,
+          "time" : 300.418642
+        }
+      },
+      {
+        "isFull" : "yes",
+        "number" : 3,
+        "stretch" : {
+          "end" : 3000,
+          "energy" : 60.079858,
+          "flatDistance" : 1055.453569,
+          "flatSpeed" : 3.513502,
+          "gain" : 10.002399,
+          "grade" : 0.010002,
+          "loss" : 0,
+          "movingTime" : 300.399292,
+          "speed" : 3.328903,
+          "start" : 2000,
+          "time" : 300.399292
+        }
+      },
+      {
+        "isFull" : "yes",
+        "number" : 4,
+        "stretch" : {
+          "averageHeartRate" : 150,
+          "end" : 4000,
+          "energy" : 59.898252,
+          "flatDistance" : 1055.293753,
+          "flatSpeed" : 3.523621,
+          "gain" : 9.973956,
+          "grade" : 0.009974,
+          "loss" : 0,
+          "maxHeartRate" : 150,
+          "movingTime" : 299.49126,
+          "speed" : 3.338996,
+          "start" : 3000,
+          "time" : 299.49126
+        }
+      },
+      {
+        "isFull" : "yes",
+        "number" : 5,
+        "stretch" : {
+          "averageHeartRate" : 150,
+          "end" : 5000,
+          "energy" : 59.854433,
+          "flatDistance" : 1053.871554,
+          "flatSpeed" : 3.510527,
+          "gain" : 9.786258,
+          "grade" : 0.00977,
+          "loss" : 0.01586,
+          "maxHeartRate" : 150,
+          "movingTime" : 300.20322,
+          "speed" : 3.331077,
+          "start" : 4000,
+          "time" : 300.20322
+        }
+      },
+      {
+        "isFull" : "yes",
+        "number" : 6,
+        "stretch" : {
+          "averageHeartRate" : 159.975702,
+          "end" : 6000,
+          "flatDistance" : 898.478819,
+          "flatSpeed" : 3.14088,
+          "gain" : 0,
+          "grade" : -0.019739,
+          "loss" : 19.738871,
+          "maxHeartRate" : 160,
+          "movingTime" : 286.059545,
+          "speed" : 3.495776,
+          "start" : 5000,
+          "time" : 286.059545
+        }
+      },
+      {
+        "isFull" : "yes",
+        "number" : 7,
+        "stretch" : {
+          "averageHeartRate" : 160,
+          "end" : 7000,
+          "energy" : 61.929157,
+          "flatDistance" : 896.867319,
+          "flatSpeed" : 3.137799,
+          "gain" : 0,
+          "grade" : -0.020008,
+          "loss" : 20.007882,
+          "maxHeartRate" : 160,
+          "movingTime" : 285.826879,
+          "speed" : 3.498621,
+          "start" : 6000,
+          "time" : 285.826879
+        }
+      },
+      {
+        "isFull" : "yes",
+        "number" : 8,
+        "stretch" : {
+          "averageHeartRate" : 160,
+          "end" : 8000,
+          "energy" : 61.929157,
+          "flatDistance" : 897.23298,
+          "flatSpeed" : 3.139078,
+          "gain" : 0,
+          "grade" : -0.019928,
+          "loss" : 19.927882,
+          "maxHeartRate" : 160,
+          "movingTime" : 285.826879,
+          "speed" : 3.498621,
+          "start" : 7000,
+          "time" : 285.826879
+        }
+      }
+    ],
+    "miles" : [
+      {
+        "isFull" : "yes",
+        "number" : 1,
+        "stretch" : {
+          "averageHeartRate" : 150,
+          "end" : 1609.344,
+          "energy" : 96.695388,
+          "flatDistance" : 1698.252725,
+          "flatSpeed" : 3.512583,
+          "gain" : 16.033182,
+          "grade" : 0.009963,
+          "loss" : 0,
+          "maxHeartRate" : 150,
+          "movingTime" : 483.476939,
+          "speed" : 3.328688,
+          "start" : 0,
+          "time" : 483.476939
+        }
+      },
+      {
+        "isFull" : "yes",
+        "number" : 2,
+        "stretch" : {
+          "end" : 3218.688,
+          "energy" : 96.623161,
+          "flatDistance" : 1698.526817,
+          "flatSpeed" : 3.515776,
+          "gain" : 16.086783,
+          "grade" : 0.009996,
+          "loss" : 0,
+          "movingTime" : 483.115807,
+          "speed" : 3.331176,
+          "start" : 1609.344,
+          "time" : 483.115807
+        }
+      },
+      {
+        "isFull" : "yes",
+        "number" : 3,
+        "stretch" : {
+          "averageHeartRate" : 150,
+          "end" : 4828.032,
+          "energy" : 96.578268,
+          "flatDistance" : 1698.500615,
+          "flatSpeed" : 3.517356,
+          "gain" : 16.081255,
+          "grade" : 0.009992,
+          "loss" : 0,
+          "maxHeartRate" : 150,
+          "movingTime" : 482.891338,
+          "speed" : 3.332725,
+          "start" : 3218.688,
+          "time" : 482.891338
+        }
+      },
+      {
+        "isFull" : "yes",
+        "number" : 4,
+        "stretch" : {
+          "averageHeartRate" : 158.872654,
+          "end" : 6437.376,
+          "flatDistance" : 1470.661462,
+          "flatSpeed" : 3.179669,
+          "gain" : 1.502675,
+          "grade" : -0.016779,
+          "loss" : 28.505699,
+          "maxHeartRate" : 160,
+          "movingTime" : 462.520333,
+          "speed" : 3.47951,
+          "start" : 4828.032,
+          "time" : 462.520333
+        }
+      },
+      {
+        "isFull" : "no",
+        "number" : 5,
+        "stretch" : {
+          "averageHeartRate" : 160,
+          "end" : 8000,
+          "energy" : 96.771987,
+          "flatDistance" : 1401.832058,
+          "flatSpeed" : 3.138618,
+          "gain" : 0,
+          "grade" : -0.019957,
+          "loss" : 31.184796,
+          "maxHeartRate" : 160,
+          "movingTime" : 446.639941,
+          "speed" : 3.498621,
+          "start" : 6437.376,
+          "time" : 446.639941
+        }
+      }
+    ],
+    "pointCount" : 801,
+    "points" : [
+      {
+        "altitude" : 100.0666,
+        "distance" : 0,
+        "energyRate" : 12,
+        "grade" : 0.008021,
+        "heartRate" : 150,
+        "speed" : 3.328688,
+        "time" : 0
+      },
+      {
+        "altitude" : 103.001182,
+        "distance" : 300,
+        "energyRate" : 12,
+        "grade" : 0.010004,
+        "heartRate" : 150,
+        "speed" : 3.328688,
+        "time" : 90.125593
+      },
+      {
+        "altitude" : 106.002364,
+        "distance" : 600,
+        "energyRate" : 12,
+        "grade" : 0.010004,
+        "heartRate" : 150,
+        "speed" : 3.328688,
+        "time" : 180.251185
+      },
+      {
+        "altitude" : 109.003547,
+        "distance" : 900,
+        "energyRate" : 12,
+        "grade" : 0.010004,
+        "heartRate" : 150,
+        "speed" : 3.328688,
+        "time" : 270.376778
+      },
+      {
+        "altitude" : 112.004729,
+        "distance" : 1200,
+        "energyRate" : 12,
+        "grade" : 0.010004,
+        "speed" : 3.328688,
+        "time" : 360.50237
+      },
+      {
+        "altitude" : 115.005911,
+        "distance" : 1500,
+        "energyRate" : 12,
+        "grade" : 0.010004,
+        "speed" : 3.328688,
+        "time" : 450.627963
+      },
+      {
+        "altitude" : 118.007093,
+        "distance" : 1800,
+        "energyRate" : 12,
+        "grade" : 0.010004,
+        "speed" : 3.328688,
+        "time" : 540.753555
+      },
+      {
+        "distance" : 2100,
+        "energyRate" : 12,
+        "speed" : 3.328688,
+        "time" : 630.879148
+      },
+      {
+        "altitude" : 124.009458,
+        "distance" : 2400,
+        "energyRate" : 12,
+        "grade" : 0.010004,
+        "speed" : 3.328688,
+        "time" : 721.00474
+      },
+      {
+        "altitude" : 127.01064,
+        "distance" : 2700,
+        "energyRate" : 12,
+        "grade" : 0.010004,
+        "heartRate" : 150,
+        "speed" : 3.328688,
+        "time" : 811.130333
+      },
+      {
+        "altitude" : 130.010281,
+        "distance" : 3000,
+        "energyRate" : 12,
+        "grade" : 0.009932,
+        "heartRate" : 150,
+        "speed" : 3.354284,
+        "time" : 901.236575
+      },
+      {
+        "altitude" : 132.992868,
+        "distance" : 3300,
+        "energyRate" : 12,
+        "grade" : 0.010003,
+        "heartRate" : 150,
+        "speed" : 3.337726,
+        "time" : 990.639503
+      },
+      {
+        "altitude" : 135.99112,
+        "distance" : 3600,
+        "energyRate" : 12,
+        "grade" : 0.010012,
+        "heartRate" : 150,
+        "speed" : 3.295031,
+        "time" : 1080.960101
+      },
+      {
+        "altitude" : 138.983843,
+        "distance" : 3900,
+        "energyRate" : 12,
+        "grade" : 0.010004,
+        "heartRate" : 150,
+        "speed" : 3.328688,
+        "time" : 1170.685971
+      },
+      {
+        "altitude" : 141.985025,
+        "distance" : 4200,
+        "energyRate" : 12,
+        "grade" : 0.010004,
+        "heartRate" : 150,
+        "speed" : 3.328688,
+        "time" : 1260.811563
+      },
+      {
+        "altitude" : 144.986207,
+        "distance" : 4500,
+        "energyRate" : 12,
+        "grade" : 0.010004,
+        "heartRate" : 150,
+        "speed" : 3.328688,
+        "time" : 1350.937156
+      },
+      {
+        "altitude" : 147.98739,
+        "distance" : 4800,
+        "energyRate" : 12,
+        "grade" : 0.010004,
+        "heartRate" : 150,
+        "speed" : 3.328688,
+        "time" : 1441.062749
+      },
+      {
+        "altitude" : 148.022856,
+        "distance" : 5100,
+        "grade" : -0.020008,
+        "heartRate" : 160,
+        "speed" : 3.498621,
+        "time" : 1529.746409
+      },
+      {
+        "altitude" : 142.020492,
+        "distance" : 5400,
+        "energyRate" : 11.915144,
+        "grade" : -0.020008,
+        "heartRate" : 160,
+        "speed" : 3.498621,
+        "time" : 1615.494473
+      },
+      {
+        "altitude" : 136.018128,
+        "distance" : 5700,
+        "energyRate" : 13,
+        "grade" : -0.020008,
+        "heartRate" : 160,
+        "speed" : 3.498621,
+        "time" : 1701.242536
+      },
+      {
+        "altitude" : 130.015763,
+        "distance" : 6000,
+        "energyRate" : 13,
+        "grade" : -0.020008,
+        "heartRate" : 160,
+        "speed" : 3.498621,
+        "time" : 1786.9906
+      },
+      {
+        "altitude" : 124.013399,
+        "distance" : 6300,
+        "energyRate" : 13,
+        "grade" : -0.020008,
+        "heartRate" : 160,
+        "speed" : 3.498621,
+        "time" : 1872.738664
+      },
+      {
+        "altitude" : 118.011034,
+        "distance" : 6600,
+        "energyRate" : 13,
+        "grade" : -0.020008,
+        "heartRate" : 160,
+        "speed" : 3.498621,
+        "time" : 1958.486728
+      },
+      {
+        "altitude" : 112.00867,
+        "distance" : 6900,
+        "energyRate" : 13,
+        "grade" : -0.020008,
+        "heartRate" : 160,
+        "speed" : 3.498621,
+        "time" : 2044.234791
+      },
+      {
+        "altitude" : 106.006305,
+        "distance" : 7200,
+        "energyRate" : 13,
+        "grade" : -0.020008,
+        "heartRate" : 160,
+        "speed" : 3.498621,
+        "time" : 2129.982855
+      },
+      {
+        "altitude" : 100.003941,
+        "distance" : 7500,
+        "energyRate" : 13,
+        "grade" : -0.020008,
+        "heartRate" : 160,
+        "speed" : 3.498621,
+        "time" : 2215.730919
+      },
+      {
+        "altitude" : 94.001576,
+        "distance" : 7800,
+        "energyRate" : 13,
+        "grade" : -0.020008,
+        "heartRate" : 160,
+        "speed" : 3.498621,
+        "time" : 2301.478983
+      }
+    ],
+    "pointSums" : {
+      "altitude" : 94461.361922,
+      "distance" : 3204000,
+      "energyRate" : 9435.229329,
+      "grade" : -1.356513,
+      "heartRate" : 101100,
+      "speed" : 2718.391357,
+      "time" : 955512.876642
+    },
+    "sections" : [
+      {
+        "stretch" : {
+          "averageHeartRate" : 154.46912,
+          "end" : 8000,
+          "energy" : 466.430952,
+          "flatDistance" : 7967.773677,
+          "flatSpeed" : 3.378116,
+          "gain" : 49.703895,
+          "grade" : -0.001248,
+          "loss" : 59.690495,
+          "maxHeartRate" : 160,
+          "movingTime" : 2358.644359,
+          "speed" : 3.391779,
+          "start" : 0,
+          "time" : 2358.644359
+        },
+        "terrain" : "flat"
+      }
+    ],
+    "terrain" : [
+      {
+        "averageHeartRate" : 154.46912,
+        "distance" : 8000,
+        "energy" : 466.430952,
+        "movingTime" : 2358.644359,
+        "speed" : 3.391779,
+        "terrain" : "flat",
+        "time" : 2358.644359
+      }
+    ],
+    "total" : {
+      "averageHeartRate" : 154.46912,
+      "end" : 8000,
+      "energy" : 466.430952,
+      "flatDistance" : 7967.773677,
+      "flatSpeed" : 3.378116,
+      "gain" : 49.703895,
+      "grade" : -0.001248,
+      "loss" : 59.690495,
+      "maxHeartRate" : 160,
+      "movingTime" : 2358.644359,
+      "speed" : 3.391779,
+      "start" : 0,
+      "time" : 2358.644359
+    }
+  },
+  "gps only" : {
+    "energySource" : "recorded",
+    "highest" : 155.045508,
+    "kilometers" : [
+      {
+        "isFull" : "yes",
+        "number" : 1,
+        "stretch" : {
+          "averageHeartRate" : 145,
+          "end" : 1000,
+          "energy" : 57.11943,
+          "flatDistance" : 1001.802757,
+          "flatSpeed" : 3.215644,
+          "gain" : 0.616168,
+          "grade" : 0.000116,
+          "loss" : 0,
+          "maxHeartRate" : 145,
+          "movingTime" : 311.540351,
+          "speed" : 3.209857,
+          "start" : 0,
+          "time" : 311.540351
+        }
+      },
+      {
+        "isFull" : "yes",
+        "number" : 2,
+        "stretch" : {
+          "averageHeartRate" : 165.435111,
+          "end" : 2000,
+          "energy" : 82.59666,
+          "flatDistance" : 1198.82203,
+          "flatSpeed" : 3.216777,
+          "gain" : 39.081027,
+          "grade" : 0.031822,
+          "loss" : 7.291977,
+          "maxHeartRate" : 168,
+          "movingTime" : 372.678024,
+          "speed" : 2.683281,
+          "start" : 1000,
+          "time" : 372.678024
+        }
+      },
+      {
+        "isFull" : "yes",
+        "number" : 3,
+        "stretch" : {
+          "averageHeartRate" : 148.713864,
+          "end" : 3000,
+          "energy" : 51.010363,
+          "flatDistance" : 921.577378,
+          "flatSpeed" : 3.09729,
+          "gain" : 0,
+          "grade" : -0.015996,
+          "loss" : 16.34177,
+          "maxHeartRate" : 150,
+          "movingTime" : 297.543139,
+          "speed" : 3.360857,
+          "start" : 2000,
+          "time" : 297.543139
+        }
+      },
+      {
+        "isFull" : "yes",
+        "number" : 4,
+        "stretch" : {
+          "averageHeartRate" : 145.330745,
+          "end" : 4000,
+          "energy" : 57.350709,
+          "flatDistance" : 1001.169967,
+          "flatSpeed" : 3.200446,
+          "gain" : 0.584558,
+          "grade" : 0.000186,
+          "loss" : 0.052783,
+          "maxHeartRate" : 148,
+          "movingTime" : 312.82205,
+          "speed" : 3.196706,
+          "start" : 3000,
+          "time" : 312.82205
+        }
+      },
+      {
+        "isFull" : "yes",
+        "number" : 5,
+        "stretch" : {
+          "averageHeartRate" : 164.809273,
+          "end" : 5000,
+          "energy" : 84.388773,
+          "flatDistance" : 1221.152682,
+          "flatSpeed" : 3.237137,
+          "gain" : 38.799072,
+          "grade" : 0.036409,
+          "loss" : 2.390234,
+          "maxHeartRate" : 168,
+          "movingTime" : 377.232345,
+          "speed" : 2.650886,
+          "start" : 4000,
+          "time" : 377.232345
+        }
+      },
+      {
+        "isFull" : "yes",
+        "number" : 6,
+        "stretch" : {
+          "averageHeartRate" : 148.925277,
+          "end" : 6000,
+          "energy" : 48.928083,
+          "flatDistance" : 898.749589,
+          "flatSpeed" : 3.084396,
+          "gain" : 0,
+          "grade" : -0.020737,
+          "loss" : 20.7858,
+          "maxHeartRate" : 150,
+          "movingTime" : 291.385911,
+          "speed" : 3.431875,
+          "start" : 5000,
+          "time" : 291.385911
+        }
+      },
+      {
+        "isFull" : "no",
+        "number" : 7,
+        "stretch" : {
+          "averageHeartRate" : 148,
+          "end" : 6215.098997,
+          "energy" : 12.686769,
+          "flatDistance" : 217.094031,
+          "flatSpeed" : 3.137172,
+          "gain" : 0,
+          "grade" : 0.001805,
+          "loss" : 0.036564,
+          "maxHeartRate" : 148,
+          "movingTime" : 69.200556,
+          "speed" : 3.108342,
+          "start" : 6000,
+          "time" : 69.200556
+        }
+      }
+    ],
+    "miles" : [
+      {
+        "isFull" : "yes",
+        "number" : 1,
+        "stretch" : {
+          "averageHeartRate" : 155.036825,
+          "end" : 1609.344,
+          "energy" : 113.799636,
+          "flatDistance" : 1791.229513,
+          "flatSpeed" : 3.22932,
+          "gain" : 30.573536,
+          "grade" : 0.018707,
+          "loss" : 0,
+          "maxHeartRate" : 168,
+          "movingTime" : 554.677011,
+          "speed" : 2.901407,
+          "start" : 0,
+          "time" : 554.677011
+        }
+      },
+      {
+        "isFull" : "yes",
+        "number" : 2,
+        "stretch" : {
+          "averageHeartRate" : 151.557734,
+          "end" : 3218.688,
+          "energy" : 89.683872,
+          "flatDistance" : 1549.100815,
+          "flatSpeed" : 3.118984,
+          "gain" : 9.123659,
+          "grade" : -0.008862,
+          "loss" : 23.633747,
+          "maxHeartRate" : 168,
+          "movingTime" : 496.66844,
+          "speed" : 3.240278,
+          "start" : 1609.344,
+          "time" : 496.66844
+        }
+      },
+      {
+        "isFull" : "yes",
+        "number" : 3,
+        "stretch" : {
+          "averageHeartRate" : 156.690778,
+          "end" : 4828.032,
+          "energy" : 117.807638,
+          "flatDistance" : 1824.604631,
+          "flatSpeed" : 3.233261,
+          "gain" : 36.052208,
+          "grade" : 0.022215,
+          "loss" : 0.052783,
+          "maxHeartRate" : 168,
+          "movingTime" : 564.323248,
+          "speed" : 2.851812,
+          "start" : 3218.688,
+          "time" : 564.323248
+        }
+      },
+      {
+        "isFull" : "no",
+        "number" : 4,
+        "stretch" : {
+          "averageHeartRate" : 150.343204,
+          "end" : 6215.098997,
+          "energy" : 72.789641,
+          "flatDistance" : 1295.433475,
+          "flatSpeed" : 3.10854,
+          "gain" : 3.331422,
+          "grade" : -0.013992,
+          "loss" : 23.212597,
+          "maxHeartRate" : 168,
+          "movingTime" : 416.733678,
+          "speed" : 3.328425,
+          "start" : 4828.032,
+          "time" : 416.733678
+        }
+      }
+    ],
+    "pointCount" : 623,
+    "points" : [
+      {
+        "altitude" : 100.118288,
+        "distance" : 0,
+        "energyRate" : 11,
+        "grade" : -0.015569,
+        "heartRate" : 145,
+        "speed" : 3.155283,
+        "time" : 0
+      },
+      {
+        "altitude" : 100.017276,
+        "distance" : 300,
+        "energyRate" : 11,
+        "grade" : -0.005941,
+        "heartRate" : 145,
+        "speed" : 3.160433,
+        "time" : 93.588429
+      },
+      {
+        "altitude" : 99.853962,
+        "distance" : 600,
+        "energyRate" : 11,
+        "grade" : 0.002126,
+        "heartRate" : 145,
+        "speed" : 3.173336,
+        "time" : 186.952937
+      },
+      {
+        "altitude" : 100.039322,
+        "distance" : 900,
+        "energyRate" : 11,
+        "grade" : 0.003797,
+        "heartRate" : 145,
+        "speed" : 3.253888,
+        "time" : 280.607615
+      },
+      {
+        "altitude" : 109.775756,
+        "distance" : 1200,
+        "energyRate" : 14,
+        "grade" : 0.051375,
+        "heartRate" : 168,
+        "speed" : 2.516976,
+        "time" : 391.739318
+      },
+      {
+        "altitude" : 124.685919,
+        "distance" : 1500,
+        "energyRate" : 14,
+        "grade" : 0.052577,
+        "heartRate" : 168,
+        "speed" : 2.518023,
+        "time" : 511.018804
+      },
+      {
+        "altitude" : 139.348409,
+        "distance" : 1800,
+        "energyRate" : 11.617659,
+        "grade" : -0.000317,
+        "heartRate" : 168,
+        "speed" : 3.053925,
+        "time" : 631.088097
+      },
+      {
+        "altitude" : 128.199844,
+        "distance" : 2100,
+        "energyRate" : 9,
+        "grade" : -0.034625,
+        "heartRate" : 150,
+        "speed" : 3.803801,
+        "time" : 710.328562
+      },
+      {
+        "altitude" : 116.747843,
+        "distance" : 2400,
+        "energyRate" : 9.952484,
+        "grade" : -0.027323,
+        "heartRate" : 150,
+        "speed" : 3.541976,
+        "time" : 788.969243
+      },
+      {
+        "altitude" : 115.737092,
+        "distance" : 2700,
+        "energyRate" : 11,
+        "grade" : 9.2e-05,
+        "heartRate" : 148,
+        "speed" : 3.156775,
+        "time" : 885.446267
+      },
+      {
+        "altitude" : 116.060342,
+        "distance" : 3000,
+        "energyRate" : 11,
+        "grade" : 0.001795,
+        "heartRate" : 148,
+        "speed" : 3.117092,
+        "time" : 981.761515
+      },
+      {
+        "altitude" : 115.82342,
+        "distance" : 3300,
+        "energyRate" : 11,
+        "grade" : 0.005545,
+        "heartRate" : 145,
+        "speed" : 3.197371,
+        "time" : 1076.296528
+      },
+      {
+        "altitude" : 116.041915,
+        "distance" : 3600,
+        "energyRate" : 11,
+        "grade" : 0.001578,
+        "heartRate" : 145,
+        "speed" : 3.264379,
+        "time" : 1169.888559
+      },
+      {
+        "altitude" : 115.661878,
+        "distance" : 3900,
+        "energyRate" : 11,
+        "grade" : -2.2e-05,
+        "heartRate" : 145,
+        "speed" : 3.129083,
+        "time" : 1263.603786
+      },
+      {
+        "altitude" : 120.85449,
+        "distance" : 4200,
+        "energyRate" : 14,
+        "grade" : 0.050529,
+        "heartRate" : 168,
+        "speed" : 2.473227,
+        "time" : 1364.891291
+      },
+      {
+        "altitude" : 135.568492,
+        "distance" : 4500,
+        "energyRate" : 14,
+        "grade" : 0.047886,
+        "heartRate" : 168,
+        "speed" : 2.458615,
+        "time" : 1484.57379
+      },
+      {
+        "altitude" : 150.402593,
+        "distance" : 4800,
+        "energyRate" : 14,
+        "grade" : 0.048971,
+        "heartRate" : 168,
+        "speed" : 2.547461,
+        "time" : 1604.415237
+      },
+      {
+        "altitude" : 148.624165,
+        "distance" : 5100,
+        "energyRate" : 9,
+        "grade" : -0.03446,
+        "heartRate" : 150,
+        "speed" : 3.800775,
+        "time" : 1698.241402
+      },
+      {
+        "altitude" : 136.466952,
+        "distance" : 5400,
+        "energyRate" : 9.017545,
+        "grade" : -0.039436,
+        "heartRate" : 150,
+        "speed" : 3.77148,
+        "time" : 1777.122263
+      },
+      {
+        "altitude" : 132.052204,
+        "distance" : 5700,
+        "energyRate" : 11,
+        "grade" : -0.000232,
+        "heartRate" : 148,
+        "speed" : 3.139941,
+        "time" : 1866.857246
+      },
+      {
+        "altitude" : 131.918203,
+        "distance" : 6000,
+        "energyRate" : 11,
+        "grade" : 0.00175,
+        "heartRate" : 148,
+        "speed" : 3.084037,
+        "time" : 1963.20182
+      }
+    ],
+    "pointSums" : {
+      "altitude" : 76132.126102,
+      "distance" : 1937525.098997,
+      "energyRate" : 7108.698862,
+      "grade" : 3.23587,
+      "heartRate" : 95059.236314,
+      "speed" : 1941.941541,
+      "time" : 637367.618476
+    },
+    "sections" : [
+      {
+        "stretch" : {
+          "averageHeartRate" : 145,
+          "end" : 1000,
+          "energy" : 57.11943,
+          "flatDistance" : 1001.802757,
+          "flatSpeed" : 3.215644,
+          "gain" : 0.616168,
+          "grade" : 0.000116,
+          "loss" : 0,
+          "maxHeartRate" : 145,
+          "movingTime" : 311.540351,
+          "speed" : 3.209857,
+          "start" : 0,
+          "time" : 311.540351
+        },
+        "terrain" : "flat"
+      },
+      {
+        "stretch" : {
+          "averageHeartRate" : 167.920927,
+          "end" : 1790,
+          "energy" : 73.563241,
+          "flatDistance" : 1022.715816,
+          "flatSpeed" : 3.241648,
+          "gain" : 38.899114,
+          "grade" : 0.049281,
+          "loss" : 0,
+          "maxHeartRate" : 168,
+          "movingTime" : 315.492524,
+          "speed" : 2.504021,
+          "start" : 1000,
+          "time" : 315.492524
+        },
+        "terrain" : "uphill"
+      },
+      {
+        "stretch" : {
+          "averageHeartRate" : 150.527263,
+          "end" : 2420,
+          "energy" : 25.854038,
+          "flatDistance" : 518.765637,
+          "flatSpeed" : 3.083502,
+          "gain" : 0.181914,
+          "grade" : -0.036414,
+          "loss" : 23.122608,
+          "maxHeartRate" : 168,
+          "movingTime" : 168.239126,
+          "speed" : 3.74467,
+          "start" : 1790,
+          "time" : 168.239126
+        },
+        "terrain" : "downhill"
+      },
+      {
+        "stretch" : {
+          "averageHeartRate" : 146.249871,
+          "end" : 4100,
+          "energy" : 97.24016,
+          "flatDistance" : 1681.152786,
+          "flatSpeed" : 3.169589,
+          "gain" : 0.653213,
+          "grade" : 5.3e-05,
+          "loss" : 0.563923,
+          "maxHeartRate" : 148,
+          "movingTime" : 530.400875,
+          "speed" : 3.167416,
+          "start" : 2420,
+          "time" : 530.400875
+        },
+        "terrain" : "flat"
+      },
+      {
+        "stretch" : {
+          "averageHeartRate" : 167.772143,
+          "end" : 4900,
+          "energy" : 74.117711,
+          "flatDistance" : 1030.321856,
+          "flatSpeed" : 3.23699,
+          "gain" : 38.516181,
+          "grade" : 0.048145,
+          "loss" : 0,
+          "maxHeartRate" : 168,
+          "movingTime" : 318.296255,
+          "speed" : 2.513382,
+          "start" : 4100,
+          "time" : 318.296255
+        },
+        "terrain" : "uphill"
+      },
+      {
+        "stretch" : {
+          "averageHeartRate" : 150.486119,
+          "end" : 5520,
+          "energy" : 25.243619,
+          "flatDistance" : 510.201029,
+          "flatSpeed" : 3.090067,
+          "gain" : 0.214235,
+          "grade" : -0.036504,
+          "loss" : 22.846468,
+          "maxHeartRate" : 168,
+          "movingTime" : 165.110041,
+          "speed" : 3.755071,
+          "start" : 4900,
+          "time" : 165.110041
+        },
+        "terrain" : "downhill"
+      },
+      {
+        "stretch" : {
+          "averageHeartRate" : 148,
+          "end" : 6215.098997,
+          "energy" : 40.942587,
+          "flatDistance" : 695.408554,
+          "flatSpeed" : 3.113911,
+          "gain" : 0,
+          "grade" : 0.000155,
+          "loss" : 0.36613,
+          "maxHeartRate" : 148,
+          "movingTime" : 223.323204,
+          "speed" : 3.112525,
+          "start" : 5520,
+          "time" : 223.323204
+        },
+        "terrain" : "flat"
+      }
+    ],
+    "terrain" : [
+      {
+        "averageHeartRate" : 167.846206,
+        "distance" : 1590,
+        "energy" : 147.680952,
+        "movingTime" : 633.788779,
+        "speed" : 2.508722,
+        "terrain" : "uphill",
+        "time" : 633.788779
+      },
+      {
+        "averageHeartRate" : 150.506884,
+        "distance" : 1250,
+        "energy" : 51.097657,
+        "movingTime" : 333.349167,
+        "speed" : 3.749822,
+        "terrain" : "downhill",
+        "time" : 333.349167
+      },
+      {
+        "averageHeartRate" : 146.251241,
+        "distance" : 3375.098997,
+        "energy" : 195.302178,
+        "movingTime" : 1065.264431,
+        "speed" : 3.16832,
+        "terrain" : "flat",
+        "time" : 1065.264431
+      }
+    ],
+    "total" : {
+      "averageHeartRate" : 153.683461,
+      "end" : 6215.098997,
+      "energy" : 394.080787,
+      "flatDistance" : 6460.368434,
+      "flatSpeed" : 3.178686,
+      "gain" : 79.080825,
+      "grade" : 0.005179,
+      "loss" : 46.899128,
+      "maxHeartRate" : 168,
+      "movingTime" : 2032.402377,
+      "speed" : 3.058006,
+      "start" : 0,
+      "time" : 2032.402377
+    }
+  },
+  "hike with lunch at the top" : {
+    "energySource" : "recorded",
+    "highest" : 578.08,
+    "kilometers" : [
+      {
+        "isFull" : "yes",
+        "number" : 1,
+        "stretch" : {
+          "averageHeartRate" : 135,
+          "end" : 1000,
+          "energy" : 148.148148,
+          "flatDistance" : 2182.290475,
+          "flatSpeed" : 1.964061,
+          "gain" : 119.784,
+          "grade" : 0.119784,
+          "loss" : 0,
+          "maxHeartRate" : 135,
+          "movingTime" : 1111.111111,
+          "speed" : 0.9,
+          "start" : 0,
+          "time" : 1111.111111
+        }
+      },
+      {
+        "isFull" : "yes",
+        "number" : 2,
+        "stretch" : {
+          "averageHeartRate" : 135,
+          "end" : 2000,
+          "energy" : 148.148148,
+          "flatDistance" : 2184.582922,
+          "flatSpeed" : 1.966125,
+          "gain" : 120,
+          "grade" : 0.12,
+          "loss" : 0,
+          "maxHeartRate" : 135,
+          "movingTime" : 1111.111111,
+          "speed" : 0.9,
+          "start" : 1000,
+          "time" : 1111.111111
+        }
+      },
+      {
+        "isFull" : "yes",
+        "number" : 3,
+        "stretch" : {
+          "averageHeartRate" : 135,
+          "end" : 3000,
+          "energy" : 148.148148,
+          "flatDistance" : 2184.582922,
+          "flatSpeed" : 1.966125,
+          "gain" : 120,
+          "grade" : 0.12,
+          "loss" : 0,
+          "maxHeartRate" : 135,
+          "movingTime" : 1111.111111,
+          "speed" : 0.9,
+          "start" : 2000,
+          "time" : 1111.111111
+        }
+      },
+      {
+        "isFull" : "yes",
+        "number" : 4,
+        "stretch" : {
+          "end" : 4000,
+          "energy" : 148.148148,
+          "flatDistance" : 2159.566866,
+          "flatSpeed" : 1.94361,
+          "gain" : 118.08,
+          "grade" : 0.11808,
+          "loss" : 0,
+          "movingTime" : 1111.111111,
+          "speed" : 0.9,
+          "start" : 3000,
+          "time" : 2911.111111
+        }
+      },
+      {
+        "isFull" : "yes",
+        "number" : 5,
+        "stretch" : {
+          "averageHeartRate" : 110,
+          "end" : 5000,
+          "energy" : 69.444444,
+          "flatDistance" : 412.361589,
+          "flatSpeed" : 0.494834,
+          "gain" : 0,
+          "grade" : -0.11808,
+          "loss" : 118.08,
+          "maxHeartRate" : 110,
+          "movingTime" : 833.333333,
+          "speed" : 1.2,
+          "start" : 4000,
+          "time" : 833.333333
+        }
+      },
+      {
+        "isFull" : "yes",
+        "number" : 6,
+        "stretch" : {
+          "averageHeartRate" : 110,
+          "end" : 6000,
+          "energy" : 69.444444,
+          "flatDistance" : 403.567452,
+          "flatSpeed" : 0.484281,
+          "gain" : 0,
+          "grade" : -0.12,
+          "loss" : 120,
+          "maxHeartRate" : 110,
+          "movingTime" : 833.333333,
+          "speed" : 1.2,
+          "start" : 5000,
+          "time" : 833.333333
+        }
+      },
+      {
+        "isFull" : "yes",
+        "number" : 7,
+        "stretch" : {
+          "averageHeartRate" : 110,
+          "end" : 7000,
+          "energy" : 69.444444,
+          "flatDistance" : 403.567452,
+          "flatSpeed" : 0.484281,
+          "gain" : 0,
+          "grade" : -0.12,
+          "loss" : 120,
+          "maxHeartRate" : 110,
+          "movingTime" : 833.333333,
+          "speed" : 1.2,
+          "start" : 6000,
+          "time" : 833.333333
+        }
+      },
+      {
+        "isFull" : "yes",
+        "number" : 8,
+        "stretch" : {
+          "averageHeartRate" : 110,
+          "end" : 8000,
+          "energy" : 69.444444,
+          "flatDistance" : 403.710363,
+          "flatSpeed" : 0.484452,
+          "gain" : 0,
+          "grade" : -0.119808,
+          "loss" : 119.808,
+          "maxHeartRate" : 110,
+          "movingTime" : 833.333333,
+          "speed" : 1.2,
+          "start" : 7000,
+          "time" : 833.333333
+        }
+      }
+    ],
+    "miles" : [
+      {
+        "isFull" : "yes",
+        "number" : 1,
+        "stretch" : {
+          "averageHeartRate" : 135,
+          "end" : 1609.344,
+          "energy" : 238.421333,
+          "flatDistance" : 3513.452971,
+          "flatSpeed" : 1.964843,
+          "gain" : 192.90528,
+          "grade" : 0.119866,
+          "loss" : 0,
+          "maxHeartRate" : 135,
+          "movingTime" : 1788.16,
+          "speed" : 0.9,
+          "start" : 0,
+          "time" : 1788.16
+        }
+      },
+      {
+        "isFull" : "yes",
+        "number" : 2,
+        "stretch" : {
+          "averageHeartRate" : 135,
+          "end" : 3218.688,
+          "energy" : 238.421333,
+          "flatDistance" : 3515.745418,
+          "flatSpeed" : 1.966125,
+          "gain" : 193.12128,
+          "grade" : 0.12,
+          "loss" : 0,
+          "maxHeartRate" : 135,
+          "movingTime" : 1788.16,
+          "speed" : 0.9,
+          "start" : 1609.344,
+          "time" : 1788.16
+        }
+      },
+      {
+        "isFull" : "yes",
+        "number" : 3,
+        "stretch" : {
+          "end" : 4828.032,
+          "energy" : 173.252148,
+          "flatDistance" : 2024.785697,
+          "flatSpeed" : 1.29948,
+          "gain" : 91.83744,
+          "grade" : -0.003484,
+          "loss" : 97.44384,
+          "movingTime" : 1558.151111,
+          "speed" : 1.032855,
+          "start" : 3218.688,
+          "time" : 3358.151111
+        }
+      },
+      {
+        "isFull" : "yes",
+        "number" : 4,
+        "stretch" : {
+          "averageHeartRate" : 110,
+          "end" : 6437.376,
+          "energy" : 111.76,
+          "flatDistance" : 649.478858,
+          "flatSpeed" : 0.484281,
+          "gain" : 0,
+          "grade" : -0.12,
+          "loss" : 193.12128,
+          "maxHeartRate" : 110,
+          "movingTime" : 1341.12,
+          "speed" : 1.2,
+          "start" : 4828.032,
+          "time" : 1341.12
+        }
+      },
+      {
+        "isFull" : "no",
+        "number" : 5,
+        "stretch" : {
+          "averageHeartRate" : 110,
+          "end" : 8000,
+          "energy" : 108.515556,
+          "flatDistance" : 630.767098,
+          "flatSpeed" : 0.484391,
+          "gain" : 0,
+          "grade" : -0.119877,
+          "loss" : 187.32288,
+          "maxHeartRate" : 110,
+          "movingTime" : 1302.186667,
+          "speed" : 1.2,
+          "start" : 6437.376,
+          "time" : 1302.186667
+        }
+      }
+    ],
+    "pointCount" : 801,
+    "points" : [
+      {
+        "altitude" : 100.216,
+        "distance" : 0,
+        "energyRate" : 8,
+        "grade" : 0.113568,
+        "heartRate" : 135,
+        "speed" : 0.9,
+        "time" : 0
+      },
+      {
+        "altitude" : 136,
+        "distance" : 300,
+        "energyRate" : 8,
+        "grade" : 0.12,
+        "heartRate" : 135,
+        "speed" : 0.9,
+        "time" : 333.333333
+      },
+      {
+        "altitude" : 172,
+        "distance" : 600,
+        "energyRate" : 8,
+        "grade" : 0.12,
+        "heartRate" : 135,
+        "speed" : 0.9,
+        "time" : 666.666667
+      },
+      {
+        "altitude" : 208,
+        "distance" : 900,
+        "energyRate" : 8,
+        "grade" : 0.12,
+        "heartRate" : 135,
+        "speed" : 0.9,
+        "time" : 1000
+      },
+      {
+        "altitude" : 244,
+        "distance" : 1200,
+        "energyRate" : 8,
+        "grade" : 0.12,
+        "heartRate" : 135,
+        "speed" : 0.9,
+        "time" : 1333.333333
+      },
+      {
+        "altitude" : 280,
+        "distance" : 1500,
+        "energyRate" : 8,
+        "grade" : 0.12,
+        "heartRate" : 135,
+        "speed" : 0.9,
+        "time" : 1666.666667
+      },
+      {
+        "altitude" : 316,
+        "distance" : 1800,
+        "energyRate" : 8,
+        "grade" : 0.12,
+        "heartRate" : 135,
+        "speed" : 0.9,
+        "time" : 2000
+      },
+      {
+        "altitude" : 352,
+        "distance" : 2100,
+        "energyRate" : 8,
+        "grade" : 0.12,
+        "heartRate" : 135,
+        "speed" : 0.9,
+        "time" : 2333.333333
+      },
+      {
+        "altitude" : 388,
+        "distance" : 2400,
+        "energyRate" : 8,
+        "grade" : 0.12,
+        "heartRate" : 135,
+        "speed" : 0.9,
+        "time" : 2666.666667
+      },
+      {
+        "altitude" : 424,
+        "distance" : 2700,
+        "energyRate" : 8,
+        "grade" : 0.12,
+        "heartRate" : 135,
+        "speed" : 0.9,
+        "time" : 3000
+      },
+      {
+        "altitude" : 460,
+        "distance" : 3000,
+        "energyRate" : 8,
+        "grade" : 0.12,
+        "heartRate" : 135,
+        "speed" : 0.9,
+        "time" : 3333.333333
+      },
+      {
+        "altitude" : 496,
+        "distance" : 3300,
+        "energyRate" : 8,
+        "grade" : 0.12,
+        "heartRate" : 135,
+        "speed" : 0.9,
+        "time" : 3666.666667
+      },
+      {
+        "altitude" : 532,
+        "distance" : 3600,
+        "energyRate" : 8,
+        "grade" : 0.12,
+        "heartRate" : 135,
+        "speed" : 0.9,
+        "time" : 4000
+      },
+      {
+        "altitude" : 568,
+        "distance" : 3900,
+        "energyRate" : 8,
+        "grade" : 0.12,
+        "heartRate" : 135,
+        "speed" : 0.9,
+        "time" : 4333.333333
+      },
+      {
+        "altitude" : 556,
+        "distance" : 4200,
+        "energyRate" : 5,
+        "grade" : -0.12,
+        "heartRate" : 110,
+        "speed" : 1.2,
+        "time" : 6411.111111
+      },
+      {
+        "altitude" : 520,
+        "distance" : 4500,
+        "energyRate" : 5,
+        "grade" : -0.12,
+        "heartRate" : 110,
+        "speed" : 1.2,
+        "time" : 6661.111111
+      },
+      {
+        "altitude" : 484,
+        "distance" : 4800,
+        "energyRate" : 5,
+        "grade" : -0.12,
+        "heartRate" : 110,
+        "speed" : 1.2,
+        "time" : 6911.111111
+      },
+      {
+        "altitude" : 448,
+        "distance" : 5100,
+        "energyRate" : 5,
+        "grade" : -0.12,
+        "heartRate" : 110,
+        "speed" : 1.2,
+        "time" : 7161.111111
+      },
+      {
+        "altitude" : 412,
+        "distance" : 5400,
+        "energyRate" : 5,
+        "grade" : -0.12,
+        "heartRate" : 110,
+        "speed" : 1.2,
+        "time" : 7411.111111
+      },
+      {
+        "altitude" : 376,
+        "distance" : 5700,
+        "energyRate" : 5,
+        "grade" : -0.12,
+        "heartRate" : 110,
+        "speed" : 1.2,
+        "time" : 7661.111111
+      },
+      {
+        "altitude" : 340,
+        "distance" : 6000,
+        "energyRate" : 5,
+        "grade" : -0.12,
+        "heartRate" : 110,
+        "speed" : 1.2,
+        "time" : 7911.111111
+      },
+      {
+        "altitude" : 304,
+        "distance" : 6300,
+        "energyRate" : 5,
+        "grade" : -0.12,
+        "heartRate" : 110,
+        "speed" : 1.2,
+        "time" : 8161.111111
+      },
+      {
+        "altitude" : 268,
+        "distance" : 6600,
+        "energyRate" : 5,
+        "grade" : -0.12,
+        "heartRate" : 110,
+        "speed" : 1.2,
+        "time" : 8411.111111
+      },
+      {
+        "altitude" : 232,
+        "distance" : 6900,
+        "energyRate" : 5,
+        "grade" : -0.12,
+        "heartRate" : 110,
+        "speed" : 1.2,
+        "time" : 8661.111111
+      },
+      {
+        "altitude" : 196,
+        "distance" : 7200,
+        "energyRate" : 5,
+        "grade" : -0.12,
+        "heartRate" : 110,
+        "speed" : 1.2,
+        "time" : 8911.111111
+      },
+      {
+        "altitude" : 160,
+        "distance" : 7500,
+        "energyRate" : 5,
+        "grade" : -0.12,
+        "heartRate" : 110,
+        "speed" : 1.2,
+        "time" : 9161.111111
+      },
+      {
+        "altitude" : 124,
+        "distance" : 7800,
+        "energyRate" : 5,
+        "grade" : -0.12,
+        "heartRate" : 110,
+        "speed" : 1.2,
+        "time" : 9411.111111
+      }
+    ],
+    "pointSums" : {
+      "altitude" : 272094.68256,
+      "distance" : 3204000,
+      "energyRate" : 5195.611111,
+      "grade" : -0.129235,
+      "heartRate" : 98110,
+      "speed" : 840.5,
+      "time" : 4059022.222222
+    },
+    "sections" : [
+      {
+        "stretch" : {
+          "averageHeartRate" : 134.790376,
+          "end" : 4010,
+          "energy" : 593.287037,
+          "flatDistance" : 8719.664074,
+          "flatSpeed" : 1.958253,
+          "gain" : 477.864,
+          "grade" : 0.119108,
+          "loss" : 0.24,
+          "maxHeartRate" : 135,
+          "movingTime" : 4452.777778,
+          "speed" : 0.900561,
+          "start" : 0,
+          "time" : 6252.777778
+        },
+        "terrain" : "uphill"
+      },
+      {
+        "stretch" : {
+          "averageHeartRate" : 110,
+          "end" : 8000,
+          "energy" : 277.083333,
+          "flatDistance" : 1614.565968,
+          "flatSpeed" : 0.485584,
+          "gain" : 0,
+          "grade" : -0.119711,
+          "loss" : 477.648,
+          "maxHeartRate" : 110,
+          "movingTime" : 3325,
+          "speed" : 1.2,
+          "start" : 4010,
+          "time" : 3325
+        },
+        "terrain" : "downhill"
+      }
+    ],
+    "terrain" : [
+      {
+        "averageHeartRate" : 134.790376,
+        "distance" : 4010,
+        "energy" : 593.287037,
+        "movingTime" : 4452.777778,
+        "speed" : 0.900561,
+        "terrain" : "uphill",
+        "time" : 6252.777778
+      },
+      {
+        "averageHeartRate" : 110,
+        "distance" : 3990,
+        "energy" : 277.083333,
+        "movingTime" : 3325,
+        "speed" : 1.2,
+        "terrain" : "downhill",
+        "time" : 3325
+      }
+    ],
+    "total" : {
+      "averageHeartRate" : 124.272651,
+      "end" : 8000,
+      "energy" : 870.37037,
+      "flatDistance" : 10334.230042,
+      "flatSpeed" : 1.328687,
+      "gain" : 477.864,
+      "grade" : -3e-06,
+      "loss" : 477.888,
+      "maxHeartRate" : 135,
+      "movingTime" : 7777.777778,
+      "speed" : 1.028571,
+      "start" : 0,
+      "time" : 9577.777778
+    }
+  },
+  "hike without calories" : {
+    "energySource" : "estimated",
+    "highest" : 577.940291,
+    "kilometers" : [
+      {
+        "isFull" : "yes",
+        "number" : 1,
+        "stretch" : {
+          "averageHeartRate" : 135,
+          "end" : 1000,
+          "energy" : 81.545205,
+          "flatDistance" : 2183.584875,
+          "flatSpeed" : 1.965226,
+          "gain" : 119.849381,
+          "grade" : 0.119849,
+          "loss" : 0,
+          "maxHeartRate" : 135,
+          "movingTime" : 1111.111111,
+          "speed" : 0.9,
+          "start" : 0,
+          "time" : 1111.111111
+        }
+      },
+      {
+        "isFull" : "yes",
+        "number" : 2,
+        "stretch" : {
+          "averageHeartRate" : 135,
+          "end" : 2000,
+          "energy" : 81.403678,
+          "flatDistance" : 2179.795122,
+          "flatSpeed" : 1.961816,
+          "gain" : 119.551482,
+          "grade" : 0.119551,
+          "loss" : 0,
+          "maxHeartRate" : 135,
+          "movingTime" : 1111.111111,
+          "speed" : 0.9,
+          "start" : 1000,
+          "time" : 1111.111111
+        }
+      },
+      {
+        "isFull" : "yes",
+        "number" : 3,
+        "stretch" : {
+          "averageHeartRate" : 135,
+          "end" : 3000,
+          "energy" : 81.712406,
+          "flatDistance" : 2188.062113,
+          "flatSpeed" : 1.969256,
+          "gain" : 120.301995,
+          "grade" : 0.120302,
+          "loss" : 0,
+          "maxHeartRate" : 135,
+          "movingTime" : 1111.111111,
+          "speed" : 0.9,
+          "start" : 2000,
+          "time" : 1111.111111
+        }
+      },
+      {
+        "isFull" : "yes",
+        "number" : 4,
+        "stretch" : {
+          "averageHeartRate" : 134.369868,
+          "end" : 4000,
+          "energy" : 80.511572,
+          "flatDistance" : 2155.906679,
+          "flatSpeed" : 1.526726,
+          "gain" : 117.676857,
+          "grade" : 0.117677,
+          "loss" : 0,
+          "maxHeartRate" : 135,
+          "movingTime" : 1412.111111,
+          "speed" : 0.70816,
+          "start" : 3000,
+          "time" : 1711.111111
+        }
+      },
+      {
+        "isFull" : "yes",
+        "number" : 5,
+        "stretch" : {
+          "averageHeartRate" : 110,
+          "end" : 5000,
+          "energy" : 15.395698,
+          "flatDistance" : 412.259836,
+          "flatSpeed" : 0.494712,
+          "gain" : 0,
+          "grade" : -0.118054,
+          "loss" : 118.053802,
+          "maxHeartRate" : 110,
+          "movingTime" : 833.333333,
+          "speed" : 1.2,
+          "start" : 4000,
+          "time" : 833.333333
+        }
+      },
+      {
+        "isFull" : "yes",
+        "number" : 6,
+        "stretch" : {
+          "averageHeartRate" : 110,
+          "end" : 6000,
+          "energy" : 15.10655,
+          "flatDistance" : 404.517149,
+          "flatSpeed" : 0.485421,
+          "gain" : 0,
+          "grade" : -0.119753,
+          "loss" : 119.752614,
+          "maxHeartRate" : 110,
+          "movingTime" : 833.333333,
+          "speed" : 1.2,
+          "start" : 5000,
+          "time" : 833.333333
+        }
+      },
+      {
+        "isFull" : "yes",
+        "number" : 7,
+        "stretch" : {
+          "averageHeartRate" : 110,
+          "end" : 7000,
+          "energy" : 15.073395,
+          "flatDistance" : 403.62934,
+          "flatSpeed" : 0.484355,
+          "gain" : 0,
+          "grade" : -0.120412,
+          "loss" : 120.411583,
+          "maxHeartRate" : 110,
+          "movingTime" : 833.333333,
+          "speed" : 1.2,
+          "start" : 6000,
+          "time" : 833.333333
+        }
+      },
+      {
+        "isFull" : "yes",
+        "number" : 8,
+        "stretch" : {
+          "averageHeartRate" : 110,
+          "end" : 8000,
+          "energy" : 15.127155,
+          "flatDistance" : 405.068898,
+          "flatSpeed" : 0.486083,
+          "gain" : 0,
+          "grade" : -0.119571,
+          "loss" : 119.571424,
+          "maxHeartRate" : 110,
+          "movingTime" : 833.333333,
+          "speed" : 1.2,
+          "start" : 7000,
+          "time" : 833.333333
+        }
+      }
+    ],
+    "miles" : [
+      {
+        "isFull" : "yes",
+        "number" : 1,
+        "stretch" : {
+          "averageHeartRate" : 135,
+          "end" : 1609.344,
+          "energy" : 131.10728,
+          "flatDistance" : 3510.738298,
+          "flatSpeed" : 1.963324,
+          "gain" : 192.566715,
+          "grade" : 0.119655,
+          "loss" : 0,
+          "maxHeartRate" : 135,
+          "movingTime" : 1788.16,
+          "speed" : 0.9,
+          "start" : 0,
+          "time" : 1788.16
+        }
+      },
+      {
+        "isFull" : "yes",
+        "number" : 2,
+        "stretch" : {
+          "averageHeartRate" : 135,
+          "end" : 3218.688,
+          "energy" : 131.455756,
+          "flatDistance" : 3520.069656,
+          "flatSpeed" : 1.968543,
+          "gain" : 193.442144,
+          "grade" : 0.120199,
+          "loss" : 0,
+          "maxHeartRate" : 135,
+          "movingTime" : 1788.16,
+          "speed" : 0.9,
+          "start" : 1609.344,
+          "time" : 1788.16
+        }
+      },
+      {
+        "isFull" : "yes",
+        "number" : 3,
+        "stretch" : {
+          "averageHeartRate" : 123.878542,
+          "end" : 4828.032,
+          "energy" : 75.44658,
+          "flatDistance" : 2020.278334,
+          "flatSpeed" : 1.086667,
+          "gain" : 91.370855,
+          "grade" : -0.003375,
+          "loss" : 96.802598,
+          "maxHeartRate" : 135,
+          "movingTime" : 1859.151111,
+          "speed" : 0.865634,
+          "start" : 3218.688,
+          "time" : 2158.151111
+        }
+      },
+      {
+        "isFull" : "yes",
+        "number" : 4,
+        "stretch" : {
+          "averageHeartRate" : 110,
+          "end" : 6437.376,
+          "energy" : 24.227949,
+          "flatDistance" : 648.766319,
+          "flatSpeed" : 0.48375,
+          "gain" : 0,
+          "grade" : -0.120668,
+          "loss" : 194.196967,
+          "maxHeartRate" : 110,
+          "movingTime" : 1341.12,
+          "speed" : 1.2,
+          "start" : 4828.032,
+          "time" : 1341.12
+        }
+      },
+      {
+        "isFull" : "no",
+        "number" : 5,
+        "stretch" : {
+          "averageHeartRate" : 110,
+          "end" : 8000,
+          "energy" : 23.638093,
+          "flatDistance" : 632.971405,
+          "flatSpeed" : 0.486083,
+          "gain" : 0,
+          "grade" : -0.119536,
+          "loss" : 186.789858,
+          "maxHeartRate" : 110,
+          "movingTime" : 1302.186667,
+          "speed" : 1.2,
+          "start" : 6437.376,
+          "time" : 1302.186667
+        }
+      }
+    ],
+    "pointCount" : 801,
+    "points" : [
+      {
+        "altitude" : 100.560577,
+        "distance" : 0,
+        "energyRate" : 4.098359,
+        "grade" : 0.100813,
+        "heartRate" : 135,
+        "speed" : 0.9,
+        "time" : 0
+      },
+      {
+        "altitude" : 136.051788,
+        "distance" : 300,
+        "energyRate" : 4.267771,
+        "grade" : 0.112858,
+        "heartRate" : 135,
+        "speed" : 0.9,
+        "time" : 333.333333
+      },
+      {
+        "altitude" : 172.014635,
+        "distance" : 600,
+        "energyRate" : 4.484099,
+        "grade" : 0.124255,
+        "heartRate" : 135,
+        "speed" : 0.9,
+        "time" : 666.666667
+      },
+      {
+        "altitude" : 207.969533,
+        "distance" : 900,
+        "energyRate" : 4.310498,
+        "grade" : 0.112864,
+        "heartRate" : 135,
+        "speed" : 0.9,
+        "time" : 1000
+      },
+      {
+        "altitude" : 244.453814,
+        "distance" : 1200,
+        "energyRate" : 4.306193,
+        "grade" : 0.113775,
+        "heartRate" : 135,
+        "speed" : 0.9,
+        "time" : 1333.333333
+      },
+      {
+        "altitude" : 279.900861,
+        "distance" : 1500,
+        "energyRate" : 4.614145,
+        "grade" : 0.131795,
+        "heartRate" : 135,
+        "speed" : 0.9,
+        "time" : 1666.666667
+      },
+      {
+        "altitude" : 315.887563,
+        "distance" : 1800,
+        "energyRate" : 4.42293,
+        "grade" : 0.120613,
+        "heartRate" : 135,
+        "speed" : 0.9,
+        "time" : 2000
+      },
+      {
+        "altitude" : 351.761083,
+        "distance" : 2100,
+        "energyRate" : 4.653383,
+        "grade" : 0.133054,
+        "heartRate" : 135,
+        "speed" : 0.9,
+        "time" : 2333.333333
+      },
+      {
+        "altitude" : 388.102296,
+        "distance" : 2400,
+        "energyRate" : 4.368865,
+        "grade" : 0.117844,
+        "heartRate" : 135,
+        "speed" : 0.9,
+        "time" : 2666.666667
+      },
+      {
+        "altitude" : 424.044253,
+        "distance" : 2700,
+        "energyRate" : 4.383017,
+        "grade" : 0.118832,
+        "heartRate" : 135,
+        "speed" : 0.9,
+        "time" : 3000
+      },
+      {
+        "altitude" : 460.263435,
+        "distance" : 3000,
+        "energyRate" : 4.367698,
+        "grade" : 0.11477,
+        "heartRate" : 135,
+        "speed" : 0.9,
+        "time" : 3333.333333
+      },
+      {
+        "altitude" : 495.983693,
+        "distance" : 3300,
+        "energyRate" : 4.229066,
+        "grade" : 0.111771,
+        "heartRate" : 135,
+        "speed" : 0.9,
+        "time" : 3666.666667
+      },
+      {
+        "altitude" : 532.722389,
+        "distance" : 3600,
+        "energyRate" : 4.422221,
+        "grade" : 0.118893,
+        "heartRate" : 135,
+        "speed" : 0.9,
+        "time" : 4000
+      },
+      {
+        "altitude" : 567.937835,
+        "distance" : 3900,
+        "energyRate" : 4.298249,
+        "grade" : 0.110076,
+        "heartRate" : 135,
+        "speed" : 0.9,
+        "time" : 4333.333333
+      },
+      {
+        "altitude" : 555.708442,
+        "distance" : 4200,
+        "energyRate" : 1.128049,
+        "grade" : -0.106943,
+        "heartRate" : 110,
+        "speed" : 1.2,
+        "time" : 5211.111111
+      },
+      {
+        "altitude" : 519.99137,
+        "distance" : 4500,
+        "energyRate" : 1.110491,
+        "grade" : -0.112084,
+        "heartRate" : 110,
+        "speed" : 1.2,
+        "time" : 5461.111111
+      },
+      {
+        "altitude" : 484.425339,
+        "distance" : 4800,
+        "energyRate" : 1.116604,
+        "grade" : -0.111884,
+        "heartRate" : 110,
+        "speed" : 1.2,
+        "time" : 5711.111111
+      },
+      {
+        "altitude" : 447.973573,
+        "distance" : 5100,
+        "energyRate" : 1.090918,
+        "grade" : -0.118245,
+        "heartRate" : 110,
+        "speed" : 1.2,
+        "time" : 5961.111111
+      },
+      {
+        "altitude" : 411.917935,
+        "distance" : 5400,
+        "energyRate" : 1.096713,
+        "grade" : -0.11887,
+        "heartRate" : 110,
+        "speed" : 1.2,
+        "time" : 6211.111111
+      },
+      {
+        "altitude" : 376.37542,
+        "distance" : 5700,
+        "energyRate" : 1.0793,
+        "grade" : -0.123502,
+        "heartRate" : 110,
+        "speed" : 1.2,
+        "time" : 6461.111111
+      },
+      {
+        "altitude" : 340.133875,
+        "distance" : 6000,
+        "energyRate" : 1.117165,
+        "grade" : -0.1147,
+        "heartRate" : 110,
+        "speed" : 1.2,
+        "time" : 6711.111111
+      },
+      {
+        "altitude" : 304.078177,
+        "distance" : 6300,
+        "energyRate" : 1.082996,
+        "grade" : -0.126321,
+        "heartRate" : 110,
+        "speed" : 1.2,
+        "time" : 6961.111111
+      },
+      {
+        "altitude" : 268.083376,
+        "distance" : 6600,
+        "energyRate" : 1.102527,
+        "grade" : -0.116528,
+        "heartRate" : 110,
+        "speed" : 1.2,
+        "time" : 7211.111111
+      },
+      {
+        "altitude" : 231.860719,
+        "distance" : 6900,
+        "energyRate" : 1.067443,
+        "grade" : -0.125006,
+        "heartRate" : 110,
+        "speed" : 1.2,
+        "time" : 7461.111111
+      },
+      {
+        "altitude" : 195.905627,
+        "distance" : 7200,
+        "energyRate" : 1.079614,
+        "grade" : -0.121633,
+        "heartRate" : 110,
+        "speed" : 1.2,
+        "time" : 7711.111111
+      },
+      {
+        "altitude" : 159.865389,
+        "distance" : 7500,
+        "energyRate" : 1.07863,
+        "grade" : -0.119657,
+        "heartRate" : 110,
+        "speed" : 1.2,
+        "time" : 7961.111111
+      },
+      {
+        "altitude" : 123.962129,
+        "distance" : 7800,
+        "energyRate" : 1.123156,
+        "grade" : -0.108656,
+        "heartRate" : 110,
+        "speed" : 1.2,
+        "time" : 8211.111111
+      }
+    ],
+    "pointSums" : {
+      "altitude" : 272065.882383,
+      "distance" : 3204000,
+      "energyRate" : 2190.992338,
+      "grade" : -0.16448,
+      "heartRate" : 98110,
+      "speed" : 840.5,
+      "time" : 3577822.222222
+    },
+    "sections" : [
+      {
+        "stretch" : {
+          "averageHeartRate" : 134.836247,
+          "end" : 4000,
+          "energy" : 325.172861,
+          "flatDistance" : 8707.34879,
+          "flatSpeed" : 1.834886,
+          "gain" : 477.379714,
+          "grade" : 0.119345,
+          "loss" : 0,
+          "maxHeartRate" : 135,
+          "movingTime" : 4745.444444,
+          "speed" : 0.842914,
+          "start" : 0,
+          "time" : 5044.444444
+        },
+        "terrain" : "uphill"
+      },
+      {
+        "stretch" : {
+          "averageHeartRate" : 110,
+          "end" : 8000,
+          "energy" : 60.702797,
+          "flatDistance" : 1625.475223,
+          "flatSpeed" : 0.487643,
+          "gain" : 0,
+          "grade" : -0.119447,
+          "loss" : 477.789423,
+          "maxHeartRate" : 110,
+          "movingTime" : 3333.333333,
+          "speed" : 1.2,
+          "start" : 4000,
+          "time" : 3333.333333
+        },
+        "terrain" : "downhill"
+      }
+    ],
+    "terrain" : [
+      {
+        "averageHeartRate" : 134.836247,
+        "distance" : 4000,
+        "energy" : 325.172861,
+        "movingTime" : 4745.444444,
+        "speed" : 0.842914,
+        "terrain" : "uphill",
+        "time" : 5044.444444
+      },
+      {
+        "averageHeartRate" : 110,
+        "distance" : 4000,
+        "energy" : 60.702797,
+        "movingTime" : 3333.333333,
+        "speed" : 1.2,
+        "terrain" : "downhill",
+        "time" : 3333.333333
+      }
+    ],
+    "total" : {
+      "averageHeartRate" : 124.272651,
+      "end" : 8000,
+      "energy" : 385.875658,
+      "flatDistance" : 10332.824013,
+      "flatSpeed" : 1.279008,
+      "gain" : 477.379714,
+      "grade" : -5.1e-05,
+      "loss" : 477.789423,
+      "maxHeartRate" : 135,
+      "movingTime" : 8078.777778,
+      "speed" : 0.990249,
+      "start" : 0,
+      "time" : 8377.777778
+    }
+  },
+  "hilly run" : {
+    "energySource" : "recorded",
+    "highest" : 139.2496,
+    "kilometers" : [
+      {
+        "isFull" : "yes",
+        "number" : 1,
+        "stretch" : {
+          "averageHeartRate" : 145.003067,
+          "end" : 1000,
+          "energy" : 57.291667,
+          "flatDistance" : 1002.757085,
+          "flatSpeed" : 3.208823,
+          "gain" : 0.4,
+          "grade" : 0.0004,
+          "loss" : 0,
+          "maxHeartRate" : 152.666667,
+          "movingTime" : 312.5,
+          "speed" : 3.2,
+          "start" : 0,
+          "time" : 312.5
+        }
+      },
+      {
+        "isFull" : "yes",
+        "number" : 2,
+        "stretch" : {
+          "averageHeartRate" : 165.44734,
+          "end" : 2000,
+          "energy" : 82.561404,
+          "flatDistance" : 1197.455929,
+          "flatSpeed" : 3.213512,
+          "gain" : 38.8496,
+          "grade" : 0.0316,
+          "loss" : 7.2496,
+          "maxHeartRate" : 168,
+          "movingTime" : 372.631579,
+          "speed" : 2.683616,
+          "start" : 1000,
+          "time" : 372.631579
+        }
+      },
+      {
+        "isFull" : "yes",
+        "number" : 3,
+        "stretch" : {
+          "averageHeartRate" : 148.704722,
+          "end" : 3000,
+          "energy" : 51.273345,
+          "flatDistance" : 921.561514,
+          "flatSpeed" : 3.084089,
+          "gain" : 0,
+          "grade" : -0.016,
+          "loss" : 16,
+          "maxHeartRate" : 150,
+          "movingTime" : 298.811545,
+          "speed" : 3.346591,
+          "start" : 2000,
+          "time" : 298.811545
+        }
+      },
+      {
+        "isFull" : "no",
+        "number" : 4,
+        "stretch" : {
+          "averageHeartRate" : 148,
+          "end" : 3100,
+          "energy" : 5.913978,
+          "flatDistance" : 100,
+          "flatSpeed" : 3.1,
+          "gain" : 0,
+          "grade" : 0,
+          "loss" : 0,
+          "maxHeartRate" : 148,
+          "movingTime" : 32.258065,
+          "speed" : 3.1,
+          "start" : 3000,
+          "time" : 32.258065
+        }
+      }
+    ],
+    "miles" : [
+      {
+        "isFull" : "yes",
+        "number" : 1,
+        "stretch" : {
+          "averageHeartRate" : 155.073195,
+          "end" : 1609.344,
+          "energy" : 114.163773,
+          "flatDistance" : 1792.613422,
+          "flatSpeed" : 3.222748,
+          "gain" : 30.4672,
+          "grade" : 0.018931,
+          "loss" : 0,
+          "maxHeartRate" : 168,
+          "movingTime" : 556.2376,
+          "speed" : 2.893267,
+          "start" : 0,
+          "time" : 556.2376
+        }
+      },
+      {
+        "isFull" : "no",
+        "number" : 2,
+        "stretch" : {
+          "averageHeartRate" : 152.002687,
+          "end" : 3100,
+          "energy" : 82.87662,
+          "flatDistance" : 1429.161106,
+          "flatSpeed" : 3.107118,
+          "gain" : 8.7824,
+          "grade" : -0.009705,
+          "loss" : 23.2496,
+          "maxHeartRate" : 168,
+          "movingTime" : 459.963588,
+          "speed" : 3.240813,
+          "start" : 1609.344,
+          "time" : 459.963588
+        }
+      }
+    ],
+    "pointCount" : 311,
+    "points" : [
+      {
+        "altitude" : 100,
+        "distance" : 0,
+        "energyRate" : 11,
+        "grade" : 0,
+        "heartRate" : 145,
+        "speed" : 3.2,
+        "time" : 0
+      },
+      {
+        "altitude" : 100,
+        "distance" : 300,
+        "energyRate" : 11,
+        "grade" : 0,
+        "heartRate" : 145,
+        "speed" : 3.2,
+        "time" : 93.75
+      },
+      {
+        "altitude" : 100,
+        "distance" : 600,
+        "energyRate" : 11,
+        "grade" : 0,
+        "heartRate" : 145,
+        "speed" : 3.2,
+        "time" : 187.5
+      },
+      {
+        "altitude" : 100,
+        "distance" : 900,
+        "energyRate" : 11,
+        "grade" : 0,
+        "heartRate" : 145,
+        "speed" : 3.2,
+        "time" : 281.25
+      },
+      {
+        "altitude" : 110,
+        "distance" : 1200,
+        "energyRate" : 14,
+        "grade" : 0.05,
+        "heartRate" : 168,
+        "speed" : 2.5,
+        "time" : 392.5
+      },
+      {
+        "altitude" : 125,
+        "distance" : 1500,
+        "energyRate" : 14,
+        "grade" : 0.05,
+        "heartRate" : 168,
+        "speed" : 2.5,
+        "time" : 512.5
+      },
+      {
+        "altitude" : 139.2496,
+        "distance" : 1800,
+        "energyRate" : 11.5,
+        "grade" : -0.001718,
+        "heartRate" : 159,
+        "speed" : 3.15,
+        "time" : 632.5
+      },
+      {
+        "altitude" : 128,
+        "distance" : 2100,
+        "energyRate" : 9,
+        "grade" : -0.04,
+        "heartRate" : 150,
+        "speed" : 3.8,
+        "time" : 711.447368
+      },
+      {
+        "altitude" : 116.32,
+        "distance" : 2400,
+        "energyRate" : 10,
+        "grade" : -0.01696,
+        "heartRate" : 149.055556,
+        "speed" : 3.45,
+        "time" : 790.394737
+      },
+      {
+        "altitude" : 116,
+        "distance" : 2700,
+        "energyRate" : 11,
+        "grade" : 0,
+        "heartRate" : 148,
+        "speed" : 3.1,
+        "time" : 887.16893
+      },
+      {
+        "altitude" : 116,
+        "distance" : 3000,
+        "energyRate" : 11,
+        "grade" : 0,
+        "heartRate" : 148,
+        "speed" : 3.1,
+        "time" : 983.943124
+      }
+    ],
+    "pointSums" : {
+      "altitude" : 35507.848,
+      "distance" : 482050,
+      "energyRate" : 3548.473306,
+      "grade" : 1.6,
+      "heartRate" : 47442.722222,
+      "speed" : 967.511853,
+      "time" : 159850.800085
+    },
+    "sections" : [
+      {
+        "stretch" : {
+          "averageHeartRate" : 145,
+          "end" : 990,
+          "energy" : 56.71875,
+          "flatDistance" : 991.55211,
+          "flatSpeed" : 3.205017,
+          "gain" : 0.2,
+          "grade" : 0.000202,
+          "loss" : 0,
+          "maxHeartRate" : 145,
+          "movingTime" : 309.375,
+          "speed" : 3.2,
+          "start" : 0,
+          "time" : 309.375
+        },
+        "terrain" : "flat"
+      },
+      {
+        "stretch" : {
+          "averageHeartRate" : 167.765766,
+          "end" : 1790,
+          "energy" : 74.30625,
+          "flatDistance" : 1032.805788,
+          "flatSpeed" : 3.236368,
+          "gain" : 38.91568,
+          "grade" : 0.048645,
+          "loss" : 0,
+          "maxHeartRate" : 168,
+          "movingTime" : 319.125,
+          "speed" : 2.506855,
+          "start" : 990,
+          "time" : 319.125
+        },
+        "terrain" : "uphill"
+      },
+      {
+        "stretch" : {
+          "averageHeartRate" : 150.443429,
+          "end" : 2400,
+          "energy" : 24.617544,
+          "flatDistance" : 499.487912,
+          "flatSpeed" : 3.085263,
+          "gain" : 0.13392,
+          "grade" : -0.03737,
+          "loss" : 22.9296,
+          "maxHeartRate" : 168,
+          "movingTime" : 161.894737,
+          "speed" : 3.76788,
+          "start" : 1790,
+          "time" : 161.894737
+        },
+        "terrain" : "downhill"
+      },
+      {
+        "stretch" : {
+          "averageHeartRate" : 148.001169,
+          "end" : 3100,
+          "energy" : 41.397849,
+          "flatDistance" : 697.928718,
+          "flatSpeed" : 3.090827,
+          "gain" : 0,
+          "grade" : -0.000457,
+          "loss" : 0.32,
+          "maxHeartRate" : 149.055556,
+          "movingTime" : 225.806452,
+          "speed" : 3.1,
+          "start" : 2400,
+          "time" : 225.806452
+        },
+        "terrain" : "flat"
+      }
+    ],
+    "terrain" : [
+      {
+        "averageHeartRate" : 167.765766,
+        "distance" : 800,
+        "energy" : 74.30625,
+        "movingTime" : 319.125,
+        "speed" : 2.506855,
+        "terrain" : "uphill",
+        "time" : 319.125
+      },
+      {
+        "averageHeartRate" : 150.443429,
+        "distance" : 610,
+        "energy" : 24.617544,
+        "movingTime" : 161.894737,
+        "speed" : 3.76788,
+        "terrain" : "downhill",
+        "time" : 161.894737
+      },
+      {
+        "averageHeartRate" : 146.266268,
+        "distance" : 1690,
+        "energy" : 98.116599,
+        "movingTime" : 535.181452,
+        "speed" : 3.157807,
+        "terrain" : "flat",
+        "time" : 535.181452
+      }
+    ],
+    "total" : {
+      "averageHeartRate" : 153.683389,
+      "end" : 3100,
+      "energy" : 197.040393,
+      "flatDistance" : 3221.774528,
+      "flatSpeed" : 3.17041,
+      "gain" : 39.2496,
+      "grade" : 0.005161,
+      "loss" : 23.2496,
+      "maxHeartRate" : 168,
+      "movingTime" : 1016.201188,
+      "speed" : 3.050577,
+      "start" : 0,
+      "time" : 1016.201188
+    }
+  },
+  "noisy sensors on a winding way" : {
+    "energySource" : "recorded",
+    "highest" : 139.230588,
+    "kilometers" : [
+      {
+        "isFull" : "yes",
+        "number" : 1,
+        "stretch" : {
+          "averageHeartRate" : 145.003067,
+          "end" : 1000,
+          "energy" : 57.291667,
+          "flatDistance" : 1001.208473,
+          "flatSpeed" : 3.203867,
+          "gain" : 0.870222,
+          "grade" : -6.5e-05,
+          "loss" : 0,
+          "maxHeartRate" : 152.666667,
+          "movingTime" : 312.5,
+          "speed" : 3.2,
+          "start" : 0,
+          "time" : 312.5
+        }
+      },
+      {
+        "isFull" : "yes",
+        "number" : 2,
+        "stretch" : {
+          "averageHeartRate" : 165.44734,
+          "end" : 2000,
+          "energy" : 82.561404,
+          "flatDistance" : 1198.972589,
+          "flatSpeed" : 3.217582,
+          "gain" : 38.867452,
+          "grade" : 0.031754,
+          "loss" : 7.363539,
+          "maxHeartRate" : 168,
+          "movingTime" : 372.631579,
+          "speed" : 2.683616,
+          "start" : 1000,
+          "time" : 372.631579
+        }
+      },
+      {
+        "isFull" : "yes",
+        "number" : 3,
+        "stretch" : {
+          "averageHeartRate" : 148.704722,
+          "end" : 3000,
+          "energy" : 51.273345,
+          "flatDistance" : 923.564753,
+          "flatSpeed" : 3.090793,
+          "gain" : 0,
+          "grade" : -0.01562,
+          "loss" : 16.444685,
+          "maxHeartRate" : 150,
+          "movingTime" : 298.811545,
+          "speed" : 3.346591,
+          "start" : 2000,
+          "time" : 298.811545
+        }
+      },
+      {
+        "isFull" : "no",
+        "number" : 4,
+        "stretch" : {
+          "averageHeartRate" : 148,
+          "end" : 3100,
+          "energy" : 5.913978,
+          "flatDistance" : 97.641775,
+          "flatSpeed" : 3.026895,
+          "gain" : 0,
+          "grade" : -0.005083,
+          "loss" : 0,
+          "maxHeartRate" : 148,
+          "movingTime" : 32.258065,
+          "speed" : 3.1,
+          "start" : 3000,
+          "time" : 32.258065
+        }
+      }
+    ],
+    "miles" : [
+      {
+        "isFull" : "yes",
+        "number" : 1,
+        "stretch" : {
+          "averageHeartRate" : 155.073195,
+          "end" : 1609.344,
+          "energy" : 114.163773,
+          "flatDistance" : 1792.481457,
+          "flatSpeed" : 3.22251,
+          "gain" : 30.843494,
+          "grade" : 0.01874,
+          "loss" : 0,
+          "maxHeartRate" : 168,
+          "movingTime" : 556.2376,
+          "speed" : 2.893267,
+          "start" : 0,
+          "time" : 556.2376
+        }
+      },
+      {
+        "isFull" : "no",
+        "number" : 2,
+        "stretch" : {
+          "averageHeartRate" : 152.002687,
+          "end" : 3100,
+          "energy" : 82.87662,
+          "flatDistance" : 1428.906133,
+          "flatSpeed" : 3.106564,
+          "gain" : 8.89418,
+          "grade" : -0.009793,
+          "loss" : 23.808224,
+          "maxHeartRate" : 168,
+          "movingTime" : 459.963588,
+          "speed" : 3.240813,
+          "start" : 1609.344,
+          "time" : 459.963588
+        }
+      }
+    ],
+    "pointCount" : 311,
+    "points" : [
+      {
+        "altitude" : 100.177433,
+        "distance" : 0,
+        "energyRate" : 11,
+        "grade" : -0.022817,
+        "heartRate" : 145,
+        "speed" : 3.2,
+        "time" : 0
+      },
+      {
+        "altitude" : 100.017641,
+        "distance" : 300,
+        "energyRate" : 11,
+        "grade" : -0.008488,
+        "heartRate" : 145,
+        "speed" : 3.2,
+        "time" : 93.75
+      },
+      {
+        "altitude" : 99.766478,
+        "distance" : 600,
+        "energyRate" : 11,
+        "grade" : 0.003734,
+        "heartRate" : 145,
+        "speed" : 3.2,
+        "time" : 187.5
+      },
+      {
+        "altitude" : 99.965331,
+        "distance" : 900,
+        "energyRate" : 11,
+        "grade" : -4.6e-05,
+        "heartRate" : 145,
+        "speed" : 3.2,
+        "time" : 281.25
+      },
+      {
+        "altitude" : 109.922267,
+        "distance" : 1200,
+        "energyRate" : 14,
+        "grade" : 0.053714,
+        "heartRate" : 168,
+        "speed" : 2.5,
+        "time" : 392.5
+      },
+      {
+        "altitude" : 125.010604,
+        "distance" : 1500,
+        "energyRate" : 14,
+        "grade" : 0.050841,
+        "heartRate" : 168,
+        "speed" : 2.5,
+        "time" : 512.5
+      },
+      {
+        "altitude" : 139.230588,
+        "distance" : 1800,
+        "energyRate" : 11.5,
+        "grade" : -0.007185,
+        "heartRate" : 159,
+        "speed" : 3.15,
+        "time" : 632.5
+      },
+      {
+        "altitude" : 128.047689,
+        "distance" : 2100,
+        "energyRate" : 9,
+        "grade" : -0.031651,
+        "heartRate" : 150,
+        "speed" : 3.8,
+        "time" : 711.447368
+      },
+      {
+        "altitude" : 116.736898,
+        "distance" : 2400,
+        "energyRate" : 10,
+        "grade" : -0.028189,
+        "heartRate" : 149.055556,
+        "speed" : 3.45,
+        "time" : 790.394737
+      },
+      {
+        "altitude" : 115.566454,
+        "distance" : 2700,
+        "energyRate" : 11,
+        "grade" : -0.004205,
+        "heartRate" : 148,
+        "speed" : 3.1,
+        "time" : 887.16893
+      },
+      {
+        "altitude" : 116.2468,
+        "distance" : 3000,
+        "energyRate" : 11,
+        "grade" : 0.002891,
+        "heartRate" : 148,
+        "speed" : 3.1,
+        "time" : 983.943124
+      }
+    ],
+    "pointSums" : {
+      "altitude" : 35501.796068,
+      "distance" : 482050,
+      "energyRate" : 3548.473306,
+      "grade" : 1.557203,
+      "heartRate" : 47442.722222,
+      "speed" : 967.511853,
+      "time" : 159850.800085
+    },
+    "sections" : [
+      {
+        "stretch" : {
+          "averageHeartRate" : 145.003067,
+          "end" : 1000,
+          "energy" : 57.291667,
+          "flatDistance" : 1001.208473,
+          "flatSpeed" : 3.203867,
+          "gain" : 0.870222,
+          "grade" : -6.5e-05,
+          "loss" : 0,
+          "maxHeartRate" : 152.666667,
+          "movingTime" : 312.5,
+          "speed" : 3.2,
+          "start" : 0,
+          "time" : 312.5
+        },
+        "terrain" : "flat"
+      },
+      {
+        "stretch" : {
+          "averageHeartRate" : 167.987869,
+          "end" : 1790,
+          "energy" : 73.733333,
+          "flatDistance" : 1023.697266,
+          "flatSpeed" : 3.239548,
+          "gain" : 38.755453,
+          "grade" : 0.049374,
+          "loss" : 0,
+          "maxHeartRate" : 168,
+          "movingTime" : 316,
+          "speed" : 2.5,
+          "start" : 1000,
+          "time" : 316
+        },
+        "terrain" : "uphill"
+      },
+      {
+        "stretch" : {
+          "averageHeartRate" : 150.351355,
+          "end" : 2420,
+          "energy" : 25.80034,
+          "flatDistance" : 518.689822,
+          "flatSpeed" : 3.081087,
+          "gain" : 0.111999,
+          "grade" : -0.036509,
+          "loss" : 23.112369,
+          "maxHeartRate" : 168,
+          "movingTime" : 168.34635,
+          "speed" : 3.742285,
+          "start" : 1790,
+          "time" : 168.34635
+        },
+        "terrain" : "downhill"
+      },
+      {
+        "stretch" : {
+          "averageHeartRate" : 148,
+          "end" : 3100,
+          "energy" : 40.215054,
+          "flatDistance" : 677.79203,
+          "flatSpeed" : 3.089934,
+          "gain" : 0,
+          "grade" : -0.000558,
+          "loss" : 0.695854,
+          "maxHeartRate" : 148,
+          "movingTime" : 219.354839,
+          "speed" : 3.1,
+          "start" : 2420,
+          "time" : 219.354839
+        },
+        "terrain" : "flat"
+      }
+    ],
+    "terrain" : [
+      {
+        "averageHeartRate" : 167.987869,
+        "distance" : 790,
+        "energy" : 73.733333,
+        "movingTime" : 316,
+        "speed" : 2.5,
+        "terrain" : "uphill",
+        "time" : 316
+      },
+      {
+        "averageHeartRate" : 150.351355,
+        "distance" : 630,
+        "energy" : 25.80034,
+        "movingTime" : 168.34635,
+        "speed" : 3.742285,
+        "terrain" : "downhill",
+        "time" : 168.34635
+      },
+      {
+        "averageHeartRate" : 146.239103,
+        "distance" : 1680,
+        "energy" : 97.50672,
+        "movingTime" : 531.854839,
+        "speed" : 3.158757,
+        "terrain" : "flat",
+        "time" : 531.854839
+      }
+    ],
+    "total" : {
+      "averageHeartRate" : 153.683389,
+      "end" : 3100,
+      "energy" : 197.040393,
+      "flatDistance" : 3221.38759,
+      "flatSpeed" : 3.170029,
+      "gain" : 39.737674,
+      "grade" : 0.00502,
+      "loss" : 23.808224,
+      "maxHeartRate" : 168,
+      "movingTime" : 1016.201188,
+      "speed" : 3.050577,
+      "start" : 0,
+      "time" : 1016.201188
+    }
+  },
+  "only a total" : {
+    "energySource" : "recorded",
+    "kilometers" : [
+
+    ],
+    "miles" : [
+
+    ],
+    "pointCount" : 0,
+    "points" : [
+
+    ],
+    "pointSums" : {
+      "altitude" : 0,
+      "distance" : 0,
+      "energyRate" : 0,
+      "grade" : 0,
+      "heartRate" : 0,
+      "speed" : 0,
+      "time" : 0
+    },
+    "sections" : [
+
+    ],
+    "terrain" : [
+
+    ],
+    "total" : {
+      "averageHeartRate" : 153.683389,
+      "end" : 3100,
+      "energy" : 197.040393,
+      "maxHeartRate" : 168,
+      "movingTime" : 1016.201188,
+      "speed" : 3.050577,
+      "start" : 0,
+      "time" : 1016.201188
+    }
+  },
+  "rolling hills" : {
+    "energySource" : "recorded",
+    "highest" : 112.349457,
+    "kilometers" : [
+      {
+        "isFull" : "yes",
+        "number" : 1,
+        "stretch" : {
+          "averageHeartRate" : 152.197074,
+          "end" : 1000,
+          "energy" : 64.785789,
+          "flatDistance" : 1007.587901,
+          "flatSpeed" : 3.110521,
+          "gain" : 11.899855,
+          "grade" : -0.000158,
+          "loss" : 11.961469,
+          "maxHeartRate" : 155,
+          "movingTime" : 323.928945,
+          "speed" : 3.087097,
+          "start" : 0,
+          "time" : 323.928945
+        }
+      },
+      {
+        "isFull" : "yes",
+        "number" : 2,
+        "stretch" : {
+          "averageHeartRate" : 152.194018,
+          "end" : 2000,
+          "energy" : 64.785789,
+          "flatDistance" : 1007.749805,
+          "flatSpeed" : 3.111021,
+          "gain" : 12.087681,
+          "grade" : -1.3e-05,
+          "loss" : 12.101084,
+          "maxHeartRate" : 155,
+          "movingTime" : 323.928945,
+          "speed" : 3.087097,
+          "start" : 1000,
+          "time" : 323.928945
+        }
+      },
+      {
+        "isFull" : "yes",
+        "number" : 3,
+        "stretch" : {
+          "averageHeartRate" : 152.194018,
+          "end" : 3000,
+          "energy" : 64.785789,
+          "flatDistance" : 1008.234126,
+          "flatSpeed" : 3.112516,
+          "gain" : 11.801286,
+          "grade" : 0.0002,
+          "loss" : 11.601749,
+          "maxHeartRate" : 155,
+          "movingTime" : 323.928945,
+          "speed" : 3.087097,
+          "start" : 2000,
+          "time" : 323.928945
+        }
+      },
+      {
+        "isFull" : "yes",
+        "number" : 4,
+        "stretch" : {
+          "averageHeartRate" : 152.194018,
+          "end" : 4000,
+          "energy" : 64.785789,
+          "flatDistance" : 1009.314691,
+          "flatSpeed" : 3.115852,
+          "gain" : 11.99712,
+          "grade" : 0.00043,
+          "loss" : 11.566816,
+          "maxHeartRate" : 155,
+          "movingTime" : 323.928945,
+          "speed" : 3.087097,
+          "start" : 3000,
+          "time" : 323.928945
+        }
+      },
+      {
+        "isFull" : "yes",
+        "number" : 5,
+        "stretch" : {
+          "averageHeartRate" : 152.194018,
+          "end" : 5000,
+          "energy" : 64.785789,
+          "flatDistance" : 1003.865958,
+          "flatSpeed" : 3.099031,
+          "gain" : 11.195714,
+          "grade" : -0.000695,
+          "loss" : 11.890479,
+          "maxHeartRate" : 155,
+          "movingTime" : 323.928945,
+          "speed" : 3.087097,
+          "start" : 4000,
+          "time" : 323.928945
+        }
+      },
+      {
+        "isFull" : "yes",
+        "number" : 6,
+        "stretch" : {
+          "averageHeartRate" : 152.193207,
+          "end" : 6000,
+          "energy" : 64.785789,
+          "flatDistance" : 1010.268121,
+          "flatSpeed" : 3.118795,
+          "gain" : 11.981633,
+          "grade" : 0.000702,
+          "loss" : 11.353923,
+          "maxHeartRate" : 155,
+          "movingTime" : 323.928945,
+          "speed" : 3.087097,
+          "start" : 5000,
+          "time" : 323.928945
+        }
+      }
+    ],
+    "miles" : [
+      {
+        "isFull" : "yes",
+        "number" : 1,
+        "stretch" : {
+          "averageHeartRate" : 152.90951,
+          "end" : 1609.344,
+          "energy" : 105.895457,
+          "flatDistance" : 1673.150923,
+          "flatSpeed" : 3.160005,
+          "gain" : 23.987536,
+          "grade" : 0.005931,
+          "loss" : 14.345508,
+          "maxHeartRate" : 155,
+          "movingTime" : 529.477283,
+          "speed" : 3.039496,
+          "start" : 0,
+          "time" : 529.477283
+        }
+      },
+      {
+        "isFull" : "yes",
+        "number" : 2,
+        "stretch" : {
+          "averageHeartRate" : 151.870988,
+          "end" : 3218.688,
+          "energy" : 103.543841,
+          "flatDistance" : 1596.714734,
+          "flatSpeed" : 3.084133,
+          "gain" : 16.763969,
+          "grade" : -0.00283,
+          "loss" : 21.318793,
+          "maxHeartRate" : 155,
+          "movingTime" : 517.719206,
+          "speed" : 3.108527,
+          "start" : 1609.344,
+          "time" : 517.719206
+        }
+      },
+      {
+        "isFull" : "yes",
+        "number" : 3,
+        "stretch" : {
+          "averageHeartRate" : 152.108639,
+          "end" : 4828.032,
+          "energy" : 104.067344,
+          "flatDistance" : 1615.789466,
+          "flatSpeed" : 3.105277,
+          "gain" : 18.230151,
+          "grade" : -0.000607,
+          "loss" : 19.206359,
+          "maxHeartRate" : 155,
+          "movingTime" : 520.336719,
+          "speed" : 3.09289,
+          "start" : 3218.688,
+          "time" : 520.336719
+        }
+      },
+      {
+        "isFull" : "no",
+        "number" : 4,
+        "stretch" : {
+          "averageHeartRate" : 151.751392,
+          "end" : 6000,
+          "energy" : 75.208092,
+          "flatDistance" : 1161.365479,
+          "flatSpeed" : 3.088406,
+          "gain" : 11.981633,
+          "grade" : -0.003029,
+          "loss" : 15.604859,
+          "maxHeartRate" : 155,
+          "movingTime" : 376.04046,
+          "speed" : 3.116601,
+          "start" : 4828.032,
+          "time" : 376.04046
+        }
+      }
+    ],
+    "pointCount" : 602,
+    "points" : [
+      {
+        "altitude" : 100.335788,
+        "distance" : 0,
+        "energyRate" : 12,
+        "grade" : 0.004952,
+        "heartRate" : 155,
+        "speed" : 2.9,
+        "time" : 0
+      },
+      {
+        "altitude" : 107.35502,
+        "distance" : 300,
+        "energyRate" : 12,
+        "grade" : 0.028584,
+        "heartRate" : 155,
+        "speed" : 2.9,
+        "time" : 103.448276
+      },
+      {
+        "altitude" : 109.903892,
+        "distance" : 600,
+        "energyRate" : 12,
+        "grade" : -0.025077,
+        "heartRate" : 149,
+        "speed" : 3.3,
+        "time" : 202.716823
+      },
+      {
+        "altitude" : 102.441373,
+        "distance" : 900,
+        "energyRate" : 12.029385,
+        "grade" : -0.027131,
+        "heartRate" : 149,
+        "speed" : 3.3,
+        "time" : 293.625914
+      },
+      {
+        "altitude" : 104.992477,
+        "distance" : 1200,
+        "energyRate" : 12,
+        "grade" : 0.025286,
+        "heartRate" : 155,
+        "speed" : 2.9,
+        "time" : 392.894462
+      },
+      {
+        "altitude" : 112.265459,
+        "distance" : 1500,
+        "energyRate" : 12,
+        "grade" : -0.009697,
+        "heartRate" : 153.243902,
+        "speed" : 3.1,
+        "time" : 496.342738
+      },
+      {
+        "altitude" : 105.2397,
+        "distance" : 1800,
+        "energyRate" : 12,
+        "grade" : -0.021199,
+        "heartRate" : 149,
+        "speed" : 3.3,
+        "time" : 587.251829
+      },
+      {
+        "altitude" : 102.406222,
+        "distance" : 2100,
+        "energyRate" : 12,
+        "grade" : 0.030015,
+        "heartRate" : 155,
+        "speed" : 2.9,
+        "time" : 682.340648
+      },
+      {
+        "altitude" : 110.297451,
+        "distance" : 2400,
+        "energyRate" : 12,
+        "grade" : 0.020246,
+        "heartRate" : 155,
+        "speed" : 2.9,
+        "time" : 785.788924
+      },
+      {
+        "altitude" : 107.258172,
+        "distance" : 2700,
+        "energyRate" : 12,
+        "grade" : -0.027418,
+        "heartRate" : 149,
+        "speed" : 3.3,
+        "time" : 880.877743
+      },
+      {
+        "altitude" : 100.363912,
+        "distance" : 3000,
+        "energyRate" : 12,
+        "grade" : 0.00474,
+        "heartRate" : 151.04,
+        "speed" : 3.1,
+        "time" : 971.786834
+      },
+      {
+        "altitude" : 107.42534,
+        "distance" : 3300,
+        "energyRate" : 12,
+        "grade" : 0.030618,
+        "heartRate" : 155,
+        "speed" : 2.9,
+        "time" : 1075.23511
+      },
+      {
+        "altitude" : 110.136093,
+        "distance" : 3600,
+        "energyRate" : 12,
+        "grade" : -0.026342,
+        "heartRate" : 149,
+        "speed" : 3.3,
+        "time" : 1174.503657
+      },
+      {
+        "altitude" : 102.235945,
+        "distance" : 3900,
+        "energyRate" : 12.029385,
+        "grade" : -0.019676,
+        "heartRate" : 149,
+        "speed" : 3.3,
+        "time" : 1265.412748
+      },
+      {
+        "altitude" : 105.352621,
+        "distance" : 4200,
+        "energyRate" : 12,
+        "grade" : 0.024589,
+        "heartRate" : 155,
+        "speed" : 2.9,
+        "time" : 1364.681296
+      },
+      {
+        "altitude" : 111.989929,
+        "distance" : 4500,
+        "energyRate" : 12,
+        "grade" : -0.004004,
+        "heartRate" : 153.243902,
+        "speed" : 3.1,
+        "time" : 1468.129572
+      },
+      {
+        "altitude" : 105.100028,
+        "distance" : 4800,
+        "energyRate" : 12,
+        "grade" : -0.026466,
+        "heartRate" : 149,
+        "speed" : 3.3,
+        "time" : 1559.038662
+      },
+      {
+        "altitude" : 102.620516,
+        "distance" : 5100,
+        "energyRate" : 12,
+        "grade" : 0.031789,
+        "heartRate" : 155,
+        "speed" : 2.9,
+        "time" : 1654.127482
+      },
+      {
+        "altitude" : 109.851719,
+        "distance" : 5400,
+        "energyRate" : 12,
+        "grade" : 0.024383,
+        "heartRate" : 155,
+        "speed" : 2.9,
+        "time" : 1757.575758
+      },
+      {
+        "altitude" : 107.500452,
+        "distance" : 5700,
+        "energyRate" : 12,
+        "grade" : -0.024939,
+        "heartRate" : 149,
+        "speed" : 3.3,
+        "time" : 1852.664577
+      },
+      {
+        "altitude" : 100.801065,
+        "distance" : 6000,
+        "energyRate" : 12,
+        "grade" : -0.005293,
+        "heartRate" : 149,
+        "speed" : 3.3,
+        "time" : 1943.573668
+      }
+    ],
+    "pointSums" : {
+      "altitude" : 63949.780775,
+      "distance" : 1809000,
+      "energyRate" : 7224.176309,
+      "grade" : 0.036675,
+      "heartRate" : 91503.663415,
+      "speed" : 1866.067273,
+      "time" : 589122.257053
+    },
+    "sections" : [
+      {
+        "stretch" : {
+          "averageHeartRate" : 154.80118,
+          "end" : 520,
+          "energy" : 35.69488,
+          "flatDistance" : 586.064447,
+          "flatSpeed" : 3.283745,
+          "gain" : 11.899855,
+          "grade" : 0.022108,
+          "loss" : 0.30723,
+          "maxHeartRate" : 155,
+          "movingTime" : 178.474399,
+          "speed" : 2.913583,
+          "start" : 0,
+          "time" : 178.474399
+        },
+        "terrain" : "uphill"
+      },
+      {
+        "stretch" : {
+          "averageHeartRate" : 149.266831,
+          "end" : 1020,
+          "energy" : 30.470219,
+          "flatDistance" : 442.673406,
+          "flatSpeed" : 2.905614,
+          "gain" : 0.272104,
+          "grade" : -0.022764,
+          "loss" : 11.654239,
+          "maxHeartRate" : 155,
+          "movingTime" : 152.351097,
+          "speed" : 3.281893,
+          "start" : 520,
+          "time" : 152.351097
+        },
+        "terrain" : "downhill"
+      },
+      {
+        "stretch" : {
+          "averageHeartRate" : 154.793188,
+          "end" : 1520,
+          "energy" : 34.315569,
+          "flatDistance" : 565.387299,
+          "flatSpeed" : 3.295223,
+          "gain" : 11.815577,
+          "grade" : 0.023002,
+          "loss" : 0.314613,
+          "maxHeartRate" : 155,
+          "movingTime" : 171.577847,
+          "speed" : 2.914129,
+          "start" : 1020,
+          "time" : 171.577847
+        },
+        "terrain" : "uphill"
+      },
+      {
+        "stretch" : {
+          "averageHeartRate" : 149,
+          "end" : 1980,
+          "energy" : 27.878788,
+          "flatDistance" : 401.937747,
+          "flatSpeed" : 2.883466,
+          "gain" : 0,
+          "grade" : -0.025252,
+          "loss" : 11.615848,
+          "maxHeartRate" : 149,
+          "movingTime" : 139.393939,
+          "speed" : 3.3,
+          "start" : 1520,
+          "time" : 139.393939
+        },
+        "terrain" : "downhill"
+      },
+      {
+        "stretch" : {
+          "averageHeartRate" : 154.748434,
+          "end" : 2410,
+          "energy" : 29.487983,
+          "flatDistance" : 487.488811,
+          "flatSpeed" : 3.306356,
+          "gain" : 10.343546,
+          "grade" : 0.023658,
+          "loss" : 0.170623,
+          "maxHeartRate" : 155,
+          "movingTime" : 147.439916,
+          "speed" : 2.916442,
+          "start" : 1980,
+          "time" : 147.439916
+        },
+        "terrain" : "uphill"
+      },
+      {
+        "stretch" : {
+          "averageHeartRate" : 152.801306,
+          "end" : 2560,
+          "energy" : 9.84326,
+          "flatDistance" : 154.830948,
+          "flatSpeed" : 3.145928,
+          "gain" : 1.457741,
+          "grade" : 0.005205,
+          "loss" : 0.676931,
+          "maxHeartRate" : 155,
+          "movingTime" : 49.216301,
+          "speed" : 3.047771,
+          "start" : 2410,
+          "time" : 49.216301
+        },
+        "terrain" : "flat"
+      },
+      {
+        "stretch" : {
+          "averageHeartRate" : 149,
+          "end" : 2970,
+          "energy" : 24.848485,
+          "flatDistance" : 357.079029,
+          "flatSpeed" : 2.874051,
+          "gain" : 0,
+          "grade" : -0.025541,
+          "loss" : 10.471835,
+          "maxHeartRate" : 149,
+          "movingTime" : 124.242424,
+          "speed" : 3.3,
+          "start" : 2560,
+          "time" : 124.242424
+        },
+        "terrain" : "downhill"
+      },
+      {
+        "stretch" : {
+          "averageHeartRate" : 154.683447,
+          "end" : 3480,
+          "energy" : 34.92163,
+          "flatDistance" : 574.34682,
+          "flatSpeed" : 3.289347,
+          "gain" : 11.741716,
+          "grade" : 0.022135,
+          "loss" : 0.452983,
+          "maxHeartRate" : 155,
+          "movingTime" : 174.60815,
+          "speed" : 2.920826,
+          "start" : 2970,
+          "time" : 174.60815
+        },
+        "terrain" : "uphill"
+      },
+      {
+        "stretch" : {
+          "averageHeartRate" : 149.825375,
+          "end" : 4050,
+          "energy" : 35.130617,
+          "flatDistance" : 516.165734,
+          "flatSpeed" : 2.938552,
+          "gain" : 0.795589,
+          "grade" : -0.018897,
+          "loss" : 11.566816,
+          "maxHeartRate" : 155,
+          "movingTime" : 175.653083,
+          "speed" : 3.245033,
+          "start" : 3480,
+          "time" : 175.653083
+        },
+        "terrain" : "flat"
+      },
+      {
+        "stretch" : {
+          "averageHeartRate" : 154.673292,
+          "end" : 4530,
+          "energy" : 32.852665,
+          "flatDistance" : 538.905762,
+          "flatSpeed" : 3.280743,
+          "gain" : 10.655529,
+          "grade" : 0.021572,
+          "loss" : 0.300804,
+          "maxHeartRate" : 155,
+          "movingTime" : 164.263323,
+          "speed" : 2.922137,
+          "start" : 4050,
+          "time" : 164.263323
+        },
+        "terrain" : "uphill"
+      },
+      {
+        "stretch" : {
+          "averageHeartRate" : 149,
+          "end" : 4980,
+          "energy" : 27.272727,
+          "flatDistance" : 393.041223,
+          "flatSpeed" : 2.882302,
+          "gain" : 0,
+          "grade" : -0.025193,
+          "loss" : 11.336917,
+          "maxHeartRate" : 149,
+          "movingTime" : 136.363636,
+          "speed" : 3.3,
+          "start" : 4530,
+          "time" : 136.363636
+        },
+        "terrain" : "downhill"
+      },
+      {
+        "stretch" : {
+          "averageHeartRate" : 154.516131,
+          "end" : 5530,
+          "energy" : 37.513062,
+          "flatDistance" : 614.884473,
+          "flatSpeed" : 3.278242,
+          "gain" : 11.981633,
+          "grade" : 0.020743,
+          "loss" : 0.573149,
+          "maxHeartRate" : 155,
+          "movingTime" : 187.565308,
+          "speed" : 2.932312,
+          "start" : 4980,
+          "time" : 187.565308
+        },
+        "terrain" : "uphill"
+      },
+      {
+        "stretch" : {
+          "averageHeartRate" : 149,
+          "end" : 6000,
+          "energy" : 28.484848,
+          "flatDistance" : 414.214903,
+          "flatSpeed" : 2.908317,
+          "gain" : 0,
+          "grade" : -0.023318,
+          "loss" : 11.033532,
+          "maxHeartRate" : 149,
+          "movingTime" : 142.424242,
+          "speed" : 3.3,
+          "start" : 5530,
+          "time" : 142.424242
+        },
+        "terrain" : "downhill"
+      }
+    ],
+    "terrain" : [
+      {
+        "averageHeartRate" : 154.699437,
+        "distance" : 2990,
+        "energy" : 204.785789,
+        "movingTime" : 1023.928945,
+        "speed" : 2.920125,
+        "terrain" : "uphill",
+        "time" : 1023.928945
+      },
+      {
+        "averageHeartRate" : 149.058511,
+        "distance" : 2290,
+        "energy" : 138.955068,
+        "movingTime" : 694.77534,
+        "speed" : 3.296029,
+        "terrain" : "downhill",
+        "time" : 694.77534
+      },
+      {
+        "averageHeartRate" : 150.476705,
+        "distance" : 720,
+        "energy" : 44.973877,
+        "movingTime" : 224.869383,
+        "speed" : 3.201859,
+        "terrain" : "flat",
+        "time" : 224.869383
+      }
+    ],
+    "total" : {
+      "averageHeartRate" : 152.194392,
+      "end" : 6000,
+      "energy" : 388.714734,
+      "flatDistance" : 6047.020601,
+      "flatSpeed" : 3.11129,
+      "gain" : 70.963289,
+      "grade" : 7.8e-05,
+      "loss" : 70.47552,
+      "maxHeartRate" : 155,
+      "movingTime" : 1943.573668,
+      "speed" : 3.087097,
+      "start" : 0,
+      "time" : 1943.573668
+    }
+  },
+  "treadmill" : {
+    "energySource" : "recorded",
+    "kilometers" : [
+      {
+        "isFull" : "yes",
+        "number" : 1,
+        "stretch" : {
+          "averageHeartRate" : 145.003067,
+          "end" : 1000,
+          "energy" : 57.291667,
+          "maxHeartRate" : 152.666667,
+          "movingTime" : 312.5,
+          "speed" : 3.2,
+          "start" : 0,
+          "time" : 312.5
+        }
+      },
+      {
+        "isFull" : "yes",
+        "number" : 2,
+        "stretch" : {
+          "averageHeartRate" : 165.44734,
+          "end" : 2000,
+          "energy" : 82.561404,
+          "maxHeartRate" : 168,
+          "movingTime" : 372.631579,
+          "speed" : 2.683616,
+          "start" : 1000,
+          "time" : 372.631579
+        }
+      },
+      {
+        "isFull" : "yes",
+        "number" : 3,
+        "stretch" : {
+          "averageHeartRate" : 148.704722,
+          "end" : 3000,
+          "energy" : 51.273345,
+          "maxHeartRate" : 150,
+          "movingTime" : 298.811545,
+          "speed" : 3.346591,
+          "start" : 2000,
+          "time" : 298.811545
+        }
+      },
+      {
+        "isFull" : "no",
+        "number" : 4,
+        "stretch" : {
+          "averageHeartRate" : 148,
+          "end" : 3100,
+          "energy" : 5.913978,
+          "maxHeartRate" : 148,
+          "movingTime" : 32.258065,
+          "speed" : 3.1,
+          "start" : 3000,
+          "time" : 32.258065
+        }
+      }
+    ],
+    "miles" : [
+      {
+        "isFull" : "yes",
+        "number" : 1,
+        "stretch" : {
+          "averageHeartRate" : 155.073195,
+          "end" : 1609.344,
+          "energy" : 114.163773,
+          "maxHeartRate" : 168,
+          "movingTime" : 556.2376,
+          "speed" : 2.893267,
+          "start" : 0,
+          "time" : 556.2376
+        }
+      },
+      {
+        "isFull" : "no",
+        "number" : 2,
+        "stretch" : {
+          "averageHeartRate" : 152.002687,
+          "end" : 3100,
+          "energy" : 82.87662,
+          "maxHeartRate" : 168,
+          "movingTime" : 459.963588,
+          "speed" : 3.240813,
+          "start" : 1609.344,
+          "time" : 459.963588
+        }
+      }
+    ],
+    "pointCount" : 311,
+    "points" : [
+      {
+        "distance" : 0,
+        "energyRate" : 11,
+        "heartRate" : 145,
+        "speed" : 3.2,
+        "time" : 0
+      },
+      {
+        "distance" : 300,
+        "energyRate" : 11,
+        "heartRate" : 145,
+        "speed" : 3.2,
+        "time" : 93.75
+      },
+      {
+        "distance" : 600,
+        "energyRate" : 11,
+        "heartRate" : 145,
+        "speed" : 3.2,
+        "time" : 187.5
+      },
+      {
+        "distance" : 900,
+        "energyRate" : 11,
+        "heartRate" : 145,
+        "speed" : 3.2,
+        "time" : 281.25
+      },
+      {
+        "distance" : 1200,
+        "energyRate" : 14,
+        "heartRate" : 168,
+        "speed" : 2.5,
+        "time" : 392.5
+      },
+      {
+        "distance" : 1500,
+        "energyRate" : 14,
+        "heartRate" : 168,
+        "speed" : 2.5,
+        "time" : 512.5
+      },
+      {
+        "distance" : 1800,
+        "energyRate" : 11.5,
+        "heartRate" : 159,
+        "speed" : 3.15,
+        "time" : 632.5
+      },
+      {
+        "distance" : 2100,
+        "energyRate" : 9,
+        "heartRate" : 150,
+        "speed" : 3.8,
+        "time" : 711.447368
+      },
+      {
+        "distance" : 2400,
+        "energyRate" : 10,
+        "heartRate" : 149.055556,
+        "speed" : 3.45,
+        "time" : 790.394737
+      },
+      {
+        "distance" : 2700,
+        "energyRate" : 11,
+        "heartRate" : 148,
+        "speed" : 3.1,
+        "time" : 887.16893
+      },
+      {
+        "distance" : 3000,
+        "energyRate" : 11,
+        "heartRate" : 148,
+        "speed" : 3.1,
+        "time" : 983.943124
+      }
+    ],
+    "pointSums" : {
+      "altitude" : 0,
+      "distance" : 482050,
+      "energyRate" : 3548.473306,
+      "grade" : 0,
+      "heartRate" : 47442.722222,
+      "speed" : 967.511853,
+      "time" : 159850.800085
+    },
+    "sections" : [
+
+    ],
+    "terrain" : [
+
+    ],
+    "total" : {
+      "averageHeartRate" : 153.683389,
+      "end" : 3100,
+      "energy" : 197.040393,
+      "maxHeartRate" : 168,
+      "movingTime" : 1016.201188,
+      "speed" : 3.050577,
+      "start" : 0,
+      "time" : 1016.201188
+    }
+  }
+}
