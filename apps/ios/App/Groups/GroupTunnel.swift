@@ -38,7 +38,8 @@ private final class TunnelLink: GroupLink, @unchecked Sendable {
 
     func send(_ method: String, _ path: String, _ body: Data, seconds: Int) async throws -> (status: Int, body: Data) {
         try await withCheckedThrowingContinuation { done in
-            queue.async { [link] in
+            // All of it, so the link isn't closed before the answer is here.
+            queue.async { [self] in
                 done.resume(with: Result {
                     let answer = try link.send(method, path: path, body: body, seconds: seconds)
                     return (answer.status, answer.body ?? Data())

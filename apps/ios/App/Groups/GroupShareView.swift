@@ -22,7 +22,7 @@ struct GroupShareView: View {
     }
 
     private func page(_ group: GroupState) -> some View {
-        let person = group.others.contains { $0.id == person } ? person : nil
+        let person = group.others.first { $0.id == self.person }?.id
         let choice = person.map(group.choice) ?? group.choice
         return ScrollView {
             VStack(alignment: .leading, spacing: 20) {
