@@ -319,8 +319,12 @@ private func place(_ latitude: Double, _ longitude: Double) -> RouteTrack.Place 
         // The style the app ships.
         let file = URL(fileURLWithPath: #filePath).appendingPathComponent("../../../../App/Trails/TrailMap.json").standardized
         let template = try Data(contentsOf: file), fonts = URL(fileURLWithPath: "/fonts/")
+        // What the app's themes have.
+        let names = ["paper", "ink", "muted", "lineStrong", "route", "land", "woods", "water", "stream", "waterName", "light", "shadow"]
+        let colors = Dictionary(uniqueKeysWithValues: names.map { ($0, "#123456") })
         func style(_ saved: SavedTrail) throws -> [String: Any] {
-            let text = try TrailStyle.json(template, for: saved, fonts: fonts)
+            let text = try TrailStyle.json(template, for: saved, fonts: fonts, colors: colors)
+            #expect(text.contains("#123456") && !text.contains("@"))
             #expect(!text.contains("http"))
             return try #require(try JSONSerialization.jsonObject(with: Data(text.utf8)) as? [String: Any])
         }
@@ -337,5 +341,6 @@ private func place(_ latitude: Double, _ longitude: Double) -> RouteTrack.Place 
         #expect(whole["glyphs"] as? String == "file:///fonts/{fontstack}/{range}.pbf")
         let flat = try await packer(try region()) { _ in nil }.pack(trail, region: "us/x", units: .miles, into: shelf)
         #expect(try sources(style(flat)) == ["map", "trail"])
+        #expect(throws: CocoaError.self) { try TrailStyle.json(template, for: full, fonts: fonts, colors: ["paper": "#123456"]) }
     }
 }

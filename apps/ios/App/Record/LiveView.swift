@@ -63,7 +63,7 @@ struct LiveView: View {
     private var appleMap: some View {
         MapCanvas(
             lines: guideLines + (model.recorder?.trail ?? []).filter { $0.count > 1 }.map {
-                MapCanvas.Line(places: $0, color: Theme.ink, width: 6)
+                MapCanvas.Line(places: $0, color: Theme.route, width: 6)
             },
             markers: model.fix.map { [$0.marker] } ?? [],
             camera: (isFollowing ? model.fix?.camera(meters: 900) : nil) ?? .free,
@@ -108,12 +108,12 @@ struct LiveView: View {
         HStack(spacing: 32) {
             if isPaused {
                 DiscardButton { model.discard() }
-                Button { model.resume() } label: { GoldCircle(icon: "play", size: 72) }
+                Button { model.resume() } label: { MainCircle(icon: "play", size: 72) }
                     .buttonStyle(.plain)
                     .accessibilityLabel("Resume")
                 HoldButton(icon: "flag", label: "Finish") { model.finish() }
             } else {
-                Button { model.pause() } label: { GoldCircle(icon: "pause", size: 72) }
+                Button { model.pause() } label: { MainCircle(icon: "pause", size: 72) }
                     .buttonStyle(.plain)
                     .accessibilityLabel("Pause")
             }

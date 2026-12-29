@@ -32,7 +32,7 @@ for what's next.
 | `apps/ios/App` | The iPhone app (SwiftUI), one folder per screen. `Design` holds colors and shared parts; `Samples` holds made-up runs for debug builds. |
 | `apps/ios/UITests` | Walks through the app and saves screenshots, which CI keeps as `screens`. |
 | `apps/ios/App/Drawing` | Drawing a hike and sharing it. Only the line along mapped paths may leave the phone, never the recording it came from. |
-| `apps/ios/App/Trails/TrailMap.json` | The look of the offline map, in MapLibre's style format. |
+| `apps/ios/App/Trails/TrailMap.json` | The look of the offline map, in MapLibre's style format. Colors such as `@paper` come from the theme. |
 | `apps/android/core` | The Android app's logic in Kotlin. No Android classes, so it tests without a phone. It follows `RunnerCore`. |
 | `apps/android/app` | The Android app (Jetpack Compose): sensors, the recording service and the screens. Android must never back runs up to Google Drive. |
 | `testdata/` | Made-up runs and what the analysis says about them. [Both apps must agree](testdata/README.md). |
@@ -41,8 +41,12 @@ for what's next.
 | `tools/trails/` | Makes the trail list and map of a state from OpenStreetMap, which the app downloads from the `trail-maps` release. |
 
 Icons are Lucide, stored as `Icons/<name>` in the asset catalog on iOS, and made
-for Android with `tools/android-icons.py`. Gold marks only
-the one main action on a screen. Use an icon and a number before a sentence.
+for Android with `tools/android-icons.py`. Use an icon and a number before a sentence.
+
+On iOS people choose a color theme, so take every color from `Theme` and never write
+one into a screen. Each has one job, listed in `Design/AppTheme.swift`: the accent
+marks only the one main action on a screen, as gold does on Android. Color never says
+something alone.
 
 Units inside the code are SI: meters, seconds, meters per second, Celsius.
 Convert only when formatting. Times are seconds from the start of the run.

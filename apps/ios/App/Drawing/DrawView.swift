@@ -162,7 +162,7 @@ struct DrawView: View {
                 if let trail = model.trail {
                     TrailFigures(trail: trail, format: format)
                     Spacer(minLength: 0)
-                    if let level = trail.level { Icon(level.icon).accessibilityElement(children: .ignore).accessibilityLabel(level.name) }
+                    if let level = trail.level { Icon(level.icon).foregroundStyle(Theme.level(level)).accessibilityElement(children: .ignore).accessibilityLabel(level.name) }
                 } else {
                     HStack(spacing: 16) {
                         Figure(icon: "route", label: "Length", value: "–")
@@ -200,7 +200,7 @@ struct DrawView: View {
                         await model.finishChange()
                         if model.trail != nil { isNaming = true }
                     }
-                } label: { GoldCircle(icon: "check", size: 60) }
+                } label: { MainCircle(icon: "check", size: 60) }
                     .buttonStyle(.plain)
                     .disabled(model.trail == nil || !model.isReady)
                     .opacity(model.trail == nil || !model.isReady ? 0.4 : 1)
@@ -256,7 +256,7 @@ private struct NameHikeView: View {
                     }
                 if let level = trail.level {
                     HStack(spacing: 6) {
-                        Icon(level.icon, size: 16)
+                        Icon(level.icon, size: 16).foregroundStyle(Theme.level(level))
                         Text(level.name)
                     }
                     .foregroundStyle(Theme.muted)
@@ -279,7 +279,7 @@ private struct NameHikeView: View {
         .safeAreaInset(edge: .bottom) {
             Button {
                 if let id = model.save() { onDone(id) } else { hasFailed = true }
-            } label: { GoldCircle(icon: "check", size: 60) }
+            } label: { MainCircle(icon: "check", size: 60) }
                 .buttonStyle(.plain)
                 .disabled(!model.canSave)
                 .opacity(model.canSave ? 1 : 0.4)

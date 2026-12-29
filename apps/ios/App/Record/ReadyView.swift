@@ -40,7 +40,7 @@ struct ReadyView: View {
 
     private var appleMap: some View {
         MapCanvas(
-            lines: model.choice.trail.map { [MapCanvas.Line(parts: [$0.places], color: Theme.ink)] } ?? [],
+            lines: model.choice.trail.map { [MapCanvas.Line(parts: [$0.places], color: Theme.route)] } ?? [],
             markers: model.fix.map { [$0.marker] } ?? [],
             camera: model.fix?.camera(meters: 1200) ?? .free,
             isInteractive: false
@@ -89,7 +89,7 @@ struct ReadyView: View {
                         .monospacedDigit()
                         .accessibilityLabel("Starting in \(left)")
                 } else {
-                    Button { model.start() } label: { GoldCircle(icon: "play", size: 72) }
+                    Button { model.start() } label: { MainCircle(icon: "play", size: 72) }
                         .buttonStyle(.plain)
                         .disabled(!model.canStart)
                         .opacity(model.canStart ? 1 : 0.4)

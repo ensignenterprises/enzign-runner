@@ -9,7 +9,7 @@ struct SectionWord: View {
 
     var body: some View {
         HStack(spacing: 8) {
-            Icon(icon, size: 18)
+            Icon(icon, size: 18).foregroundStyle(isOn ? Theme.route : Theme.muted)
             Text(word).font(Theme.serif(.title3)).lineLimit(1).minimumScaleFactor(0.7)
         }
         .foregroundStyle(isOn ? Theme.ink : Theme.muted)
@@ -82,7 +82,7 @@ struct HikePicture: View {
         } else {
             Theme.surface.overlay {
                 if let outline {
-                    RouteView(shape: outline).foregroundStyle(Theme.muted).padding(10)
+                    RouteView(shape: outline).foregroundStyle(Theme.route).padding(10)
                 } else {
                     Icon(Activity.hike.icon, size: 24).foregroundStyle(Theme.muted)
                 }
@@ -138,8 +138,4 @@ extension HealthRun {
     func title(_ trail: Trail?, _ format: RunFormat) -> String {
         trail?.name ?? distance.map(format.distance) ?? "Hike"
     }
-
-    /// A known trail has a page with all hikes on it. Anywhere else, only the
-    /// hike itself does.
-    func page(_ trail: Trail?) -> Page { trail.map { Page.trail($0.id) } ?? .run(self) }
 }

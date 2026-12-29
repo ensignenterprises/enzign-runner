@@ -55,7 +55,10 @@ struct RootView: View {
                 .navigationDestination(for: Page.self) { page in
                     switch page {
                     case .run(let run, let effort, let hidesEnds):
-                        RunView(run: run, source: activity.source, history: history, effort: effort, hidesEnds: hidesEnds)
+                        RunView(
+                            run: run, trail: hikes.trails[run.id], source: activity.source, history: history, effort: effort,
+                            hidesEnds: hidesEnds
+                        )
                     case .records(let activity):
                         RecordsView(activity, model: history)
                     case .place(let id, let hidesEnds):
@@ -76,6 +79,7 @@ struct RootView: View {
                 }
         }
         .tint(Theme.ink)
+        .preferredColorScheme(Theme.current.isLight ? .light : .dark)
         .environment(pictures)
         .task(id: hikes.source(history, trails)) { await hikes.update(from: history, trails) }
         .task(id: scenePhase) {
@@ -161,7 +165,7 @@ private struct BottomBar: View {
             if let progress { ReadingProgress(progress: progress) }
             HStack(spacing: 0) {
                 button(.running, icon: Activity.run.icon, label: "Running")
-                Button(action: openRecord) { GoldCircle(icon: "play", size: 60) }
+                Button(action: openRecord) { MainCircle(icon: "play", size: 60) }
                     .buttonStyle(.plain)
                     .accessibilityLabel(tab == .hiking ? "Record hike" : "Record run")
                 button(.hiking, icon: Activity.hike.icon, label: "Hiking")
@@ -179,7 +183,7 @@ private struct BottomBar: View {
         let isOn = tab == choice
         return Button { tab = choice } label: {
             VStack(spacing: 4) {
-                Icon(icon, size: 24)
+                Icon(icon, size: 24).foregroundStyle(isOn ? Theme.route : Theme.muted)
                 Text(label).font(.caption).lineLimit(1)
             }
             .foregroundStyle(isOn ? Theme.ink : Theme.muted)

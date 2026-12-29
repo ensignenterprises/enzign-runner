@@ -18,11 +18,11 @@ final class TrailPictures {
     /// Drawing two at a time would take twice the memory.
     @ObservationIgnored private var last: Task<Void, Never>?
 
-    func image(of saved: SavedTrail, _ shape: Shape) -> UIImage? { images[Self.file(saved, shape)] }
+    func image(of saved: SavedTrail, _ shape: Shape) -> UIImage? { images[Self.file(saved, shape, Theme.current)] }
 
     /// Reads a picture, or makes it. Without one, `image` stays nil.
     func load(_ saved: SavedTrail, _ shape: Shape) async {
-        let file = Self.file(saved, shape)
+        let theme = Theme.current, file = Self.file(saved, shape, theme)
         guard images[file] == nil else { return }
         if let data = await Self.read(file), let image = UIImage(data: data) {
             images[file] = image
@@ -31,7 +31,7 @@ final class TrailPictures {
         let before = last
         let task = Task {
             await before?.value
-            guard images[file] == nil, let image = await Self.draw(saved, shape) else { return }
+            guard images[file] == nil, let image = await Self.draw(saved, shape, theme) else { return }
             images[file] = image
             // It goes away with the map it shows.
             try? image.jpegData(compressionQuality: 0.85)?.write(to: file)
@@ -40,8 +40,8 @@ final class TrailPictures {
         await task.value
     }
 
-    private static func file(_ saved: SavedTrail, _ shape: Shape) -> URL {
-        saved.folder.appending(path: "picture-\(shape.rawValue).jpg", directoryHint: .notDirectory)
+    private static func file(_ saved: SavedTrail, _ shape: Shape, _ theme: AppTheme) -> URL {
+        saved.folder.appending(path: "picture-\(shape.rawValue)-\(theme.rawValue).jpg", directoryHint: .notDirectory)
     }
 
     private nonisolated static func read(_ file: URL) async -> Data? { try? Data(contentsOf: file) }
@@ -58,13 +58,13 @@ final class TrailPictures {
         }
     }
 
-    private static func draw(_ saved: SavedTrail, _ shape: Shape) async -> UIImage? {
+    private static func draw(_ saved: SavedTrail, _ shape: Shape, _ theme: AppTheme) async -> UIImage? {
         let places = saved.trail.places
         guard let north = places.map(\.latitude).max(), let south = places.map(\.latitude).min(),
               let east = places.map(\.longitude).max(), let west = places.map(\.longitude).min() else { return nil }
         // MapLibre takes the style of a picture only from a file.
         let style = FileManager.default.temporaryDirectory.appending(path: "\(UUID().uuidString).json", directoryHint: .notDirectory)
-        guard (try? Data(TrailMap.style(for: saved, dimsTrail: false).utf8).write(to: style)) != nil else { return nil }
+        guard (try? Data(TrailMap.style(for: saved, dimsTrail: false, theme: theme).utf8).write(to: style)) != nil else { return nil }
         defer { try? FileManager.default.removeItem(at: style) }
         let options = MLNMapSnapshotOptions(styleURL: style, camera: MLNMapCamera(), size: shape.size)
         let up = max((north - south) * 0.15, 0.001), across = max((east - west) * 0.15, 0.001)
@@ -111,11 +111,11 @@ struct TrailPicture: View {
                 if let saved, let image = pictures.image(of: saved, shape) {
                     Image(uiImage: image).resizable().scaledToFill()
                 } else if let outline = trail.outline {
-                    RouteView(shape: outline).foregroundStyle(saved == nil ? Theme.muted : Theme.ink).padding(10)
+                    RouteView(shape: outline).foregroundStyle(Theme.route).padding(10)
                 }
             }
             .clipped()
-            .task(id: saved?.folder) { if let saved { await pictures.load(saved, shape) } }
+            .task(id: saved.map { "\($0.folder) \(Theme.current.rawValue)" }) { if let saved { await pictures.load(saved, shape) } }
             .accessibilityHidden(true)
     }
 }

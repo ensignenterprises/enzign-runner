@@ -120,10 +120,10 @@ struct PublishView: View {
                     Icon("external-link")
                     Text(verbatim: "GitHub").fontWeight(.medium)
                 }
-                .foregroundStyle(Theme.onGold)
+                .foregroundStyle(Theme.onAccent)
                 .padding(.horizontal, 24)
                 .frame(minHeight: 52)
-                .background(Theme.gold, in: .capsule)
+                .background(Theme.accent, in: .capsule)
             }
             .buttonStyle(.plain)
             .frame(maxWidth: .infinity)

@@ -37,7 +37,7 @@ struct PastHikesView: View {
 
     private func row(_ hike: HealthRun) -> some View {
         let trail = hikes.trails[hike.id]
-        return NavigationLink(value: hike.page(trail)) {
+        return NavigationLink(value: Page.run(hike)) {
             HikeRow(
                 hike: hike, trail: trail, saved: trail.flatMap { trails.saved($0.id) }, outline: activity.outlines[hike.id], format: format
             )

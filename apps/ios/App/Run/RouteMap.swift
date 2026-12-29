@@ -20,7 +20,7 @@ struct RouteMap: Sendable {
     private let outline: [[RouteTrack.Place]]
     /// The same in short pieces, for the line that grows during a replay.
     private let pieces: [[RouteTrack.Place]]
-    private let activity: Activity
+    let activity: Activity
 
     /// Nil without a route. With a key, the area around the start and finish
     /// is left out.
@@ -50,9 +50,9 @@ struct RouteMap: Sendable {
         if let lit {
             let dimmed = [casing, whole(Theme.lineStrong, width: 3)]
             // The part can be inside the hidden area or a GPS gap.
-            return lit.isEmpty ? dimmed : dimmed + [MapCanvas.Line(parts: lit, color: Theme.ink)]
+            return lit.isEmpty ? dimmed : dimmed + [MapCanvas.Line(parts: lit, color: Theme.route)]
         }
-        guard let shading = shadings.first(where: { $0.metric == metric }) else { return [casing, whole(Theme.ink)] }
+        guard let shading = shadings.first(where: { $0.metric == metric }) else { return [casing, whole(Theme.route)] }
         // One line for each shade, because a long hike changes shade hundreds of times.
         var lines = [casing]
         let unknown = shading.route.parts(at: nil)
@@ -68,7 +68,7 @@ struct RouteMap: Sendable {
     /// such as one hill, only of that.
     func lines(upTo distance: Double, along part: [[RouteTrack.Place]]?) -> [MapCanvas.Line] {
         [casing, whole(Theme.lineStrong)]
-            + (part ?? pieces).map { MapCanvas.Line(places: $0, color: Theme.ink, end: distance) }
+            + (part ?? pieces).map { MapCanvas.Line(places: $0, color: Theme.route, end: distance) }
     }
 
     /// The start, a hike's rests and highest point, and where the runner is.

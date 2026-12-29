@@ -1,4 +1,5 @@
 import RunnerCore
+import SwiftUI
 
 /// The four charts, top to bottom.
 enum Metric: CaseIterable, Sendable {
@@ -10,6 +11,15 @@ enum Metric: CaseIterable, Sendable {
         case .pace: "gauge"
         case .heartRate: "heart-pulse"
         case .energy: "flame"
+        }
+    }
+
+    /// Nil for the ones that have no color of their own.
+    var tint: Color? {
+        switch self {
+        case .elevation: Theme.climb
+        case .pace: Theme.route
+        case .heartRate, .energy: nil
         }
     }
 

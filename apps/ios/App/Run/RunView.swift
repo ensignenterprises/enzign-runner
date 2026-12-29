@@ -4,6 +4,8 @@ import SwiftUI
 
 struct RunView: View {
     let run: HealthRun
+    /// The one a hike went along, if it is known.
+    let trail: Trail?
     let source: any RunSource
     let history: HistoryModel
     /// The part that holds a record, lit when the page opens.
@@ -24,7 +26,7 @@ struct RunView: View {
                     Task { await model.load(run.id, from: source) }
                 }
             case .ready(let loaded):
-                RunDetails(loaded: loaded, run: run, history: history, format: format, effort: effort, hidesEnds: hidesEnds)
+                RunDetails(loaded: loaded, run: run, trail: trail, history: history, format: format, effort: effort, hidesEnds: hidesEnds)
                     .navigationDestination(isPresented: $isSharing) { ShareView(loaded: loaded, format: format) }
                     .toolbar {
                         if run.activity == .hike, loaded.map != nil {
@@ -52,7 +54,7 @@ struct RunView: View {
     }
 
     private var shareButton: some View {
-        Button { isSharing = true } label: { GoldCircle(icon: "share", size: 36) }
+        Button { isSharing = true } label: { MainCircle(icon: "share", size: 36) }
             .buttonStyle(.plain)
             .accessibilityLabel("Share")
     }
@@ -67,6 +69,7 @@ private struct RunDetails: View {
     }
 
     let loaded: RunModel.Loaded
+    let trail: Trail?
     let history: HistoryModel
     let format: RunFormat
     /// The record this page was opened for, and the longest one the run holds.
@@ -85,9 +88,11 @@ private struct RunDetails: View {
     @State private var race: Race?
 
     init(
-        loaded: RunModel.Loaded, run: HealthRun, history: HistoryModel, format: RunFormat, effort: BestEffort?, hidesEnds: Bool
+        loaded: RunModel.Loaded, run: HealthRun, trail: Trail?, history: HistoryModel, format: RunFormat, effort: BestEffort?,
+        hidesEnds: Bool
     ) {
         self.loaded = loaded
+        self.trail = trail
         self.history = history
         self.format = format
         let found = history.findings(of: run)
@@ -137,6 +142,7 @@ private struct RunDetails: View {
     private func page(@ViewBuilder header: () -> some View) -> some View {
         VStack(alignment: .leading, spacing: 20) {
             header()
+            if let trail { trailLink(trail) }
             if !marks.isEmpty || !findings.isEmpty { chips }
             RunFigures(run: run, weather: loaded.recording.weather, format: format)
             VStack(spacing: 14) {
@@ -156,6 +162,25 @@ private struct RunDetails: View {
             if let touch { cursor = min(max(touch, 0), run.total.distance) }
         }
         .onChange(of: selected) { cursor = nil }
+    }
+
+    /// A hike's name is its trail's.
+    private func trailLink(_ trail: Trail) -> some View {
+        NavigationLink(value: Page.trail(trail.id)) {
+            HStack(spacing: 12) {
+                Icon("signpost").foregroundStyle(Theme.route)
+                Text(trail.name).font(Theme.serif(.title3)).multilineTextAlignment(.leading)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                Icon("chevron-right").foregroundStyle(Theme.muted)
+            }
+            .foregroundStyle(Theme.ink)
+            .frame(minHeight: 44)
+            .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(trail.name)
+        .accessibilityHint("Opens the trail")
+        .accessibilityIdentifier("trail of hike")
     }
 
     // MARK: What stands out
@@ -212,7 +237,7 @@ private struct RunDetails: View {
             BigDistance(meters: run.knownDistance, format: format)
             Spacer()
             if let outline = loaded.outline {
-                RouteView(shape: outline, lineWidth: 2).foregroundStyle(Theme.ink).frame(width: 96, height: 96)
+                RouteView(shape: outline, lineWidth: 2).foregroundStyle(Theme.route).frame(width: 96, height: 96)
             }
         }
     }

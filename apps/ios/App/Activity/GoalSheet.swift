@@ -28,7 +28,7 @@ struct GoalSheet: View {
                 // Without a change, rounding to whole miles must not move a goal in kilometers.
                 if amount != current { save(Double(amount) * format.units.length) }
                 dismiss()
-            } label: { GoldCircle(icon: "check", size: 72) }
+            } label: { MainCircle(icon: "check", size: 72) }
                 .buttonStyle(.plain)
                 .accessibilityLabel("Save")
         }

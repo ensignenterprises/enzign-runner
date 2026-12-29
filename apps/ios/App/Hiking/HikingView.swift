@@ -19,7 +19,12 @@ struct HikingView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            searchField.padding(.horizontal, 20).padding(.vertical, 8)
+            HStack(spacing: 8) {
+                searchField
+                SettingsButton()
+            }
+            .padding(.horizontal, 20)
+            .padding(.vertical, 8)
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 0) {
                     if showsFilter {
@@ -160,7 +165,7 @@ struct HikingView: View {
 
     private func card(_ hike: HealthRun) -> some View {
         let trail = hikes.trails[hike.id]
-        return NavigationLink(value: hike.page(trail)) {
+        return NavigationLink(value: Page.run(hike)) {
             HikeCard(
                 title: hike.title(trail, format), left: hike.startedAt.label,
                 right: trail == nil ? format.duration(hike.time) : hike.distance.map(format.distance) ?? "–"

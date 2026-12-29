@@ -1,23 +1,58 @@
 import RunnerCore
 import SwiftUI
 
-/// The Warm style. Gold is only for the one main action on a screen.
+/// The colors of the chosen theme. The accent is only for the one main action
+/// on a screen. `AppTheme.Palette` says what the others are for.
 enum Theme {
-    static let paper = color(0x12100D)
-    static let surface = color(0x1C1915)
-    static let ink = color(0xF1EBE1)
-    static let muted = color(0xA59C8D)
-    static let line = color(0x2E2923)
-    static let lineStrong = color(0x6E6557)
-    static let gold = color(0xD9A35B)
-    static let onGold = color(0x1A1208)
+    static var current: AppTheme { ThemeStore.shared.theme }
+    private static var colors: AppTheme.Palette { current.palette }
 
-    /// Low to high, for the route on a map. Brightness alone tells them apart,
-    /// so nothing is lost without color vision.
-    static let shades: [Color] = [0x6E6557, 0x8F867A, 0xB0A89C, 0xD0C9BF, 0xF1EBE1].map(color)
+    static var paper: Color { Color(hex: colors.paper) }
+    static var surface: Color { Color(hex: colors.surface) }
+    static var ink: Color { Color(hex: colors.ink) }
+    static var muted: Color { Color(hex: colors.muted) }
+    static var line: Color { Color(hex: colors.line) }
+    static var lineStrong: Color { Color(hex: colors.lineStrong) }
+    static var accent: Color { Color(hex: colors.accent) }
+    static var onAccent: Color { Color(hex: colors.onAccent) }
+    static var route: Color { Color(hex: colors.route) }
+    static var climb: Color { Color(hex: colors.climb) }
+
+    static func level(_ level: Trail.Level) -> Color {
+        switch level {
+        case .easy: Color(hex: colors.easy)
+        case .moderate: Color(hex: colors.moderate)
+        case .hard: Color(hex: colors.hard)
+        }
+    }
+
+    /// What an icon beside a number is about.
+    static func tint(ofIcon icon: String) -> Color {
+        switch icon {
+        case "route", "refresh-cw": route
+        case "mountain", "trophy": climb
+        default: muted
+        }
+    }
+
+    /// Low to high, for the route on a map. Each stands out more than the one
+    /// before, so nothing is lost without color vision.
+    static var shades: [Color] {
+        let colors = colors
+        return [
+            Color(hex: colors.lineStrong), Color(from: colors.lineStrong, to: colors.route, 0.5), Color(hex: colors.route),
+            Color(from: colors.route, to: colors.ink, 0.5), Color(hex: colors.ink),
+        ]
+    }
 
     /// Seldom to often, for the map of every run.
-    static let visits: [Color] = [0x6E6557, 0x958D80, 0xC3BCB1, 0xF1EBE1].map(color)
+    static var visits: [Color] {
+        let colors = colors
+        return [
+            Color(hex: colors.lineStrong), Color(from: colors.lineStrong, to: colors.route, 0.6), Color(hex: colors.route),
+            Color(hex: colors.ink),
+        ]
+    }
 
     static let date = Date.FormatStyle().weekday(.abbreviated).month(.abbreviated).day()
     /// For lists that go back years.
@@ -25,11 +60,18 @@ enum Theme {
     fileprivate static let shortDate = Date.FormatStyle().month(.abbreviated).day()
 
     static func serif(_ style: Font.TextStyle) -> Font { .system(style, design: .serif, weight: .medium) }
+}
 
-    private static func color(_ hex: UInt32) -> Color {
-        Color(
-            red: Double(hex >> 16 & 0xFF) / 255, green: Double(hex >> 8 & 0xFF) / 255, blue: Double(hex & 0xFF) / 255
-        )
+extension Color {
+    init(hex: UInt32) { self.init(from: hex, to: hex, 0) }
+
+    /// Between two colors, from 0 to 1.
+    fileprivate init(from start: UInt32, to end: UInt32, _ share: Double) {
+        func part(_ shift: UInt32) -> Double {
+            let from = Double(start >> shift & 0xFF), to = Double(end >> shift & 0xFF)
+            return (from + (to - from) * share) / 255
+        }
+        self.init(red: part(16), green: part(8), blue: part(0))
     }
 }
 

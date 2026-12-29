@@ -35,7 +35,7 @@ struct TrailFilterRows: View {
 struct TrailLevelRow: View {
     @Binding var filter: TrailFilter
 
-    var body: some View { ChipRow(choices: Trail.Level.allCases, chosen: $filter.levels, icon: \.icon, text: \.name) }
+    var body: some View { ChipRow(choices: Trail.Level.allCases, chosen: $filter.levels, icon: \.icon, tint: Theme.level, text: \.name) }
 }
 
 /// Any number of them can be on. None means that it doesn't matter.
@@ -43,6 +43,7 @@ private struct ChipRow<Choice: Hashable>: View {
     let choices: [Choice]
     @Binding var chosen: Set<Choice>
     let icon: (Choice) -> String
+    var tint: ((Choice) -> Color)?
     let text: (Choice) -> String
 
     var body: some View {
@@ -58,7 +59,7 @@ private struct ChipRow<Choice: Hashable>: View {
             Button {
                 chosen.formSymmetricDifference([choice])
             } label: {
-                Chip(icon: icon(choice), text: text(choice), isOn: isOn).fixedSize()
+                Chip(icon: icon(choice), text: text(choice), isOn: isOn, tint: tint?(choice)).fixedSize()
             }
             .buttonStyle(.plain)
             .accessibilityAddTraits(isOn ? .isSelected : [])

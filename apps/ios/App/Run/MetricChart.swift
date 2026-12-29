@@ -14,7 +14,7 @@ struct MetricChart: View {
     var body: some View {
         VStack(spacing: 4) {
             HStack {
-                Icon(series.metric.icon, size: 16).foregroundStyle(Theme.muted)
+                Icon(series.metric.icon, size: 16).foregroundStyle(series.metric.tint ?? Theme.muted)
                 Spacer()
                 Text(readout ?? " ").font(.subheadline).monospacedDigit().foregroundStyle(Theme.ink)
             }
@@ -34,9 +34,9 @@ struct MetricChart: View {
                         yStart: .value("Lowest", series.range.lowerBound), yEnd: .value("Height", sample.value),
                         series: .value("Part", "area-\(sample.part)")
                     )
-                    .foregroundStyle(Theme.lineStrong.opacity(0.22))
+                    .foregroundStyle((series.metric.tint ?? Theme.lineStrong).opacity(0.22))
                 }
-                line(sample, name: "all-\(sample.part)").foregroundStyle(Theme.lineStrong)
+                line(sample, name: "all-\(sample.part)").foregroundStyle(series.metric.tint ?? Theme.lineStrong)
             }
             if let selected {
                 ForEach(series.samples.filter { selected.contains($0.distance) }) { sample in

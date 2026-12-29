@@ -84,11 +84,11 @@ final class TrailMapModel {
         lines = []
         if !others.isEmpty {
             lines.append(MapCanvas.Line(parts: others, color: Theme.paper, width: 5))
-            lines.append(MapCanvas.Line(parts: others, color: spot == nil ? Theme.ink : Theme.lineStrong, width: 2.5))
+            lines.append(MapCanvas.Line(parts: others, color: spot == nil ? Theme.route : Theme.lineStrong, width: 2.5))
         }
         if let spot {
             lines.append(MapCanvas.Line(parts: [spot.trail.places], color: Theme.paper, width: 8))
-            lines.append(MapCanvas.Line(parts: [spot.trail.places], color: Theme.ink))
+            lines.append(MapCanvas.Line(parts: [spot.trail.places], color: Theme.route))
         }
     }
 }

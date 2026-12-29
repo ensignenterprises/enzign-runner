@@ -27,7 +27,8 @@ extension XCTestCase {
     @MainActor func launch(_ arguments: [String]) -> XCUIApplication {
         _ = FailurePictures.shared
         let app = XCUIApplication()
-        app.launchArguments = arguments
+        // The phone remembers the theme that another test chose.
+        app.launchArguments = ["-theme", "ember"] + arguments
         app.launch()
         return app
     }

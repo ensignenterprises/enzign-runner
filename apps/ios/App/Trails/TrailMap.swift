@@ -75,10 +75,12 @@ struct TrailMap: UIViewRepresentable {
         map.delegate = nil
     }
 
-    static func style(for saved: SavedTrail, dimsTrail: Bool, hidesTrail: Bool = false) -> String {
+    static func style(for saved: SavedTrail, dimsTrail: Bool, hidesTrail: Bool = false, theme: AppTheme = Theme.current) -> String {
         guard let file = Bundle.main.url(forResource: "TrailMap", withExtension: "json"), let template = try? Data(contentsOf: file),
               let letters = Bundle.main.url(forResource: "Letters", withExtension: nil),
-              let style = try? TrailStyle.json(template, for: saved, fonts: letters, dimsTrail: dimsTrail, hidesTrail: hidesTrail) else {
+              let style = try? TrailStyle.json(
+                  template, for: saved, fonts: letters, colors: theme.palette.ofMap, dimsTrail: dimsTrail, hidesTrail: hidesTrail
+              ) else {
             // Without a style MapLibre would load its own from the web.
             return #"{"version":8,"sources":{},"layers":[]}"#
         }
@@ -240,7 +242,7 @@ struct TrailMap: UIViewRepresentable {
             }
             let line = source("drawn")
             addLine("drawn-edge", line, Theme.paper, 8)
-            addLine("drawn", line, Theme.ink, 4.5)
+            addLine("drawn", line, Theme.route, 4.5)
             addLine("recorded", source("recorded"), Theme.muted, 2.5, dots: true)
             addDots("stops", source("stops"), radius: 5, fill: Theme.ink, edge: Theme.paper, width: 2.5)
             addDots("start", source("start"), radius: 6, fill: Theme.paper, edge: Theme.ink, width: 4)

@@ -12,9 +12,19 @@ struct RunMap: View {
     @Binding var metric: Metric
     @Binding var hidesEnds: Bool
     let openReplay: () -> Void
+    @AppStorage private var isSatellite: Bool
     /// The part of the route for the selected row. Kept, because the cursor
     /// draws the map again many times a second.
     @State private var lit: (parts: [[RouteTrack.Place]], hidesEnds: Bool)?
+
+    init(
+        map: RouteMap, shown: RouteMap?, selected: Stretch?, cursor: Double?, metric: Binding<Metric>, hidesEnds: Binding<Bool>,
+        openReplay: @escaping () -> Void
+    ) {
+        (self.map, self.shown, self.selected, self.cursor, self.openReplay) = (map, shown, selected, cursor, openReplay)
+        (_metric, _hidesEnds) = (metric, hidesEnds)
+        _isSatellite = AppStorage(satelliteFor: map.activity)
+    }
 
     var body: some View {
         ZStack {
@@ -38,6 +48,7 @@ struct RunMap: View {
             markers: shown.markers(runner: cursor.flatMap { shown.track.place(at: $0) }),
             // Staying framed on the whole route would give the hidden ends away.
             fitKey: hidesEnds ? 1 : 0,
+            isSatellite: isSatellite,
             isInteractive: false,
             // The status bar, and the buttons at the bottom.
             insets: EdgeInsets(top: 60, leading: 12, bottom: 64, trailing: 12),
@@ -60,10 +71,11 @@ struct RunMap: View {
                 }
             }
             Spacer(minLength: 0)
+            MapToggle(icon: "layers", label: "Satellite", isOn: isSatellite) { isSatellite.toggle() }
             MapToggle(icon: hidesEnds ? "eye-off" : "eye", label: "Hide start and finish", isOn: hidesEnds) {
                 hidesEnds.toggle()
             }
-            if shown?.replay != nil { MapToggle(icon: "rotate-ccw", label: "Replay", action: openReplay) }
+            if shown?.replay != nil { MapToggle(icon: "play", label: "Replay", action: openReplay) }
         }
         .padding(.horizontal, 20)
         .padding(.bottom, 12)

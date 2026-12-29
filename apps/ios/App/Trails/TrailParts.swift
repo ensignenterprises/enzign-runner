@@ -2,12 +2,12 @@ import RunnerCore
 import SwiftUI
 
 extension Trail.Level {
-    /// The shapes of trail signs, so nothing depends on color.
+    /// The shapes of trail signs, so nothing depends on color alone.
     var icon: String {
         switch self {
-        case .easy: "circle"
-        case .moderate: "square"
-        case .hard: "diamond"
+        case .easy: "circle-filled"
+        case .moderate: "square-filled"
+        case .hard: "diamond-filled"
         }
     }
 
@@ -112,7 +112,7 @@ struct TrailRow: View {
 
     @ViewBuilder private func figures(_ trail: Trail) -> some View {
         HStack(spacing: 8) {
-            if let level = trail.level { Icon(level.icon, size: 16) }
+            if let level = trail.level { Icon(level.icon, size: 16).foregroundStyle(Theme.level(level)) }
             Figure(icon: trail.isLoop ? "refresh-cw" : "route", label: "Length", value: format.trailDistance(trail.distance)).fixedSize()
         }
         if let climb = trail.climb {
@@ -145,8 +145,8 @@ struct TrailProfile: View {
                         path.addLine(to: CGPoint(x: area.size.width, y: area.size.height))
                         path.addLine(to: CGPoint(x: 0, y: area.size.height))
                     }
-                    .fill(Theme.lineStrong.opacity(0.22))
-                    line.stroke(Theme.lineStrong, style: StrokeStyle(lineWidth: 2, lineCap: .round, lineJoin: .round))
+                    .fill(Theme.climb.opacity(0.22))
+                    line.stroke(Theme.climb, style: StrokeStyle(lineWidth: 2, lineCap: .round, lineJoin: .round))
                 }
                 .frame(height: 90)
                 HStack {

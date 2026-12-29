@@ -1,0 +1,16 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "The M",
+    "notes": "The gentler way up to the College M, with wide switchbacks. The steep trail starts at the same place and is half as long."
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-110.97751, 45.7097],
+      [-110.97907, 45.71852],
+      [-110.97573, 45.71704],
+      [-110.97424, 45.7146]
+    ]
+  }
+}

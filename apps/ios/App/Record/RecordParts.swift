@@ -26,7 +26,7 @@ struct DiscardButton: View {
     }
 }
 
-/// The look of a button beside the gold one.
+/// The look of a button beside the main one.
 struct SideCircle: View {
     let icon: String
     var size: CGFloat = 60

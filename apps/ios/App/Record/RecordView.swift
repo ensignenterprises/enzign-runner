@@ -45,11 +45,11 @@ private struct UnsavedView: View {
             HStack(spacing: 32) {
                 DiscardButton { model.discard() }
                 if model.phase == .full {
-                    Button { model.save() } label: { GoldCircle(icon: "rotate-cw", size: 72) }
+                    Button { model.save() } label: { MainCircle(icon: "rotate-cw", size: 72) }
                         .buttonStyle(.plain)
                         .accessibilityLabel("Try again")
                 } else {
-                    Button { model.resumeInterrupted() } label: { GoldCircle(icon: "play", size: 72) }
+                    Button { model.resumeInterrupted() } label: { MainCircle(icon: "play", size: 72) }
                         .buttonStyle(.plain)
                         .accessibilityLabel("Resume")
                     Button { model.finishInterrupted() } label: { SideCircle(icon: "check") }

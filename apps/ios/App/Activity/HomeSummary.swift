@@ -18,11 +18,13 @@ struct HomeSummary: View {
             header(totals)
             PeriodBars(period: period, bars: totals.bars, current: totals.current(at: model.now), format: format)
             PeriodFigures(activity: activity, count: totals.count, climb: own.climb(in: totals.span), time: totals.time, format: format)
-            HStack(spacing: 16) {
+            HStack(spacing: 8) {
                 Group {
                     if activity == .run { goal(PeriodTotals(.week, of: own.runs, now: model.now)) } else { Color.clear.frame(height: 0) }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
+                // Hikes have theirs next to the search.
+                if activity == .run { SettingsButton() }
                 NavigationLink(value: Page.visits(activity)) { SquareIcon(icon: "map") }
                     .buttonStyle(.plain)
                     .accessibilityLabel(activity == .hike ? "Hike map" : "Run map")
