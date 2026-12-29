@@ -121,17 +121,35 @@ def around(network, lines):
     return part
 
 
-def entries(folder, region, paths, links, heights, areas):
-    """What the app shows about each hike, and the problems found. Hikes begin
-    and turn on `paths`, and can go along `links` in between."""
-    out, problems, found = [], [], []
+def covers(name, line, trail):
+    """Whether a hike is the whole of a trail that is mapped in pieces: it has
+    the same name and goes along all of it."""
+    _, called, _, main, sides = trail
+    if trails.plain(called) != trails.plain(name):
+        return False
+    parts = {frozenset(ends) for piece in [main, *sides] for ends in zip(piece, piece[1:]) if ends[0] != ends[1]}
+    # The hike has more stops, so a part is between two of the trail's own
+    # places with no way around.
+    bends, walked = set().union(*parts), set()
+    marks = [index for index, spot in enumerate(line) if spot in bends]
+    for start, end in zip(marks, marks[1:]):
+        if trails.length(line[start:end + 1]) < trails.meters(line[start], line[end]) + 0.5:
+            walked.add(frozenset((line[start], line[end])))
+    return parts <= walked
+
+
+def entries(folder, region, paths, links, heights, areas, mapped=()):
+    """What the app shows about each hike, the problems found, and the ids of
+    the `mapped` trails that a hike takes the place of. Hikes begin and turn on
+    `paths`, and can go along `links` in between."""
+    out, problems, found, replaced = [], [], [], set()
     for file in sorted(folder.glob("*.geojson")):
         try:
             found.append((file, read(file)))
         except ValueError as error:
             problems.append(f"{file.name}: {error}")
     if not found:
-        return out, problems
+        return out, problems, replaced
     lines, numbers = [hike["line"] for _, hike in found], {}
     near = Near(trails.cut_everywhere(around(paths, lines), numbers))
     fine = trails.cut_everywhere(around(links, lines), numbers)
@@ -147,7 +165,8 @@ def entries(folder, region, paths, links, heights, areas):
         if hike["notes"]:
             entry["notes"] = hike["notes"]
         out.append(entry)
-    return out, problems
+        replaced |= {trail[0] for trail in mapped if covers(hike["name"], line, trail)}
+    return out, problems, replaced
 
 
 def main():

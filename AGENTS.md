@@ -82,6 +82,7 @@ changed. Add a path there only if the iPhone app can't use it.
 
 Run the `ios-release` workflow on `main` to send a build to TestFlight.
 
-For newer trails, or another state, run `tools/trails/build.py` with its name on
-download.geofabrik.de, such as `north-america/us/new-hampshire`, and then
-`tools/trails/publish.py`. Every app sees them at once, without an update.
+Merging a change to a hike or the trail tools runs the `trail-maps` workflow. It makes
+every published state again and puts it in the release, without an app update. People get
+it when they refresh the state in the app. Run it by hand for newer trails, or with a
+state's path on download.geofabrik.de, such as `north-america/us/idaho`, to add one.
