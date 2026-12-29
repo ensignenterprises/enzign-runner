@@ -367,7 +367,7 @@ class Replacing(unittest.TestCase):
 
     def publish(self, release, *here):
         with unittest.mock.patch.object(publish, "gh", release), unittest.mock.patch("time.sleep"), contextlib.redirect_stdout(io.StringIO()):
-            publish.publish(self.folder, list(here))
+            publish.publish(self.folder, list(here), build.VERSION)
 
     def made(self, release):
         return [state["made"] for state in json.loads(release.files["catalog.json"])["regions"]]

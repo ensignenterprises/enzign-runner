@@ -13,8 +13,6 @@ import sys
 import tempfile
 import time
 
-import build
-
 REPO, TAG = "ensignenterprises/enzign-runner", "trail-maps"
 # The app reads the first. The second is the new one until everything is there.
 CATALOG, NEXT = "catalog.json", "next-catalog.json"
@@ -87,7 +85,7 @@ def published():
         return assets, json.loads((pathlib.Path(folder) / CATALOG).read_text())["regions"]
 
 
-def publish(release, here, fewer=False):
+def publish(release, here, version, fewer=False):
     assets, there = published()
     if (lost := shrunk(there, here)) and not fewer:
         sys.exit(f"{', '.join(lost)}. If that is right, use --fewer.")
@@ -100,7 +98,7 @@ def publish(release, here, fewer=False):
             gh("release", "upload", TAG, str(release / name), "--clobber", "--repo", REPO)
         # The catalog goes last, so it never names a file that isn't there.
         new = pathlib.Path(folder) / NEXT
-        new.write_text(json.dumps({"version": build.VERSION, "regions": states}, separators=(",", ":"), ensure_ascii=False))
+        new.write_text(json.dumps({"version": version, "regions": states}, separators=(",", ":"), ensure_ascii=False))
         gh("release", "upload", TAG, str(new), "--clobber", "--repo", REPO)
         assets = in_release()
         if bad := missing(states, assets):
@@ -120,13 +118,15 @@ def main():
         for state in published()[1]:
             print(f"north-america/{state['id']}")
         return
+    # Only here, so that a mistake in the other tools can't stop the repair above.
+    import build
     release = build.WORK / "release"
     here = [json.loads(file.read_text()) for file in sorted(release.glob("*.region.json"))]
     if not here:
         sys.exit("Run tools/trails/build.py first.")
     if TAG not in [one["tagName"] for one in json.loads(gh("release", "list", "--limit", "200", "--json", "tagName", "--repo", REPO))]:
         gh("release", "create", TAG, "--latest=false", "--title", "Trail maps", "--notes", NOTES, "--repo", REPO)
-    states = publish(release, here, options.fewer)
+    states = publish(release, here, build.VERSION, options.fewer)
     print(f"Published {', '.join(state['name'] for state in states)}.")
 
 
