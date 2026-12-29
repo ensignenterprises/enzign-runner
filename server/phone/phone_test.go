@@ -138,6 +138,34 @@ func TestAPhoneJoinsAndFindsItsWayBack(t *testing.T) {
 	if last != nil {
 		t.Fatal(last)
 	}
+
+	// It restarts again while the phone sleeps. Nobody waits for that.
+	_ = s.Close()
+	_ = store.Close()
+	l.Sleep(time.Hour)
+	s, store = start()
+	if answer, err := l.Send("GET", "/v1/group", nil, 10); err != nil || answer.Status != 200 {
+		t.Fatal(answer, err)
+	}
+
+	// Without requests, the tunnel closes by itself. One that takes longer than
+	// that doesn't lose it.
+	l.SetQuiet(50 * time.Millisecond)
+	for _, back := range []time.Duration{0, 30 * time.Millisecond, time.Hour} {
+		if answer, err := l.Send("GET", "/v1/group", nil, 10); err != nil || answer.Status != 200 {
+			t.Fatal(answer, err)
+		}
+		l.SetClockBack(back)
+		for range 100 {
+			if !l.IsOpen() {
+				break
+			}
+			time.Sleep(20 * time.Millisecond)
+		}
+		if l.IsOpen() {
+			t.Fatal("a quiet tunnel stays open")
+		}
+	}
 	l.Close()
 	if _, err := l.Send("GET", "/v1/group", nil, 2); err == nil {
 		t.Fatal("a closed link still works")
