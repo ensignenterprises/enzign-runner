@@ -214,6 +214,15 @@ final class HistoryModel {
         return hikes.compactMap { hike in times[hike.id].map { OwnTrailTime(hike: hike, seconds: $0) } }.min { $0.seconds < $1.seconds }
     }
 
+    /// Where one of the owner's hikes was along a trail, for a flyover.
+    func steps(of hike: HealthRun, along trail: Trail) async -> [[(meters: Double, time: Double)]]? {
+        await Self.steps(of: hike, along: trail, from: index)
+    }
+
+    private nonisolated static func steps(of hike: HealthRun, along trail: Trail, from index: RunIndex) async -> [[(meters: Double, time: Double)]]? {
+        await index.routes(of: [hike], hidingEnds: false).first.flatMap { trail.steps(along: $0.track.lines) }
+    }
+
     private nonisolated static func times(on trail: Trail, of hikes: [HealthRun], from index: RunIndex) async -> [UUID: Double] {
         var times: [UUID: Double] = [:]
         for (id, track) in await index.routes(of: hikes, hidingEnds: false) {

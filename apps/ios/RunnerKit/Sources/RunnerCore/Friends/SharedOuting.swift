@@ -153,6 +153,7 @@ extension SharedOuting {
     }
 
     public var hasMap: Bool { trail != nil || lines != nil }
+    public var hasFlyover: Bool { walks?.isEmpty == false || lines?.contains { $0.times != nil } == true }
 
     /// The same with less in it, for someone else. Its numbers never change.
     public func showing(_ choice: ShareChoice, by person: Person? = nil, wrong: Set<Double> = []) -> SharedOuting {

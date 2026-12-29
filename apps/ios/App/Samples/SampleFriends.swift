@@ -23,7 +23,7 @@ enum SampleFriends {
             let seal = SigningKey(), person = SharedOuting.Person(id: seal.person, name: name)
             return SampleRunSource(hikesAlong: trails, pace: pace).everything().compactMap { recording -> Data? in
                 let run = RunAnalysis(recording), trail = run.activity == .hike ? trails.first { $0.bestTime(along: recording) != nil } : nil
-                let choice = run.activity == .hike ? ShareChoice.usual(.hike) : ShareChoice(map: showsMap)
+                let choice = run.activity == .hike ? ShareChoice.usual(.hike) : ShareChoice(flyover: showsMap)
                 return try? SharedOuting.make(
                     recording, run, choice: choice, by: person, id: UUID(), trail: trail, key: PrivacyKeyStore.load()
                 )?.file(seal.seal)

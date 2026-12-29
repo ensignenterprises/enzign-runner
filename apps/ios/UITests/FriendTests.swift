@@ -57,6 +57,8 @@ final class FriendTests: XCTestCase {
         outings.matching(NSPredicate(format: "label CONTAINS 'run'")).firstMatch.tap()
         XCTAssertTrue(app.buttons["Remove"].waitForExistence(timeout: 10), "The run didn't open")
         saveMap("134-friend-run")
+        // A run was somewhere else, so it flies alone.
+        fly(1, in: app, picture: "152-run-flyover")
         back(in: app)
         back(in: app)
 
@@ -83,10 +85,40 @@ final class FriendTests: XCTestCase {
         for _ in 0..<5 where !ranks.element(boundBy: 2).isHittable { app.swipeUp() }
         save("136-trail-best-times")
         XCTAssertTrue(ranks.element(boundBy: 0).label.contains("Theo") && ranks.element(boundBy: 1).label.contains("You"), ranks.element(boundBy: 0).label)
+        let together = app.buttons["Fly together"]
+        for _ in 0..<3 where !together.isHittable { app.swipeDown() }
+        together.tap()
+        lookAtTheFlyover(of: 3, in: app, picture: "153-fly-together")
+        for _ in 0..<5 where !ranks.element(boundBy: 0).isHittable { app.swipeUp() }
         sleep(1)
         ranks.element(boundBy: 0).tap()
         XCTAssertTrue(app.buttons["Remove"].waitForExistence(timeout: 10), "The friend's hike didn't open")
         saveMap("137-friend-hike")
+        fly(2, in: app, picture: "151-flyover")
+    }
+
+    @MainActor private func fly(_ count: Int, in app: XCUIApplication, picture: String) {
+        let open = app.buttons["Flyover"]
+        XCTAssertTrue(open.waitForExistence(timeout: 30), "No flyover")
+        open.tap()
+        lookAtTheFlyover(of: count, in: app, picture: picture)
+    }
+
+    /// Goes to somewhere in the middle, plays a bit, and closes it.
+    @MainActor private func lookAtTheFlyover(of count: Int, in app: XCUIApplication, picture: String) {
+        let flyers = app.descendants(matching: .any).matching(identifier: "flyer"), position = app.descendants(matching: .any)["Position"].firstMatch
+        waitUntil("Not everybody flies") { flyers.count == count }
+        position.coordinate(withNormalizedOffset: CGVector(dx: 0.4, dy: 0.8)).tap()
+        if count > 1 {
+            waitUntil("Nobody is behind") { (0..<count).contains { (flyers.element(boundBy: $0).value as? String)?.contains("behind") == true } }
+        }
+        saveMap(picture)
+        let before = position.value as? String
+        app.buttons["Play"].tap()
+        waitUntil("It doesn't play") { position.value as? String != before }
+        app.buttons["Pause"].tap()
+        app.buttons["Close"].tap()
+        waitUntil("It doesn't close") { !flyers.firstMatch.exists }
     }
 
     /// The figure on the ticket, such as "6.13 mi".

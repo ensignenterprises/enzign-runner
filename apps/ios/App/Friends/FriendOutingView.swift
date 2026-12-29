@@ -15,6 +15,8 @@ struct FriendOutingView: View {
     @State private var isAsking = false
     /// The owner's own best time on the same trail.
     @State private var mine: OwnTrailTime?
+    @State private var flyover: Flyover?
+    @State private var isFlying = false
     @Environment(\.dismiss) private var dismiss
     private let format = RunFormat.current
 
@@ -60,8 +62,26 @@ struct FriendOutingView: View {
                 dismiss()
             }
         }
+        .safeAreaInset(edge: .bottom) {
+            if flyover != nil {
+                Button { isFlying = true } label: { MainCircle(icon: "play", size: 60) }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("Flyover")
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 12)
+                    .background(Theme.paper)
+            }
+        }
+        .fullScreenCover(isPresented: $isFlying) { [flyover] in
+            if let flyover { FlyoverView(flyover, of: outing.activity, format: format) }
+        }
         .task(id: hikes.trails.count) {
-            if let trail = outing.trail { mine = await history.bestTime(on: trail, by: hikes) }
+            if let trail = outing.trail {
+                mine = await history.bestTime(on: trail, by: hikes)
+                flyover = await history.flyover(on: trail, [outing], with: mine, me: friends.book.me)
+            } else {
+                flyover = Flyover(outing)
+            }
         }
     }
 

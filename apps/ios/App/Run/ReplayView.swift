@@ -72,12 +72,12 @@ struct ReplayView: View {
         VStack(spacing: 0) {
             ZStack(alignment: .top) {
                 canvas(moment, rivals).ignoresSafeArea(edges: .top)
-                mapButtons
+                ReplayMapButtons(follows: follows, isTilted: $isTilted, isSatellite: $isSatellite) { dismiss() } toggleFollowing: { toggleFollowing() }
             }
             panel(moment, rivals)
         }
         .background(Theme.paper)
-        .background { ticker }
+        .background { ReplayTicker(isRunning: isPlaying && !isScrubbing) { advance($0) } }
         .onChange(of: scenePhase) { _, phase in
             if phase != .active { isPlaying = false }
         }
@@ -115,21 +115,6 @@ struct ReplayView: View {
         )
     }
 
-    private var mapButtons: some View {
-        HStack(spacing: 8) {
-            MapToggle(icon: "x", label: "Close") { dismiss() }
-            Spacer(minLength: 0)
-            // With Reduce Motion the whole route stays in view.
-            if !reducesMotion {
-                if follows { MapToggle(icon: "box", label: "3D", isOn: isTilted) { isTilted.toggle() } }
-                MapToggle(icon: "locate", label: "Follow", isOn: follows) { toggleFollowing() }
-            }
-            MapToggle(icon: "layers", label: "Satellite", isOn: isSatellite) { isSatellite.toggle() }
-        }
-        .padding(.horizontal, 20)
-        .padding(.top, 8)
-    }
-
     // MARK: Panel
 
     private func panel(_ moment: RunReplay.Moment, _ rivals: [Race.Position]) -> some View {
@@ -144,10 +129,7 @@ struct ReplayView: View {
                 strip: strip, share: shown.time / (end - start), spoken: shown.spoken(format), isScrubbing: $isScrubbing
             ) { jump(to: start + $0 * (end - start)) }
             ZStack {
-                Button { togglePlaying() } label: { MainCircle(icon: isPlaying ? "pause" : "play", size: 60) }
-                    .buttonStyle(.plain)
-                    .dynamicTypeSize(...DynamicTypeSize.accessibility1)
-                    .accessibilityLabel(isPlaying ? "Pause" : "Play")
+                PlayButton(isPlaying: isPlaying) { togglePlaying() }
                 HStack {
                     speedButton
                     Spacer()
@@ -219,17 +201,8 @@ struct ReplayView: View {
 
     // MARK: Playing
 
-    /// Ticks once per frame, and not at all while nothing plays.
-    private var ticker: some View {
-        TimelineView(.animation(paused: !isPlaying || isScrubbing)) { context in
-            Color.clear.onChange(of: context.date) { last, now in advance(now.timeIntervalSince(last)) }
-        }
-    }
-
     private func advance(_ seconds: Double) {
         guard isPlaying, !isScrubbing else { return }
-        // The first tick after a pause covers the whole pause.
-        let seconds = min(max(seconds, 0), 0.1)
         // One hill takes as long to play as a whole run.
         time = min(end, replay.time(after: seconds, from: time, speed: speed * (end - start) / replay.duration))
         if follows { camera.follow(replay.moment(at: time), seconds: seconds) }

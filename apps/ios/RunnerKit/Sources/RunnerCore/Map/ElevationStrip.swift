@@ -34,4 +34,10 @@ public struct ElevationStrip: Equatable, Sendable {
         self.lines = lines.filter { $0.count > 1 }
         if self.lines.isEmpty { return nil }
     }
+
+    /// Heights at some times. It ends early when `duration` is longer.
+    init?(_ heights: [(time: Double, height: Double)], over duration: Double) {
+        guard heights.count > 1, duration > 0, let low = heights.map(\.height).min(), let high = heights.map(\.height).max() else { return nil }
+        lines = [heights.map { Point(x: min(1, max(0, $0.time / duration)), y: high > low ? (high - $0.height) / (high - low) : 0.5) }]
+    }
 }
