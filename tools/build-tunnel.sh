@@ -29,7 +29,9 @@ mkdir -p "$work/bin" "$work/tmp" "$(dirname "$out")"
 # gomobile runs gobind from the PATH, so both come from the versions in go.mod.
 go build -o "$work/bin/" golang.org/x/mobile/cmd/gomobile golang.org/x/mobile/cmd/gobind
 export PATH="$work/bin:$PATH" GOTMPDIR="$work/tmp" TMPDIR="$work/tmp"
-# These leave out what tailcat doesn't use of Tailscale.
+# These leave out what tailcat doesn't use of Tailscale. Without the download,
+# a computer that never built this doesn't know the folder.
+go mod download github.com/tailscale/tailcat
 tailcat="$(go list -m -f '{{.Dir}}' github.com/tailscale/tailcat)"
 tags="$(tr -d '[:space:]' <"$tailcat/build-tags.txt"),ts_omit_ssh"
 rm -rf "$out"
