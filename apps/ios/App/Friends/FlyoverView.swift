@@ -147,12 +147,17 @@ struct FlyoverView: View {
 }
 
 extension HistoryModel {
-    /// What people sent of one trail, and the owner's own hike on it. The first
-    /// one leads the camera. Nil without anybody's flyover.
+    /// What people sent of one trail, the fastest first, and the owner's own hike on
+    /// it. The first one leads the camera, and alone that is the friend. Nil
+    /// without anybody's flyover.
     func flyover(on trail: Trail, _ outings: [SharedOuting], with mine: OwnTrailTime?, me: SharedOuting.Person) async -> Flyover? {
-        var hikes = outings.map { (person: $0.by, isMe: false, steps: $0.steps) }.filter { !$0.steps.isEmpty }
+        let shared = outings.filter { !$0.steps.isEmpty }
+        var hikes = shared.map { (person: $0.by, isMe: false, steps: $0.steps) }
         guard !hikes.isEmpty else { return nil }
-        if let mine, let steps = await steps(of: mine.hike, along: trail) { hikes.append((me, true, steps)) }
+        if let mine, let steps = await steps(of: mine.hike, along: trail) {
+            let slower = shared.count > 1 ? shared.firstIndex { $0.trailTime ?? .infinity > mine.seconds } : nil
+            hikes.insert((me, true, steps), at: slower ?? hikes.count)
+        }
         return Flyover(on: trail, hikes)
     }
 }

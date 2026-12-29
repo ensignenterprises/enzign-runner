@@ -138,6 +138,10 @@ struct MapCanvas: UIViewRepresentable {
         private var pins: [String: MarkerPin] = [:]
         private var tags = TagLayout()
         private var hasAimed = false
+        /// How often it aimed again at the same place.
+        private var corrections = 0
+        /// How far away the camera was when the lines were drawn.
+        private var drawnFrom = 0.0
         /// By the person, since the map last came to rest.
         private var wasMoved = false
 
@@ -166,6 +170,7 @@ struct MapCanvas: UIViewRepresentable {
             draw(canvas.lines, on: map)
             place(canvas.markers, on: map)
             if before?.camera != canvas.camera || before?.insets != canvas.insets || before?.fitKey != canvas.fitKey {
+                corrections = 0
                 aim(map, canvas, animated: before != nil && !canvas.camera.isMoving)
             }
             placeLabels(on: map)
@@ -297,6 +302,24 @@ struct MapCanvas: UIViewRepresentable {
             ))
         }
 
+        /// MapKit knows how high the ground is only once it is loaded. Until then a
+        /// tilted camera looks past the place it was given.
+        func mapViewDidFinishRenderingMap(_ mapView: MKMapView, fullyRendered: Bool) {
+            guard let shown, case .at(let latitude, let longitude, _, _, _) = shown.camera, corrections < 3 else { return }
+            let area = mapView.bounds.inset(by: mapView.layoutMargins)
+            let place = mapView.convert(CLLocationCoordinate2D(latitude: latitude, longitude: longitude), toPointTo: mapView)
+            guard hypot(place.x - area.midX, place.y - area.midY) > 24 else { return }
+            corrections += 1
+            aim(mapView, shown, animated: false)
+        }
+
+        /// The width of a line belongs to the distance it was drawn for.
+        private func drawAgain(from meters: Double, on map: MKMapView) {
+            guard drawnFrom <= 0 || abs(log(meters / drawnFrom)) > 0.15 else { return }
+            drawnFrom = meters
+            for (_, overlay) in overlays { map.renderer(for: overlay)?.setNeedsDisplay() }
+        }
+
         func mapViewDidChangeVisibleRegion(_ mapView: MKMapView) { placeLabels(on: mapView) }
 
         func mapView(_ mapView: MKMapView, viewFor annotation: any MKAnnotation) -> MKAnnotationView? {
@@ -324,6 +347,7 @@ struct MapCanvas: UIViewRepresentable {
                     lookingAtCenter: center, fromDistance: meters, pitch: pitch, heading: heading
                 )
                 map.setCamera(camera, animated: animated)
+                drawAgain(from: meters, on: map)
                 hasAimed = true
             case .fit:
                 let focus = canvas.focus.map(\.coordinate)

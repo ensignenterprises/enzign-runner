@@ -112,6 +112,7 @@ final class FriendTests: XCTestCase {
         if count > 1 {
             waitUntil("Nobody is behind") { (0..<count).contains { (flyers.element(boundBy: $0).value as? String)?.contains("behind") == true } }
         }
+        if count > 2 { XCTAssertEqual(flyers.element(boundBy: 1).label, "You", "They aren't in the order of their times") }
         saveMap(picture)
         let before = position.value as? String
         app.buttons["Play"].tap()
