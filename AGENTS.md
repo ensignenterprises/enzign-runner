@@ -39,6 +39,7 @@ for what's next.
 | `apps/ios/App/Trails/TrailMap.json` | The look of the offline map, in MapLibre's style format. Colors such as `@paper` come from the theme. |
 | `apps/android/core` | The Android app's logic in Kotlin. No Android classes, so it tests without a phone. It follows `RunnerCore`. |
 | `apps/android/app` | The Android app (Jetpack Compose): sensors, the recording service and the screens. Android must never back runs up to Google Drive. |
+| `server/` | The server of a [group](docs/groups.md), in Go, which a member runs. It must never be able to read a result. |
 | `testdata/` | Made-up runs and what the analysis says about them. [Both apps must agree](testdata/README.md). |
 | `trails/` | Hikes that people added, as GeoJSON. [How to add one](trails/README.md). |
 | `tools/` | Scripts used by people and CI. |
@@ -63,6 +64,8 @@ macOS, which CI covers. Look at its screenshots after changing a screen.
 
 `./gradlew :core:test` in `apps/android` tests the Kotlin code, with Java 21. A
 change to the analysis goes in both apps, or `testdata` fails.
+
+`go test ./...` in `server` tests the group server, with Go 1.27 (`mise x go@1.27.5`).
 
 `./gradlew :app:lintRelease :app:assemblePreview` checks the Android app and builds one
 to test on a phone, signed with this computer's debug key.

@@ -1,0 +1,373 @@
+package group
+
+import (
+	"bytes"
+	"context"
+	"crypto/ecdsa"
+	"crypto/elliptic"
+	"crypto/rand"
+	"crypto/sha256"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"log/slog"
+	"net/http"
+	"net/http/httptest"
+	"path/filepath"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/google/uuid"
+)
+
+// phone is a made-up member.
+type phone struct {
+	t      *testing.T
+	key    *ecdsa.PrivateKey
+	id     uuid.UUID
+	tunnel string
+	card   Card
+}
+
+func newPhone(t *testing.T, name string) *phone {
+	t.Helper()
+	k, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+	if err != nil {
+		t.Fatal(err)
+	}
+	p := &phone{t: t, key: k, tunnel: "nodekey:" + rand.Text()}
+	p.id = personID(p.public())
+	p.card = p.signed(name)
+	return p
+}
+
+func (p *phone) public() []byte {
+	b, err := p.key.PublicKey.Bytes()
+	if err != nil {
+		p.t.Fatal(err)
+	}
+	return b
+}
+
+func (p *phone) sign(text []byte) []byte {
+	digest := sha256.Sum256(text)
+	b, err := ecdsa.SignASN1(rand.Reader, p.key, digest[:])
+	if err != nil {
+		p.t.Fatal(err)
+	}
+	return b
+}
+
+func (p *phone) signed(name string) Card {
+	text, err := json.Marshal(cardText{Version: 1, ID: p.id, Name: name, Box: p.public()})
+	if err != nil {
+		p.t.Fatal(err)
+	}
+	return Card{Version: 1, Card: string(text), Key: p.public(), Signature: p.sign(text)}
+}
+
+func (p *phone) request() Request {
+	return Request{Code: "CODE", Card: p.card, Proof: p.sign(ProofText("CODE", p.tunnel))}
+}
+
+type fakeInviter struct{ closed []string }
+
+func (f *fakeInviter) Invite(_ context.Context, validFor time.Duration, _ bool) (string, time.Time, error) {
+	return "enzign-runner://join?x", time.Unix(0, 0).Add(validFor), nil
+}
+func (f *fakeInviter) Disconnect(tunnel string) { f.closed = append(f.closed, tunnel) }
+
+type world struct {
+	t       *testing.T
+	store   *Store
+	handler http.Handler
+	inviter *fakeInviter
+}
+
+func newWorld(t *testing.T) *world {
+	t.Helper()
+	store, err := Open(filepath.Join(t.TempDir(), "group.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = store.Close() })
+	inviter := &fakeInviter{}
+	api := &API{Store: store, Inviter: inviter, Log: slog.New(slog.DiscardHandler), Now: time.Now}
+	return &world{t: t, store: store, handler: api.Handler(), inviter: inviter}
+}
+
+func (w *world) join(p *phone, asHost bool) bool {
+	w.t.Helper()
+	isIn, _, err := w.store.Join(p.request(), p.tunnel, asHost, time.Now())
+	if err != nil {
+		w.t.Fatal(err)
+	}
+	return isIn
+}
+
+// in adds a member whom the host let in.
+func (w *world) in(name string) *phone {
+	w.t.Helper()
+	p := newPhone(w.t, name)
+	w.join(p, false)
+	if err := w.store.Approve(p.id, time.Now()); err != nil {
+		w.t.Fatal(err)
+	}
+	return p
+}
+
+func (w *world) call(p *phone, method, path string, body []byte, want int) []byte {
+	w.t.Helper()
+	r := httptest.NewRequest(method, path, bytes.NewReader(body))
+	if p != nil {
+		r = r.WithContext(WithTunnel(r.Context(), p.tunnel))
+	}
+	answer := httptest.NewRecorder()
+	w.handler.ServeHTTP(answer, r)
+	if answer.Code != want {
+		w.t.Fatalf("%s %s = %d, want %d", method, path, answer.Code, want)
+	}
+	return answer.Body.Bytes()
+}
+
+func (w *world) boxes(p *phone, after uint64) (boxes []Box, more bool) {
+	w.t.Helper()
+	var answer struct {
+		Boxes []Box
+		More  bool
+	}
+	if err := json.Unmarshal(w.call(p, "GET", fmt.Sprintf("/v1/boxes?after=%d", after), nil, 200), &answer); err != nil {
+		w.t.Fatal(err)
+	}
+	return answer.Boxes, answer.More
+}
+
+func boxAt(to *phone, outing uuid.UUID) string {
+	return "/v1/boxes/" + to.id.String() + "/" + outing.String()
+}
+
+func TestJoiningNeedsTheHost(t *testing.T) {
+	w := newWorld(t)
+	host, maya := newPhone(t, "Rae"), newPhone(t, "Maya")
+	if !w.join(host, true) || w.join(maya, false) {
+		t.Fatal("only the host comes in at once")
+	}
+	w.call(maya, "GET", "/v1/boxes?after=0", nil, 403)
+	w.call(maya, "PUT", boxAt(host, uuid.New()), []byte("x"), 403)
+	var view groupView
+	_ = json.Unmarshal(w.call(maya, "GET", "/v1/group", nil, 200), &view)
+	if view.IsIn || view.Members != nil || view.Waiting != nil {
+		t.Fatalf("someone who waits sees %+v", view)
+	}
+	// Nobody lets themselves in.
+	w.call(maya, "POST", "/v1/members/"+maya.id.String()+"/approve", nil, 403)
+	_ = json.Unmarshal(w.call(host, "GET", "/v1/group", nil, 200), &view)
+	if len(view.Members) != 1 || len(view.Waiting) != 1 || view.Waiting[0].Card.Card != maya.card.Card {
+		t.Fatalf("the host sees %+v", view)
+	}
+	w.call(host, "POST", "/v1/members/"+maya.id.String()+"/approve", nil, 204)
+	view = groupView{}
+	_ = json.Unmarshal(w.call(maya, "GET", "/v1/group", nil, 200), &view)
+	if !view.IsIn || len(view.Members) != 2 || view.Waiting != nil {
+		t.Fatalf("a member sees %+v", view)
+	}
+	w.call(nil, "GET", "/v1/group", nil, 401)
+	w.call(newPhone(t, "X"), "GET", "/v1/group", nil, 401)
+}
+
+func TestNobodyJoinsAsSomeoneElse(t *testing.T) {
+	w := newWorld(t)
+	host, thief := newPhone(t, "Rae"), newPhone(t, "Thief")
+	w.join(host, true)
+	ownProof, otherTunnel := thief.request(), host.request()
+	ownProof.Card = host.card
+	otherCode := host.request()
+	otherCode.Code = "OTHER"
+	renamed := thief.request()
+	renamed.Card.Card = strings.Replace(renamed.Card.Card, "Thief", "Rae", 1)
+	for name, request := range map[string]Request{
+		"the host's card": ownProof, "the host's old proof": otherTunnel, "another invite's proof": otherCode,
+		"a changed card": renamed, "nothing": {},
+	} {
+		if _, _, err := w.store.Join(request, thief.tunnel, false, time.Now()); !errors.Is(err, errCard) {
+			t.Errorf("%s: %v", name, err)
+		}
+	}
+	if m, _, err := w.store.ByTunnel(host.tunnel); err != nil || m.ID != host.id {
+		t.Fatal("the host lost their place")
+	}
+	// The host's own new phone keeps their place, and the old tunnel closes.
+	old := host.tunnel
+	host.tunnel = "nodekey:new"
+	isIn, closed, err := w.store.Join(host.request(), host.tunnel, false, time.Now())
+	if err != nil || !isIn || closed != old {
+		t.Fatal(isIn, closed, err)
+	}
+	if m, _, _ := w.store.ByTunnel(host.tunnel); !m.Host {
+		t.Fatal("no host anymore")
+	}
+}
+
+func TestCardsAreChecked(t *testing.T) {
+	w := newWorld(t)
+	host, maya := newPhone(t, "Rae"), w.in("Maya")
+	w.join(host, true)
+	put := func(card Card, want int) {
+		t.Helper()
+		body, _ := json.Marshal(card)
+		w.call(maya, "PUT", "/v1/card", body, want)
+	}
+	put(maya.signed("Maya R"), 204)
+	put(host.card, 400)
+	for _, name := range []string{"", " Maya", "a\nb", "\x1b[2J", strings.Repeat("x", 41), "\u2028"} {
+		put(maya.signed(name), 400)
+	}
+	w.call(maya, "PUT", "/v1/card", []byte("{"), 400)
+}
+
+func TestBoxesArriveInOrder(t *testing.T) {
+	w := newWorld(t)
+	maya, theo, priya := w.in("Maya"), w.in("Theo"), w.in("Priya")
+	first, second := uuid.New(), uuid.New()
+	w.call(maya, "PUT", boxAt(theo, first), []byte("one"), 204)
+	w.call(priya, "PUT", boxAt(theo, first), []byte("two"), 204)
+	w.call(maya, "PUT", boxAt(theo, second), []byte("three"), 204)
+	got, _ := w.boxes(theo, 0)
+	if len(got) != 3 || string(got[0].Body) != "one" || got[0].From != maya.id || got[1].From != priya.id {
+		t.Fatalf("%+v", got)
+	}
+	last := got[2].Number
+	if again, _ := w.boxes(theo, last); len(again) != 0 {
+		t.Fatal("old boxes came again")
+	}
+	// A new version, and one that was taken back.
+	w.call(maya, "PUT", boxAt(theo, first), []byte("new"), 204)
+	w.call(maya, "DELETE", boxAt(theo, second), nil, 204)
+	got, _ = w.boxes(theo, last)
+	if len(got) != 2 || string(got[0].Body) != "new" || got[1].Outing != second || got[1].Body != nil {
+		t.Fatalf("%+v", got)
+	}
+	if all, _ := w.boxes(theo, 0); len(all) != 3 {
+		t.Fatalf("%d boxes, and an old version may not stay", len(all))
+	}
+	if other, _ := w.boxes(priya, 0); len(other) != 0 {
+		t.Fatal("someone got another one's boxes")
+	}
+	// Only the sender can take one back.
+	w.call(theo, "DELETE", boxAt(theo, first), nil, 404)
+	w.call(priya, "DELETE", boxAt(theo, second), nil, 404)
+	w.call(maya, "PUT", boxAt(maya, first), []byte("x"), 404)
+	w.call(maya, "PUT", boxAt(newPhone(t, "X"), first), []byte("x"), 404)
+	w.call(maya, "PUT", boxAt(theo, first), nil, 400)
+	w.call(maya, "PUT", boxAt(theo, first), make([]byte, MaxBox+1), 413)
+	w.call(maya, "PUT", "/v1/boxes/x/y", []byte("x"), 400)
+	for _, after := range []string{"", "-1", "x"} {
+		w.call(theo, "GET", "/v1/boxes?after="+after, nil, 400)
+	}
+	w.call(theo, "GET", "/v1/boxes?after=18446744073709551615", nil, 200)
+}
+
+func TestManyBoxesComeInParts(t *testing.T) {
+	w := newWorld(t)
+	maya, theo := w.in("Maya"), w.in("Theo")
+	for range 12 {
+		w.call(maya, "PUT", boxAt(theo, uuid.New()), make([]byte, 200<<10), 204)
+	}
+	var after uint64
+	parts, count := 0, 0
+	for more := true; more; parts++ {
+		var got []Box
+		got, more = w.boxes(theo, after)
+		if len(got) == 0 {
+			t.Fatal("an empty part")
+		}
+		after, count = got[len(got)-1].Number, count+len(got)
+	}
+	if count != 12 || parts < 3 {
+		t.Fatalf("%d boxes in %d parts", count, parts)
+	}
+}
+
+func TestRemovingForgetsEverything(t *testing.T) {
+	w := newWorld(t)
+	host := newPhone(t, "Rae")
+	w.join(host, true)
+	maya, theo := w.in("Maya"), w.in("Theo")
+	for _, way := range [][2]*phone{{maya, theo}, {theo, maya}, {maya, host}, {host, maya}, {theo, host}} {
+		w.call(way[0], "PUT", boxAt(way[1], uuid.New()), []byte("x"), 204)
+	}
+	w.call(theo, "DELETE", "/v1/members/"+maya.id.String(), nil, 403)
+	w.call(host, "DELETE", "/v1/members/"+host.id.String(), nil, 409)
+	w.call(host, "DELETE", "/v1/members/"+maya.id.String(), nil, 204)
+	w.call(maya, "GET", "/v1/group", nil, 401)
+	if len(w.inviter.closed) != 1 || w.inviter.closed[0] != maya.tunnel {
+		t.Fatal("their tunnel stays open")
+	}
+	if got, _ := w.boxes(theo, 0); len(got) != 0 {
+		t.Fatalf("%+v", got)
+	}
+	if got, _ := w.boxes(host, 0); len(got) != 1 || got[0].From != theo.id {
+		t.Fatalf("%+v", got)
+	}
+	// Someone who comes back starts over.
+	w.join(maya, false)
+	w.call(maya, "GET", "/v1/boxes?after=0", nil, 403)
+	w.call(host, "POST", "/v1/members/"+maya.id.String()+"/approve", nil, 204)
+	if got, _ := w.boxes(maya, 0); len(got) != 0 {
+		t.Fatalf("%+v", got)
+	}
+	// Anybody can leave.
+	w.call(theo, "DELETE", "/v1/members/"+theo.id.String(), nil, 204)
+}
+
+func TestNobodyFillsTheDisk(t *testing.T) {
+	w := newWorld(t)
+	maya, theo := w.in("Maya"), w.in("Theo")
+	used := func() (n int64) {
+		_ = w.store.db.View(func(tx *boltTx) error {
+			if v := tx.Bucket(sentBucket).Get(maya.id[:]); v != nil {
+				n = int64(v[7]) | int64(v[6])<<8 | int64(v[5])<<16 | int64(v[4])<<24
+			}
+			return nil
+		})
+		return n
+	}
+	outing := uuid.New()
+	w.call(maya, "PUT", boxAt(theo, outing), make([]byte, 1000), 204)
+	w.call(maya, "PUT", boxAt(theo, outing), make([]byte, 300), 204)
+	if used() != 300 {
+		t.Fatalf("%d bytes for a box of 300", used())
+	}
+	w.call(maya, "DELETE", boxAt(theo, outing), nil, 204)
+	if used() != 0 {
+		t.Fatalf("%d bytes for nothing", used())
+	}
+	for i := range maxWaiting {
+		w.join(newPhone(t, fmt.Sprint("Someone ", i)), false)
+	}
+	late := newPhone(t, "Late")
+	if _, _, err := w.store.Join(late.request(), late.tunnel, false, time.Now()); !errors.Is(err, ErrFull) {
+		t.Fatal(err)
+	}
+	if _, _, err := w.store.Join(late.request(), late.tunnel, false, time.Now().Add(2*waitingFor)); err != nil {
+		t.Fatal("the ones from long ago still take the place:", err)
+	}
+}
+
+func TestInvitesAndNames(t *testing.T) {
+	w := newWorld(t)
+	host := newPhone(t, "Rae")
+	w.join(host, true)
+	maya := w.in("Maya")
+	w.call(maya, "POST", "/v1/invites", []byte(`{"minutes":60}`), 403)
+	for minutes, want := range map[int]int{4: 400, 5: 200, 1440: 200, 1441: 400, -1: 400, 1 << 40: 400} {
+		w.call(host, "POST", "/v1/invites", fmt.Appendf(nil, `{"minutes":%d}`, minutes), want)
+	}
+	w.call(maya, "PUT", "/v1/group", []byte(`{"name":"Mine"}`), 403)
+	w.call(host, "PUT", "/v1/group", []byte(`{"name":"Sunday crew"}`), 204)
+	w.call(host, "PUT", "/v1/group", []byte(`{"name":"\u001b[2J"}`), 400)
+	if !strings.Contains(string(w.call(maya, "GET", "/v1/group", nil, 200)), "Sunday crew") {
+		t.Fatal("the name didn't change")
+	}
+}

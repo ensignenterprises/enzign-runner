@@ -32,7 +32,7 @@ jobs:
           BASE: ${{ github.event_name == 'pull_request' && 'HEAD^1' || github.event.before }}
         run: |
           # Anything not listed here runs the iPhone job, and so does a base that git doesn't know.
-          others='^(apps/android/|docs/|testdata/|[A-Za-z]+\.md$)'
+          others='^(apps/android/|docs/|server/|testdata/|[A-Za-z]+\.md$)'
           ios=true
           if files=$(git -c core.quotePath=false diff --name-only --no-renames "$BASE" HEAD) && [ -n "$files" ]; then
             echo "$files"
@@ -61,6 +61,25 @@ jobs:
       - name: Check the hikes that people added
         run: python3 tools/trails/hikes.py
       - run: python3 -m unittest discover tools/trails
+
+  server:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: server
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: server/go.mod
+          cache-dependency-path: server/go.sum
+      - run: test -z "$(gofmt -l .)"
+      - run: go vet ./...
+      - run: go test -race ./...
+      - run: docker build -t enzign-runner-group .
 
   android:
     runs-on: ubuntu-24.04 # its image has the Android SDK
@@ -153,15 +172,15 @@ jobs:
 
   gate:
     if: always()
-    needs: [changes, core, trails, android, ios]
+    needs: [changes, core, trails, server, android, ios]
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
       - env:
-          RESULTS: ${{ needs.changes.result }} ${{ needs.core.result }} ${{ needs.trails.result }} ${{ needs.android.result }}
+          RESULTS: ${{ needs.changes.result }} ${{ needs.core.result }} ${{ needs.trails.result }} ${{ needs.server.result }} ${{ needs.android.result }}
           IOS: ${{ needs.changes.outputs.ios }} ${{ needs.ios.result }}
         run: |
           echo "$RESULTS, iOS: $IOS"
-          [ "$RESULTS" = "success success success success" ]
+          [ "$RESULTS" = "success success success success success" ]
           # Skipping is fine only when nothing for the iPhone changed.
           [ "$IOS" = "true success" ] || [ "$IOS" = "false skipped" ]
