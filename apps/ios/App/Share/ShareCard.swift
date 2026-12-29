@@ -11,11 +11,20 @@ struct ShareCard: View {
     let weather: Weather?
     let showsHills: Bool
     let format: RunFormat
+    /// Shown in the place of the whole run's.
+    var numbers: SharedOuting?
+
+    private var time: Double { numbers?.seconds ?? run.total.time }
+    private var movingTime: Double { numbers?.movingSeconds ?? run.total.movingTime }
+    private var speed: Double {
+        guard let numbers else { return run.total.speed }
+        return numbers.movingSeconds > 0 ? (numbers.meters ?? 0) / numbers.movingSeconds : 0
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             HStack(alignment: .lastTextBaseline) {
-                BigDistance(meters: run.knownDistance, format: format)
+                BigDistance(meters: numbers == nil ? run.knownDistance : numbers?.meters, format: format)
                 Spacer()
                 Text(startedAt, format: Theme.date).foregroundStyle(Theme.muted)
             }
@@ -23,14 +32,14 @@ struct ShareCard: View {
                 RouteView(shape: route.shape, lineWidth: 2.5).frame(height: 190).padding(.vertical, 8)
             }
             HStack {
-                Figure(icon: "clock", label: "Time", value: format.duration(run.total.time))
+                Figure(icon: "clock", label: "Time", value: format.duration(time))
                 Spacer()
                 // The pace leaves out rests, so show the time it comes from.
-                if run.total.time - run.total.movingTime >= 60 {
-                    Figure(icon: "footprints", label: "Moving time", value: format.duration(run.total.movingTime))
+                if time - movingTime >= 60 {
+                    Figure(icon: "footprints", label: "Moving time", value: format.duration(movingTime))
                     Spacer()
                 }
-                if let pace = format.pace(run.total.speed) { Figure(icon: "gauge", label: "Pace", value: pace) }
+                if let pace = format.pace(speed) { Figure(icon: "gauge", label: "Pace", value: pace) }
             }
             if let weather { weatherRow(weather) }
             if showsHills { hills }

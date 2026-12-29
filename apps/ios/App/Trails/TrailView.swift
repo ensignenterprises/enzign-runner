@@ -8,7 +8,10 @@ struct TrailView: View {
     let model: TrailsModel
     let hikes: HikesModel
     let history: HistoryModel
+    let friends: FriendsModel
     let start: (TrailChoice) -> Void
+    /// The owner's own time over the whole trail.
+    @State private var best: OwnTrailTime?
     @State private var isAsking = false
     @State private var isMapOpen = false
     @State private var isSharing = false
@@ -59,12 +62,14 @@ struct TrailView: View {
                 TrailProfile(heights: trail.heights, format: format)
                 TrailWeather(trail: trail, format: format)
                 if let notes = trail.notes { Text(notes) }
+                bestTimes(trail)
                 yourHikes(trail)
             }
             .foregroundStyle(Theme.ink)
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(20)
         }
+        .task(id: hikes.trails.count) { best = await history.bestTime(on: trail, by: hikes) }
         .safeAreaInset(edge: .bottom) {
             Button { start(TrailChoice(trail, saved: saved)) } label: { MainCircle(icon: "navigation", size: 60) }
                 .buttonStyle(.plain)
@@ -145,6 +150,40 @@ struct TrailView: View {
             let meters = trail.away(fromLatitude: fix.latitude, longitude: fix.longitude)
             Figure(icon: "navigation", label: "Away", value: format.total(meters)).fixedSize()
         }
+    }
+
+    /// Who was the fastest over the whole trail, once a friend is in it.
+    @ViewBuilder private func bestTimes(_ trail: Trail) -> some View {
+        let theirs = friends.book.times(on: trail.id)
+        if !theirs.isEmpty {
+            VStack(alignment: .leading, spacing: 0) {
+                SectionWord(icon: "trophy", word: "Best times")
+                let ahead = theirs.filter { $0.seconds < best?.seconds ?? .infinity }
+                ForEach(Array(ahead.enumerated()), id: \.element.id) { index, time in friend(time, rank: index + 1) }
+                if let best {
+                    NavigationLink(value: Page.run(best.hike)) {
+                        RankRow(
+                            rank: ahead.count + 1, name: "You", isMe: true, value: "~" + format.duration(best.seconds),
+                            spoken: "about " + format.spokenDuration(best.seconds), detail: best.hike.startedAt.label
+                        )
+                    }
+                    .buttonStyle(.plain)
+                }
+                ForEach(Array(theirs.dropFirst(ahead.count).enumerated()), id: \.element.id) { index, time in
+                    friend(time, rank: ahead.count + index + (best == nil ? 1 : 2))
+                }
+            }
+        }
+    }
+
+    private func friend(_ time: FriendBook.Time, rank: Int) -> some View {
+        NavigationLink(value: Page.friend(time.outing)) {
+            RankRow(
+                rank: rank, name: time.person.name, isMe: false, value: "~" + format.duration(time.seconds),
+                spoken: "about " + format.spokenDuration(time.seconds), detail: friends.book.outing(time.outing)?.date?.label
+            )
+        }
+        .buttonStyle(.plain)
     }
 
     @ViewBuilder private func yourHikes(_ trail: Trail) -> some View {

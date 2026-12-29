@@ -29,12 +29,20 @@
 - [ ] Follow a trail, with the distance and climb left and an alert for a wrong turn
 - [ ] Plan a route, and import or export one as GPX
 
-## 3. Apple Watch
+## 3. Friends
+
+- [x] Send a run or hike to a friend, and choose what they see of it
+- [x] Friends' best times over a distance and on a trail
+- [ ] Groups on a member's own computer, which share results by themselves
+- [ ] Leaderboards by month, year and all time
+- [ ] A flyover of a friend's hike next to your own
+
+## 4. Apple Watch
 
 - [ ] Record a run or hike, with live pace, heart rate and grade
 - [ ] Follow a trail from the wrist
 
-## 4. Android
+## 5. Android
 
 - [x] The same analysis in Kotlin, tested against the same sample runs as iOS
 - [x] Record with the phone's GPS, also with the screen locked, and see the hills afterwards

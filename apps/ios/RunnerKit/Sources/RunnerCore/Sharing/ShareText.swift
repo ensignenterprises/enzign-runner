@@ -23,6 +23,24 @@ public enum ShareText {
         return blocks.map { $0.joined(separator: "\n") }.joined(separator: "\n\n")
     }
 
+    /// For a run that somebody has with a map: only the numbers of that map.
+    public static func make(for outing: SharedOuting, weather: Weather?, format: RunFormat) -> String {
+        let verb = outing.activity == .hike ? "hiked" : "ran", time = format.duration(outing.seconds)
+        var lines = [outing.meters.map { "I \(verb) \(format.distance($0)) in \(time)" } ?? "I \(verb) for \(time)"]
+        if let climb = outing.climb { lines.append("\(format.height(climb)) climbed") }
+        let sky = sky(weather, format)
+        if !sky.isEmpty { lines.append(sky) }
+        return lines.joined(separator: "\n")
+    }
+
+    private static func sky(_ weather: Weather?, _ format: RunFormat) -> String {
+        [
+            weather?.temperature.map(format.temperature),
+            weather?.condition?.rawValue,
+            weather?.humidity.map { "\(format.percent($0)) humidity" },
+        ].compactMap { $0 }.joined(separator: ", ")
+    }
+
     private static func summary(of run: RunAnalysis, weather: Weather?, format: RunFormat) -> [String] {
         let total = run.total
         let verb = run.activity == .hike ? "hiked" : "ran"
@@ -40,12 +58,8 @@ public enum ShareText {
         ].compactMap { $0 }
         if !effort.isEmpty { lines.append(effort.joined(separator: ", ")) }
 
-        let sky = [
-            weather?.temperature.map(format.temperature),
-            weather?.condition?.rawValue,
-            weather?.humidity.map { "\(format.percent($0)) humidity" },
-        ].compactMap { $0 }
-        if !sky.isEmpty { lines.append(sky.joined(separator: ", ")) }
+        let sky = sky(weather, format)
+        if !sky.isEmpty { lines.append(sky) }
         return lines
     }
 

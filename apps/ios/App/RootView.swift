@@ -17,6 +17,9 @@ enum Page: Hashable {
     case trail(String)
     case trailMap
     case draw(DrawModel.Start)
+    /// Everything friends sent.
+    case friends
+    case friend(UUID)
 }
 
 private enum RootTab { case running, hiking }
@@ -26,6 +29,7 @@ struct RootView: View {
     let history: HistoryModel
     let record: RecordModel
     let trails: TrailsModel
+    let friends: FriendsModel
     @State private var tab = RootTab.running
     /// Kept here, because each page goes away while the other is open.
     @State private var period = Period.week
@@ -35,14 +39,14 @@ struct RootView: View {
     @State private var hikes = HikesModel()
     @State private var pictures = TrailPictures()
     @State private var path: [Page] = []
-    /// A file that is no hike was opened.
-    @State private var isUnreadable = false
+    /// Why a file didn't open.
+    @State private var problem: String?
     /// A file was opened in the middle of a drawing.
     @State private var isAdded = false
     @Environment(\.scenePhase) private var scenePhase
 
-    init(activity: ActivityModel, history: HistoryModel, record: RecordModel, trails: TrailsModel) {
-        (self.activity, self.history, self.record, self.trails) = (activity, history, record, trails)
+    init(activity: ActivityModel, history: HistoryModel, record: RecordModel, trails: TrailsModel, friends: FriendsModel) {
+        (self.activity, self.history, self.record, self.trails, self.friends) = (activity, history, record, trails, friends)
         _trailMap = State(initialValue: TrailMapModel(trails: trails))
     }
 
@@ -60,7 +64,7 @@ struct RootView: View {
                             hidesEnds: hidesEnds
                         )
                     case .records(let activity):
-                        RecordsView(activity, model: history)
+                        RecordsView(activity, model: history, friends: friends)
                     case .place(let id, let hidesEnds):
                         PlaceView(id: id, history: history, source: activity.source, hidesEnds: hidesEnds)
                     case .recap(let period, let kind):
@@ -70,22 +74,30 @@ struct RootView: View {
                     case .hikes:
                         PastHikesView(trails: trails, hikes: hikes, history: history, activity: activity)
                     case .trail(let id):
-                        TrailView(id: id, model: trails, hikes: hikes, history: history) { record.open(.hike, along: $0) }
+                        TrailView(id: id, model: trails, hikes: hikes, history: history, friends: friends) { record.open(.hike, along: $0) }
                     case .trailMap:
                         TrailMapView(model: trailMap, trails: trails)
                     case .draw(let start):
                         DrawView(start, trails: trails, history: history) { finishDrawing($0) }
+                    case .friends:
+                        FriendsView(friends: friends, trails: trails)
+                    case .friend(let id):
+                        FriendOutingView(id: id, friends: friends, trails: trails, hikes: hikes, history: history)
                     }
                 }
         }
         .tint(Theme.ink)
         .preferredColorScheme(Theme.current.isLight ? .light : .dark)
         .environment(pictures)
+        .environment(friends)
+        .environment(hikes)
+        .environment(trails)
         .task(id: hikes.source(history, trails)) { await hikes.update(from: history, trails) }
         .task(id: scenePhase) {
             if scenePhase == .background { history.pause() }
             // During a run the list is out of sight, and reading it costs battery.
             guard scenePhase == .active, !record.isOpen else { return }
+            friends.load()
             history.refresh()
             await activity.refresh()
             let before = activity.runs
@@ -101,7 +113,7 @@ struct RootView: View {
             RecordView(model: record)
         }
         .onOpenURL { open($0) }
-        .alert("This isn't a hike", isPresented: $isUnreadable) {}
+        .alert(problem ?? "", isPresented: Binding { problem != nil } set: { if !$0 { problem = nil } }) {}
         .alert("Added to your favorites", isPresented: $isAdded) {}
         .onChange(of: record.finished) { _, id in
             guard let id else { return }
@@ -124,31 +136,45 @@ struct RootView: View {
         }
     }
 
-    /// A hike that a friend sent.
+    /// A hike to follow, or a run or hike that a friend did.
     private func open(_ file: URL) {
         guard file.isFileURL, !record.isOpen else { return }
         let isScoped = file.startAccessingSecurityScopedResource()
         defer { if isScoped { file.stopAccessingSecurityScopedResource() } }
         let size = (try? file.resourceValues(forKeys: [.fileSizeKey]))?.fileSize ?? .max
-        guard size <= HikeFile.largest, let data = try? Data(contentsOf: file), let id = try? trails.open(data) else {
-            isUnreadable = true
-            return
+        let data = size <= max(HikeFile.largest, SharedOuting.largest) ? try? Data(contentsOf: file) : nil
+        if file.pathExtension.lowercased() == SharedOuting.fileExtension {
+            openOuting(data ?? Data())
+        } else if let data, let id = try? trails.open(data) {
+            // Someone who is drawing finds it under their favorites later.
+            guard !isDrawing else { return isAdded = true }
+            tab = .hiking
+            path = [.trail(id)]
+        } else {
+            problem = "This isn't a hike"
         }
-        // Someone who is drawing finds it under their favorites later.
-        if path.contains(where: { if case .draw = $0 { true } else { false } }) {
-            isAdded = true
-            return
+    }
+
+    private var isDrawing: Bool { path.contains { if case .draw = $0 { true } else { false } } }
+
+    private func openOuting(_ data: Data) {
+        do throws(FriendsModel.Problem) {
+            let id = try friends.open(data)
+            // It waits under Friends.
+            guard !isDrawing else { return }
+            tab = friends.book.outing(id)?.activity == .hike ? .hiking : .running
+            path = [.friend(id)]
+        } catch {
+            problem = error.text
         }
-        tab = .hiking
-        path = [.trail(id)]
     }
 
     /// Only the open one exists. Apple sees which area a map shows, and VoiceOver
     /// can still reach a screen that is only hidden.
     @ViewBuilder private var tabs: some View {
         switch tab {
-        case .running: RunningView(model: activity, history: history, period: $period)
-        case .hiking: HikingView(trails: trails, hikes: hikes, history: history, activity: activity)
+        case .running: RunningView(model: activity, history: history, friends: friends, period: $period)
+        case .hiking: HikingView(trails: trails, hikes: hikes, history: history, activity: activity, friends: friends)
         }
     }
 }

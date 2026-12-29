@@ -69,7 +69,7 @@ public struct RunFormat: Sendable {
     }
 
     public func duration(_ seconds: Double) -> String {
-        let whole = Int(max(0, seconds).rounded())
+        let whole = whole(max(0, seconds))
         let (hours, minutes, rest) = (whole / 3600, whole / 60 % 60, whole % 60)
         return hours > 0
             ? "\(hours):\(padded(minutes)):\(padded(rest))"
@@ -85,7 +85,7 @@ public struct RunFormat: Sendable {
 
     /// In words, such as "1 hour 2 minutes 5 seconds".
     public func spokenDuration(_ seconds: Double) -> String {
-        let whole = Int(max(0, seconds).rounded())
+        let whole = whole(max(0, seconds))
         let parts = [(whole / 3600, "hour"), (whole / 60 % 60, "minute"), (whole % 60, "second")]
             .filter { $0.0 > 0 }
             .map { "\($0.0) \($0.1)\($0.0 == 1 ? "" : "s")" }

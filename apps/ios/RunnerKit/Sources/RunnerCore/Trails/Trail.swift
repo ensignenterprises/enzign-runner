@@ -140,20 +140,48 @@ enum Polyline {
 
     static func packed(_ line: [RouteTrack.Place]) -> String {
         var bytes: [UInt8] = [], last = (0, 0)
-        func add(_ change: Int) {
-            var bits = change < 0 ? ~(change << 1) : change << 1
-            while bits >= 32 {
-                bytes.append(UInt8(32 | bits & 31) + 63)
-                bits >>= 5
-            }
-            bytes.append(UInt8(bits) + 63)
-        }
         for place in line {
             let now = (Int((place.latitude * 1e5).rounded()), Int((place.longitude * 1e5).rounded()))
-            add(now.0 - last.0)
-            add(now.1 - last.1)
+            add(now.0 - last.0, to: &bytes)
+            add(now.1 - last.1, to: &bytes)
             last = now
         }
         return String(decoding: bytes, as: UTF8.self)
+    }
+
+    /// Whole numbers in the same format, each as the change from the one before.
+    static func packed(_ numbers: [Int]) -> String {
+        var bytes: [UInt8] = [], last = 0
+        for number in numbers {
+            add(number - last, to: &bytes)
+            last = number
+        }
+        return String(decoding: bytes, as: UTF8.self)
+    }
+
+    /// Empty when the text is damaged.
+    static func numbers(_ text: String) -> [Int] {
+        var numbers: [Int] = [], last = 0, bits = 0, shift = 0
+        for byte in text.utf8 {
+            guard (63..<127).contains(byte), shift < 40 else { return [] }
+            bits |= (Int(byte - 63) & 31) << shift
+            shift += 5
+            guard byte - 63 < 32 else { continue }
+            last += bits & 1 == 1 ? ~(bits >> 1) : bits >> 1
+            // Far more than any height or time, and too little to overflow.
+            guard abs(last) < 1 << 40 else { return [] }
+            numbers.append(last)
+            (bits, shift) = (0, 0)
+        }
+        return shift == 0 ? numbers : []
+    }
+
+    private static func add(_ change: Int, to bytes: inout [UInt8]) {
+        var bits = change < 0 ? ~(change << 1) : change << 1
+        while bits >= 32 {
+            bytes.append(UInt8(32 | bits & 31) + 63)
+            bits >>= 5
+        }
+        bytes.append(UInt8(bits) + 63)
     }
 }

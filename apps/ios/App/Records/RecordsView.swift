@@ -5,12 +5,14 @@ import SwiftUI
 /// Runs and hikes each have their own.
 struct RecordsView: View {
     let model: HistoryModel
+    let friends: FriendsModel
     @State private var chosen: Activity
+    @State private var showsFriends = true
     @State private var showsRejected = false
     private let format = RunFormat.current
 
-    init(_ activity: Activity, model: HistoryModel) {
-        self.model = model
+    init(_ activity: Activity, model: HistoryModel, friends: FriendsModel) {
+        (self.model, self.friends) = (model, friends)
         _chosen = State(initialValue: activity)
     }
 
@@ -18,15 +20,20 @@ struct RecordsView: View {
         let kinds = Activity.allCases.filter { kind in model.history.runs.contains { $0.activity == kind } }
         let activity = kinds.first { $0 == chosen } ?? kinds.first ?? chosen
         let records = activity == .hike ? model.hikeRecords : model.records
+        let hasFriends = BestEffort.distances.contains { !friends.book.times(over: $0, activity).isEmpty }
         ScrollView {
             LazyVStack(alignment: .leading, spacing: 0) {
                 if kinds.count > 1 { activitySwitch(activity) }
-                ForEach(records.distances, id: \.self) { distance in
-                    if let record = records.best(distance, count: 1).first, let run = model.history.run(record.run) {
-                        row(record, of: run)
+                if hasFriends, showsFriends {
+                    FriendRecords(activity: activity, records: records, history: model, friends: friends, format: format)
+                } else {
+                    ForEach(records.distances, id: \.self) { distance in
+                        if let record = records.best(distance, count: 1).first, let run = model.history.run(record.run) {
+                            row(record, of: run)
+                        }
                     }
+                    rejected(activity == .hike ? model.rejectedHikes : model.rejected)
                 }
-                rejected(activity == .hike ? model.rejectedHikes : model.rejected)
                 Theme.line.frame(height: 1).padding(.vertical, 12)
                 biggest(activity)
                 overall(activity)
@@ -38,6 +45,11 @@ struct RecordsView: View {
         .background(Theme.paper)
         .navigationTitle("Records")
         .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            if hasFriends {
+                RoundBarItem { MapToggle(icon: "users", label: "Friends", isOn: showsFriends) { showsFriends.toggle() } }
+            }
+        }
     }
 
     private func activitySwitch(_ activity: Activity) -> some View {

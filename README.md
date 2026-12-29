@@ -13,13 +13,18 @@ app is planned. See [the roadmap](docs/roadmap.md).
 
 ## Privacy
 
-The app never uploads your runs. There is no account, server, analytics or ads.
-On iPhone, maps come from Apple, which sees the area you look at but not your route.
-On Android they come from [OpenFreeMap](https://openfreemap.org), which sees the same.
-Trails are searched on your phone. Saving one tells GitHub and the elevation host which
-region or trail it was, but not who or where you are. A shared run contains no
-coordinates, and the route near your start and finish is left out. A hike you draw
-and share has only its line along mapped paths, its name and your notes.
+We never get your runs. You choose what each friend sees. There is no account,
+server, analytics or ads. On iPhone, maps come from Apple, which sees the area you
+look at but not your route. On Android they come from
+[OpenFreeMap](https://openfreemap.org), which sees the same. Trails are searched on
+your phone. Saving one tells GitHub and the elevation host which region or trail it
+was, but not who or where you are.
+
+A picture or text you share has no coordinates. A friend with the app can get your
+times, and also the map if you turn that on. The route near your start and finish is
+always left out, and then the distance and time leave it out too. A hike shows the
+trail from the map and never your recording. A hike you draw and share has only its
+line along mapped paths, its name and your notes.
 
 A trail's page asks the US National Weather Service for the weather there. It
 sees about where that trail is, but not where you are.
