@@ -84,7 +84,9 @@ final class MapTests: XCTestCase {
         let choice = app.buttons["\(year)"]
         XCTAssertTrue(choice.waitForExistence(timeout: 5))
         choice.tap()
-        XCTAssertTrue(wait(10) { !count("On the map: 79", in: app).exists }, "The year changed nothing")
+        // How many depends on today's date.
+        let fewer = NSPredicate(format: "label BEGINSWITH 'On the map: ' AND NOT label IN {'On the map: 0', 'On the map: 79'}")
+        XCTAssertTrue(app.descendants(matching: .any).matching(fewer).firstMatch.waitForExistence(timeout: 10), "The year changed nothing")
         XCTAssertEqual(app.buttons["Year"].value as? String, "\(year)")
         saveMap("53-map-year")
         app.buttons["Year"].tap()
