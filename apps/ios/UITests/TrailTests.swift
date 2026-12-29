@@ -41,12 +41,13 @@ final class TrailTests: XCTestCase {
         app.buttons["Follow"].tap()
         XCTAssertTrue(app.buttons["Follow"].isSelected)
         saveMap("88-offline-map-here")
-        let satellite = app.buttons["Satellite"]
-        satellite.tap()
-        XCTAssertTrue(satellite.isSelected)
+        // The page behind the map has the same button, for the same choice.
+        let satellite = app.buttons.matching(identifier: "Satellite")
+        satellite.allElementsBoundByIndex.first { $0.isHittable }?.tap()
+        waitUntil("The satellite map didn't open") { satellite.firstMatch.isSelected }
         saveMap("88a-satellite")
-        satellite.tap()
-        XCTAssertFalse(satellite.isSelected)
+        satellite.allElementsBoundByIndex.first { $0.isHittable }?.tap()
+        waitUntil("The offline map didn't come back") { !satellite.firstMatch.isSelected }
         app.buttons["Close"].tap()
 
         hike(in: app)
