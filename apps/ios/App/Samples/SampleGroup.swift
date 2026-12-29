@@ -37,7 +37,8 @@ private actor SampleGroupServer {
     private var newcomer: Person?
     private var me: (id: UUID, box: Data, card: [String: Any])?
     private var isHost = false
-    private var looks = 0
+    /// The host takes a while to say yes.
+    private var letInAt = Date.distantPast
     private var boxes: [[String: Any]] = []
     /// It never starts over.
     private var last = 0
@@ -59,6 +60,7 @@ private actor SampleGroupServer {
                   let text = card["card"] as? String, let mine = try JSONSerialization.jsonObject(with: Data(text.utf8)) as? [String: Any],
                   let id = (mine["id"] as? String).flatMap(UUID.init), let box = (mine["box"] as? String).flatMap({ Data(base64Encoded: $0) }) else { return (400, Data()) }
             isHost = request["code"] as? String == "HOST"
+            letInAt = .now + 12
             me = (id, box, card)
             people = [try person("Theo", 0.94), try person("Maya", 1.05)]
             newcomer = try person("Sam", 1)
@@ -66,8 +68,7 @@ private actor SampleGroupServer {
             return try json(["group": self.id.uuidString, "address": "sample", "isIn": isHost])
         case ("GET", "group"):
             guard let me else { return (401, Data()) }
-            looks += 1
-            guard isHost || looks > 1 else { return try json(["id": id.uuidString, "name": name, "isIn": false]) }
+            guard isHost || .now > letInAt else { return try json(["id": id.uuidString, "name": name, "isIn": false]) }
             var members = try people.enumerated().map { try entry($0.element.card, isHost: !isHost && $0.offset == 0) }
             members.append(["card": me.card, "host": isHost, "since": ""])
             return try json(["id": id.uuidString, "name": name, "isIn": true, "members": members, "waiting": isHost ? try newcomer.map { [try entry($0.card)] } ?? [] : []])
@@ -87,7 +88,7 @@ private actor SampleGroupServer {
             let who = path.split(separator: "/").last.map(String.init) ?? ""
             people.removeAll { $0.keys.me.uuidString == who }
             if newcomer?.keys.me.uuidString == who { newcomer = nil }
-            if me?.id.uuidString == who { (me, looks) = (nil, 0) }
+            if me?.id.uuidString == who { me = nil }
             return (204, Data())
         default: return (204, Data())
         }

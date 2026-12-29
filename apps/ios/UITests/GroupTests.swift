@@ -16,6 +16,7 @@ final class GroupTests: XCTestCase {
         let ranks = app.descendants(matching: .any).matching(identifier: "rank")
         waitUntil("No leaderboard") { ranks.count == 3 }
         waitUntil("Nothing came from the others") { ranks.element(boundBy: 0).label.contains("Theo") || ranks.element(boundBy: 0).label.contains("Maya") }
+        checkWidth(of: ranks.element(boundBy: 0), in: app)
         save("140-group")
         app.buttons["Hikes"].tap()
         app.buttons["Climb"].tap()
@@ -82,6 +83,7 @@ final class GroupTests: XCTestCase {
         join(with: "HOST", in: app, picture: "147-join-group-large-text")
         let ranks = app.descendants(matching: .any).matching(identifier: "rank")
         waitUntil("No leaderboard") { ranks.count == 3 }
+        checkWidth(of: ranks.element(boundBy: 0), in: app)
         save("148-group-large-text")
         app.buttons["What I share"].tap()
         XCTAssertTrue(app.switches["Time, runs"].waitForExistence(timeout: 10), "Nothing to choose")
@@ -105,6 +107,10 @@ final class GroupTests: XCTestCase {
         }
         save(picture)
         app.buttons["Join"].tap()
+    }
+
+    @MainActor private func checkWidth(of row: XCUIElement, in app: XCUIApplication) {
+        XCTAssertGreaterThan(row.frame.width, app.frame.width * 0.85, "The ranking doesn't fill the page")
     }
 
     @MainActor private func back(in app: XCUIApplication) { app.navigationBars.buttons.element(boundBy: 0).tap() }

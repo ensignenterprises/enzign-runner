@@ -34,13 +34,16 @@ struct RankRow: View {
     var detail: String?
     /// How much it is of the first one's, from 0 to 1. Without it there is no bar.
     var share: Double?
+    @ScaledMetric(relativeTo: .body) private var circle: CGFloat = 32
 
     var body: some View {
-        // The bar begins below the name, whatever the size of the text.
-        Grid(horizontalSpacing: 12, verticalSpacing: 0) {
-            GridRow {
-                Text(verbatim: "\(rank)").foregroundStyle(Theme.muted).frame(minWidth: 16)
-                Avatar(name, isMe: isMe).padding(.vertical, 4).frame(minHeight: 52)
+        // The circle grows with the text, and the rest of the row is as high.
+        let height = max(52, circle + 8)
+        HStack(alignment: share == nil ? .center : .top, spacing: 12) {
+            Text(verbatim: "\(rank)").foregroundStyle(Theme.muted).frame(minWidth: 16, minHeight: height)
+            Avatar(name, isMe: isMe).frame(minHeight: height)
+            // The bar begins below the name.
+            VStack(spacing: 0) {
                 HStack(spacing: 12) {
                     VStack(alignment: .leading, spacing: 0) {
                         Text(name).lineLimit(1)
@@ -49,13 +52,8 @@ struct RankRow: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
                     Text(value).fixedSize()
                 }
-            }
-            if let share {
-                GridRow {
-                    Color.clear.gridCellUnsizedAxes([.horizontal, .vertical])
-                    Color.clear.gridCellUnsizedAxes([.horizontal, .vertical])
-                    Meter(share: share)
-                }
+                .frame(minHeight: height)
+                if let share { Meter(share: share) }
             }
         }
         .monospacedDigit()
