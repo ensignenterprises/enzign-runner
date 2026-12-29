@@ -27,6 +27,8 @@ final class GroupsModel {
     private var leaving: Set<UUID> = []
     /// What is still known about groups that were left.
     private var past: [UUID: GroupState] = [:]
+    /// Groups that were left while their server was off. It hears it later.
+    private var goodbyes: Set<UUID> = []
     private var keys: PhoneKeys?
     private var isLoaded = false
     private let folder: URL
@@ -49,7 +51,12 @@ final class GroupsModel {
         }
         (keys, isLoaded) = (PhoneKeys(signing: signing, locking: locking), true)
         for state in saved {
-            if state.hasLeft { past[state.id] = state } else if !start(state) { log.error("A group has no key anymore") }
+            if state.leftOn != nil {
+                past[state.id] = state
+                if case .value = KeychainStore.read("group-tunnel", state.id.uuidString) { goodbyes.insert(state.id) }
+            } else if !start(state) {
+                log.error("A group has no key anymore")
+            }
         }
     }
 
@@ -68,10 +75,14 @@ final class GroupsModel {
     /// Shows a saved group, and opens the way to it when its key is there.
     private func start(_ state: GroupState) -> Bool {
         show(state)
-        guard case .value(let secret) = KeychainStore.read("group-tunnel", state.id.uuidString),
-              let client = client(to: state.address, with: String(decoding: secret, as: UTF8.self)) else { return false }
+        guard let client = savedClient(state) else { return false }
         open[state.id] = opened(state, client)
         return true
+    }
+
+    private func savedClient(_ state: GroupState) -> GroupClient? {
+        guard case .value(let secret) = KeychainStore.read("group-tunnel", state.id.uuidString) else { return nil }
+        return client(to: state.address, with: String(decoding: secret, as: UTF8.self))
     }
 
     private func client(to address: String, with secret: String) -> GroupClient? {
@@ -101,45 +112,49 @@ final class GroupsModel {
             secret = key.secret
             joined = try await GroupClient.join(invite, as: name, today: SharedOuting.day(of: .now), tunnel: key.open, over: link, keys: keys)
         } catch let problem as GroupProblem { throw problem } catch { throw .broken }
-        let id = joined.id
+        let id = joined.id, today = joined.since
         guard let client = client(to: joined.address, with: secret) else { throw .broken }
-        if let known = group(id) {
+        // Someone with a new key is another person, and starts from nothing.
+        let before = group(id) ?? past[id].flatMap { $0.me == joined.me ? $0 : nil }
+        if let before {
             // Someone came back. But anyone can make an invite that claims to be
-            // for this group, to make the phone lose its way there. So its own
-            // server has to know the new key before that takes the old one's place.
-            guard !leaving.contains(id), joined.address == known.address, try await client.isKnown(in: id), !leaving.contains(id), group(id) != nil else {
-                throw .refused
-            }
-            guard KeychainStore.replace(Data(secret.utf8), "group-tunnel", id.uuidString) else { throw .storage }
-            // The same keeper, because two would overwrite each other's file.
-            open[id] = open[id].map { Open(keeper: $0.keeper, client: client, number: $0.number) } ?? opened(known, client)
-        } else {
-            var state = joined
-            if var before = past[id], before.me == joined.me {
-                before.comeBack(to: joined.address, today: joined.since)
-                state = before
-            }
-            let new = opened(state, client)
-            guard KeychainStore.replace(Data(secret.utf8), "group-tunnel", id.uuidString) else { throw .storage }
-            do { try await new.keeper.save() } catch {
-                KeychainStore.remove("group-tunnel", id.uuidString)
-                throw .storage
-            }
-            (open[id], past[id]) = (new, nil)
-            show(state)
+            // for this group, to get what the owner shares there, or to make the
+            // phone lose its way. So it has to be the same server, which has to
+            // know the new key before that takes the old one's place.
+            guard !leaving.contains(id), before.me == joined.me, before.address == joined.address, try await client.isKnown(in: id) else { throw .refused }
         }
-        problems[id] = nil
+        guard !leaving.contains(id) else { throw .refused }
+        // The same keeper, because two would overwrite each other's file. And what
+        // is there now, because the owner can have left in the meantime.
+        let state = before == nil ? joined : group(id) ?? past[id] ?? joined
+        let new = open[id].map { Open(keeper: $0.keeper, client: client, number: $0.number) } ?? opened(state, client)
+        guard KeychainStore.replace(Data(secret.utf8), "group-tunnel", id.uuidString) else { throw .storage }
+        // From here on the key is for the group, and not for saying goodbye.
+        goodbyes.remove(id)
+        do {
+            if before == nil { try await new.keeper.save() } else { try await new.keeper.change { $0.comeBack(today: today) } }
+        } catch {
+            if group(id) == nil { KeychainStore.remove("group-tunnel", id.uuidString) }
+            throw .storage
+        }
+        guard !leaving.contains(id) else { throw .refused }
+        (open[id], past[id], problems[id]) = (new, nil, nil)
+        show(await new.keeper.state)
         return id
     }
 
     // MARK: Keeping up
 
     /// What the owner did, for one group. Nil while the phone doesn't know it.
-    typealias Mine = @MainActor (GroupState) async -> OwnOutings.Found?
+    typealias Mine = @MainActor (GroupState) async -> GroupState.Mine?
+
+    /// Whether there is anything to do when the app opens.
+    var hasWork: Bool { !groups.isEmpty || !goodbyes.isEmpty }
 
     /// All at the same time, because one that doesn't answer takes a while.
     func syncAll(_ mine: @escaping Mine) async {
         load()
+        for id in goodbyes { Task { await sayGoodbye(id) } }
         for work in groups.map({ group in Task { await sync(group.id, mine) } }) { await work.value }
     }
 
@@ -161,9 +176,7 @@ final class GroupsModel {
                 list(try await group.client.refresh(group.keeper), of: group, id)
                 if await group.keeper.state.isIn {
                     try await group.client.receive(group.keeper)
-                    if let found = await mine(await group.keeper.state) {
-                        try await group.client.send(found.originals, wrong: found.wrong, isAll: found.isAll, from: group.keeper)
-                    }
+                    if let mine = await mine(await group.keeper.state) { try await group.client.send(mine, from: group.keeper) }
                 }
             } catch {
                 log.error("A group couldn't be reached: \(String(describing: error), privacy: .public)")
@@ -209,23 +222,38 @@ final class GroupsModel {
         }
     }
 
-    /// Leaves a group, and forgets it here. A group that can't be reached can only
-    /// be forgotten.
+    /// Leaves a group. It is over on this phone at once, and the server hears it as
+    /// soon as it answers.
     func leave(_ id: UUID) async {
         guard let shown = group(id), leaving.insert(id).inserted else { return }
         defer { leaving.remove(id) }
         // First, so that what still runs can't send more or bring the group back.
         let left = open.removeValue(forKey: id)
         await left?.keeper.retire()
-        if let left { try? await left.client.remove(shown.me) }
         var state = await left?.keeper.state ?? shown
-        state.leave()
+        state.leave(today: SharedOuting.day(of: .now))
         // When there is no room, it stays, and the owner can try again.
         do { try GroupKeeper.save(state, in: folder) } catch { return problems[id] = .storage }
         past[id] = state
-        KeychainStore.remove("group-tunnel", id.uuidString)
         groups.removeAll { $0.id == id }
         (waiting[id], problems[id]) = (nil, nil)
+        goodbyes.insert(id)
+        Task { await sayGoodbye(id) }
+    }
+
+    /// Asks the server of a group that was left to forget this phone. It tries for a
+    /// week, each time the app opens.
+    private func sayGoodbye(_ id: UUID) async {
+        guard goodbyes.contains(id), let state = past[id] else { return }
+        var isDone = true
+        if let client = savedClient(state) {
+            do throws(GroupProblem) { try await client.remove(state.me) } catch {
+                isDone = error != .unreachable || state.leftOn ?? "" < SharedOuting.day(of: Date.now - 7 * 86_400)
+            }
+        }
+        // The owner may be back by now, with another key.
+        guard isDone, goodbyes.remove(id) != nil else { return }
+        KeychainStore.remove("group-tunnel", id.uuidString)
     }
 
     /// The owner chose something. It counts from the next time things go out.

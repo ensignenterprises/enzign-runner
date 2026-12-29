@@ -39,6 +39,8 @@ private actor SampleGroupServer {
     private var isHost = false
     private var looks = 0
     private var boxes: [[String: Any]] = []
+    /// It never starts over.
+    private var last = 0
 
     private func person(_ name: String, _ pace: Double) throws -> Person {
         let keys = PhoneKeys(signing: SigningKey(), locking: LockingKey())
@@ -85,6 +87,7 @@ private actor SampleGroupServer {
             let who = path.split(separator: "/").last.map(String.init) ?? ""
             people.removeAll { $0.keys.me.uuidString == who }
             if newcomer?.keys.me.uuidString == who { newcomer = nil }
+            if me?.id.uuidString == who { (me, looks) = (nil, 0) }
             return (204, Data())
         default: return (204, Data())
         }
@@ -106,8 +109,9 @@ private actor SampleGroupServer {
                 let box = try person.keys.lock(
                     letter.signed(person.keys.seal).data(), for: me.box, with: GroupFormat.authenticated(group: id, from: person.keys.me, to: me.id, outing: outing)
                 )
+                last += 1
                 boxes.append([
-                    "number": boxes.count + 1, "from": person.keys.me.uuidString, "outing": outing.uuidString, "revision": 1, "box": box.base64EncodedString(),
+                    "number": last, "from": person.keys.me.uuidString, "outing": outing.uuidString, "revision": 1, "box": box.base64EncodedString(),
                 ])
             }
         }

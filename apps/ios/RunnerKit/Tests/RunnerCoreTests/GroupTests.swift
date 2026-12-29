@@ -88,7 +88,7 @@ private func cards(_ people: [UUID], key: UInt8 = 1, back: [UUID] = []) -> [(car
 @Suite struct GroupStateTests {
     /// Sends everything there is to send, as a phone would.
     private func send(_ state: inout GroupState, _ originals: [SharedOuting]) -> [GroupState.Task] {
-        let tasks = state.tasks(originals)
+        let tasks = state.tasks(.init(originals))
         for task in tasks { state.finish(task, revision: state.begin(task)) }
         return tasks
     }
@@ -193,14 +193,14 @@ private func cards(_ people: [UUID], key: UInt8 = 1, back: [UUID] = []) -> [(car
         state.update(name: "", isIn: true, members: cards([me, maya, theo], back: [me]), today: after.day)
         #expect(state.since == after.day && state.shared(all).isEmpty)
         // Their choice still counts.
-        #expect(state.tasks(all).map(\.outing) == [after.id] && state.tasks(all).map(\.member) == [maya])
+        #expect(state.tasks(.init(all)).map(\.outing) == [after.id] && state.tasks(.init(all)).map(\.member) == [maya])
         #expect(state.tasks([]).isEmpty)
         _ = send(&state, all)
         #expect(state.shared(all) == [after] && state.tasks([before]).map(\.outing) == [after.id])
         // The same day again, and now they don't want it there anymore.
         state.update(name: "", isIn: true, members: cards([me, maya, theo]), today: after.day)
         state.choice = .init(run: nil)
-        #expect(state.tasks(all).map(\.content) == [nil] && state.tasks(all).map(\.outing) == [after.id])
+        #expect(state.tasks(.init(all)).map(\.content) == [nil] && state.tasks(.init(all)).map(\.outing) == [after.id])
     }
 
     /// The host could keep an old box and hand it out again.
@@ -210,16 +210,35 @@ private func cards(_ people: [UUID], key: UInt8 = 1, back: [UUID] = []) -> [(car
         #expect(read(&state, 1, run, id: run.id, revision: 5) == .read && read(&state, 2, nil, id: run.id, revision: 6) == .read)
         state.choice = .init(run: ShareChoice(), hike: nil)
         let sent = try #require(state.tasks([mine]).first), revision = state.begin(sent)
-        state.leave()
-        #expect(state.hasLeft && state.members.isEmpty && state.outings.isEmpty && state.name.isEmpty && !state.isIn)
+        state.leave(today: "2027-01-20")
+        #expect(state.leftOn == "2027-01-20" && state.members.isEmpty && state.outings.isEmpty && state.name.isEmpty && !state.isIn)
         state = try JSONDecoder().decode(GroupState.self, from: JSONEncoder().encode(state))
-        state.comeBack(to: "new", today: "2027-02-01")
+        state.comeBack(today: "2027-02-01")
         state.update(name: "", isIn: true, members: cards([me, maya, theo], back: [me]), today: "2027-02-01")
-        #expect(!state.hasLeft && state.address == "new" && state.since == "2027-02-01" && state.choice.hike == nil)
+        #expect(state.leftOn == nil && state.since == "2027-02-01" && state.choice.hike == nil)
         #expect(read(&state, 3, run, id: run.id, revision: 5) == .ignored && state.outings.isEmpty)
         #expect(read(&state, 4, run, id: run.id, revision: 7) == .read && state.outings.count == 1)
         // The others count the revisions as well.
         #expect(state.tasks([mine]).isEmpty && state.begin(sent, now: Date(timeIntervalSince1970: 1)) > revision)
+    }
+
+    /// Someone asks in January and is turned away. In March they ask again.
+    @Test func theTimeWithoutTheGroupIsNeverShared() throws {
+        var asked = GroupState(id: UUID(), name: "", address: "", me: me, since: "2027-01-01")
+        asked.comeBack(today: "2027-03-01")
+        #expect(asked.since == "2027-03-01")
+        // The host says that they were in it all along, but the server didn't
+        // know them.
+        var state = group()
+        let run = try outing(by: me)
+        _ = send(&state, [run])
+        state.markRemoved()
+        state.comeBack(today: "2027-03-01")
+        state.update(name: "", isIn: true, members: cards([me, maya, theo]), today: "2027-03-02")
+        #expect(state.since == "2027-03-01" && state.tasks([run]).isEmpty)
+        // Only a new key for the way there changes nothing.
+        state.comeBack(today: "2027-04-01")
+        #expect(state.since == "2027-03-01")
     }
 
     /// A host can leave someone out of the list for a moment.
@@ -233,15 +252,29 @@ private func cards(_ people: [UUID], key: UInt8 = 1, back: [UUID] = []) -> [(car
         #expect(state.outings.map(\.id) == [run.id])
     }
 
-    /// Not everything is known right after an update, or without access to Health.
-    @Test func whatIsOnlyUnknownIsNotTakenBack() throws {
-        var state = group([maya])
-        let run = try outing(by: me), other = try outing(by: me)
-        _ = send(&state, [run, other])
-        #expect(state.tasks([run], isAll: false).isEmpty && state.tasks([run]).map(\.outing) == [other.id])
-        // The owner's own wish still counts.
-        state.choice = .init(run: nil)
-        #expect(state.tasks([run], isAll: false).map(\.outing) == [run.id] && state.tasks([run], isAll: false).first?.content == nil)
+    /// Not everything is known while runs are read, or without access to Health.
+    @Test func whatIsOnlyOutOfSightStays() throws {
+        var state = group()
+        let run = try outing(by: me), other = try outing(by: me), never = try outing(by: me)
+        state.choice = .init(run: ShareChoice(map: true))
+        for task in state.tasks(.init([run, other], wrong: [other.id: [1000]])) { state.finish(task, revision: state.begin(task)) }
+        let unsure = GroupState.Mine([run], kept: [run, other, never])
+        #expect(state.tasks(unsure).isEmpty && state.tasks([run]).map(\.outing) == [other.id, other.id])
+        #expect(state.tasks(.init([], kept: [run, other, never])).isEmpty && state.tasks(.init([run], kept: [])).isEmpty)
+        // What the owner chooses still counts, and a wrong time stays out.
+        state.choose(.init(run: ShareChoice()), for: maya)
+        let less = state.tasks(unsure)
+        #expect(Set(less.map(\.outing)) == [run.id, other.id] && less.allSatisfy { $0.member == maya && $0.content?.hasMap == false })
+        #expect(less.first { $0.outing == other.id }?.content?.bests.contains { $0.meters == 1000 } == false && other.bests.contains { $0.meters == 1000 })
+        state.choose(.init(run: nil), for: maya)
+        let none = state.tasks(unsure)
+        #expect(Set(none.map(\.outing)) == [run.id, other.id] && none.allSatisfy { $0.member == maya && $0.content == nil })
+        #expect(none.allSatisfy { state.task(for: maya, $0.outing, unsure) == $0 })
+        // Nobody new gets it.
+        let sam = UUID()
+        state.choose(nil, for: maya)
+        state.update(name: "", isIn: true, members: cards([me, maya, theo, sam]), today: "2027-01-01")
+        #expect(state.tasks(unsure).map(\.member) == [sam] && state.tasks(unsure).map(\.outing) == [run.id])
     }
 
     @Test func onlySharedOutingsCountForTheOwner() throws {

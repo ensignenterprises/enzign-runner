@@ -71,6 +71,9 @@ final class GroupTests: XCTestCase {
         app.buttons["Leave"].firstMatch.tap()
         XCTAssertTrue(app.buttons["Friends"].waitForExistence(timeout: 20), "The group is still there")
         XCTAssertFalse(app.buttons["group"].exists)
+        // They change their mind.
+        join(with: "OTHER", in: app)
+        XCTAssertTrue(wait(40) { ranks.count == 3 }, "Nobody can come back")
     }
 
     /// As if the camera had read the code.
@@ -79,8 +82,11 @@ final class GroupTests: XCTestCase {
         app.open(link)
         let name = app.textFields["Your name"]
         XCTAssertTrue(name.waitForExistence(timeout: 20), "The invite didn't open")
-        name.tap()
-        name.typeText("Rae\n")
+        // The second time, it is there already.
+        if name.value as? String != "Rae" {
+            name.tap()
+            name.typeText("Rae\n")
+        }
         save("139-join-group")
         app.buttons["Join"].tap()
     }

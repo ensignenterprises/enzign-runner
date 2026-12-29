@@ -113,7 +113,13 @@ public struct GroupClient: Sendable {
 
     /// Asks who is in the group. The host also learns who waits.
     @discardableResult public func refresh(_ store: some GroupStore, today: String = SharedOuting.day(of: .now)) async throws(GroupProblem) -> [Waiting] {
-        let group = try Self.read(Group.self, try await ask("GET", "/v1/group"))
+        let answer: Data
+        do { answer = try await ask("GET", "/v1/group") } catch {
+            // For when they come back. Not worth another problem now.
+            if error == .removed { try? await store.change { $0.markRemoved() } }
+            throw error
+        }
+        let group = try Self.read(Group.self, answer)
         let members = (group.members ?? []).compactMap { entry in card(entry).map { (card: $0, isHost: entry.host == true, since: entry.since ?? "") } }
         let isRight = try await change(store) { state in
             guard state.id == group.id else { return false }
@@ -210,15 +216,13 @@ public struct GroupClient: Sendable {
 
     private struct Newer: Decodable { let latest: UInt64 }
 
-    /// Sends what members should have and don't, and takes back the rest. Unless
-    /// `isAll`, what isn't in `originals` stays as it is.
-    public func send(_ originals: [SharedOuting], wrong: [UUID: Set<Double>] = [:], isAll: Bool = true, from store: some GroupStore) async throws(GroupProblem) {
-        let byID = Dictionary(originals.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+    /// Sends what members should have and don't, and takes back the rest.
+    public func send(_ mine: GroupState.Mine, from store: some GroupStore) async throws(GroupProblem) {
         var tooLarge: Set<UUID> = []
         // How often the server said no, for a member and for one of their boxes.
         var missing: [UUID: Int] = [:], refused: [UUID: [UUID: Int]] = [:]
         while true {
-            let tasks = try await change(store) { $0.tasks(originals, wrong: wrong, isAll: isAll) }
+            let tasks = try await change(store) { $0.tasks(mine) }
                 .filter { !tooLarge.contains($0.outing) && missing[$0.member] ?? 0 < 2 }
             if tasks.isEmpty { break }
             for (member, outing) in tasks.map({ ($0.member, $0.outing) }) where missing[member] ?? 0 < 2 {
@@ -226,7 +230,7 @@ public struct GroupClient: Sendable {
                 // Looks again, because the owner can change their mind while
                 // letters go out.
                 let next = try await change(store) { state -> (task: GroupState.Task, group: UUID, box: Data, name: String, revision: UInt64)? in
-                    guard let to = state.member(member), let task = state.task(for: member, outing, byID[outing], wrong: wrong[outing] ?? []) else { return nil }
+                    guard let to = state.member(member), let task = state.task(for: member, outing, mine) else { return nil }
                     return (task, state.id, to.box, state.member(state.me)?.name ?? "", state.begin(task))
                 }
                 guard let next else { continue }
@@ -282,13 +286,11 @@ public struct GroupClient: Sendable {
     }
 
     /// Everything: who is there, what came, and what is to go.
-    @discardableResult public func sync(
-        _ originals: [SharedOuting], wrong: [UUID: Set<Double>] = [:], isAll: Bool = true, with store: some GroupStore
-    ) async throws(GroupProblem) -> [Waiting] {
+    @discardableResult public func sync(_ mine: GroupState.Mine, with store: some GroupStore) async throws(GroupProblem) -> [Waiting] {
         let waiting = try await refresh(store)
         guard try await change(store, { $0.isIn }) else { return waiting }
         try await receive(store)
-        try await send(originals, wrong: wrong, isAll: isAll, from: store)
+        try await send(mine, from: store)
         return waiting
     }
 }

@@ -32,6 +32,8 @@ they send, but not what. They are Tailscale's public ones, or the host's own.
    forgets everything from them and for them. The others' phones don't show what they
    sent anymore, but still have it, because nobody can make a phone forget. It shows
    again when they come back, so a host can't erase results by leaving someone out.
+   Leaving counts on the phone at once. It tells the server when that answers, and
+   tries for a week.
 5. A host who lost their phone starts the server with `-new-host`. The phone that uses
    that invite is the host from then on, and the lost one is out. Only the newest
    invite for a host works.
@@ -87,10 +89,11 @@ address is a tailcat address.
    ```
 
 4. The answer is `{"group": "…", "address": "…", "isIn": false}`. The phone keeps the
-   group's id and address. When it is in a group with that id already, someone may have
-   made an invite that only claims to be for it. So the phone goes on only when the
-   address is the one it knows, and `GET /v1/group` there answers to the new tunnel key.
-   Until then it keeps the old key.
+   group's id and address. When it is or was in a group with that id, someone may have
+   made an invite that only claims to be for it, to get what is shared there. So the
+   phone goes on only when the address is the one it knows, and `GET /v1/group` there
+   answers to the new tunnel key. Until then it keeps the old key. Unless it was in the
+   group all the time, sharing starts on that day.
 5. Until `GET /v1/group` at the group's address says `isIn`, the host hasn't let them
    in.
 
@@ -157,9 +160,10 @@ they have. When its owner's own `since` changed, the owner was away. The phone t
 sends only what they do from that day on, because the time in between is none of the
 group's business. It doesn't take back what the others kept from before.
 
-An outing that is only missing for the moment isn't taken back, such as before the
-phone has read all runs, while it can't read what it sent before, or when Health
-suddenly has no runs of other apps. If the list of what was sent is damaged for good,
+An outing that is only out of sight isn't taken back, such as before the phone has read
+all runs, or when Health suddenly has no runs of other apps. But when its owner now
+shares less, the phone sends less of the copy it kept, or takes it back. While it can't
+read what it sent before, it sends nothing. If the list of what was sent is damaged for good,
 no run from before that goes out again, because it could have other numbers now.
 
 What a group gets of a run is also what every friend gets a part of from then on, under

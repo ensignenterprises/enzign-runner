@@ -124,7 +124,7 @@ struct RootView: View {
             if activity.runs != before, !record.isOpen { history.refresh() }
         }
         .task(id: groupWork) {
-            guard groupWork.isActive, !groups.groups.isEmpty else { return }
+            guard groupWork.isActive, groups.hasWork else { return }
             // Several of these change right after each other.
             try? await Task.sleep(for: .seconds(1))
             if !Task.isCancelled { await syncGroups() }

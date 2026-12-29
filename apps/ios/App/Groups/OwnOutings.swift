@@ -4,15 +4,6 @@ import RunnerCore
 /// Makes what groups get of the owner's runs and hikes.
 @MainActor
 struct OwnOutings {
-    struct Found: Sendable {
-        var originals: [SharedOuting] = []
-        /// The distances of an outing whose time isn't right.
-        var wrong: [UUID: Set<Double>] = [:]
-        /// False when more could be on this phone, such as when Health may not
-        /// show everything. What is missing isn't taken back then.
-        var isAll: Bool
-    }
-
     let friends: FriendsModel
     let groups: GroupsModel
     let history: HistoryModel
@@ -20,12 +11,14 @@ struct OwnOutings {
     let trails: TrailsModel
     let source: any RunSource
 
-    /// Nil until every run is read, and when the phone can't tell or remember
-    /// what others have. Then nothing goes out or is taken back.
-    func outings(for group: GroupState) async -> Found? {
-        let all = history.history
-        guard friends.isReady, let isComplete = history.isComplete, history.progress == nil, all.progress.isFinished else { return nil }
-        var found = Found(isAll: isComplete && friends.book.seemsWhole(all.all)), runs: [HealthRun] = [], given: [(copies: [HealthRun], original: SharedOuting)] = []
+    /// Nil when the phone can't tell or remember what others have. Then nothing
+    /// goes out or is taken back.
+    func outings(for group: GroupState) async -> GroupState.Mine? {
+        guard friends.isReady else { return nil }
+        let all = history.history, kept = friends.book.sentOutings
+        // Not every run is read yet. What the owner stopped sharing doesn't wait.
+        guard let isComplete = history.isComplete, history.progress == nil, all.progress.isFinished else { return GroupState.Mine([], kept: kept) }
+        var runs: [HealthRun] = [], given: [(copies: [HealthRun], original: SharedOuting)] = [], originals: [SharedOuting] = []
         do throws(FriendsModel.Problem) {
             for run in all.runs where SharedOuting.day(of: run.startedAt) >= group.since {
                 guard !Task.isCancelled else { return nil }
@@ -41,10 +34,13 @@ struct OwnOutings {
             }
             // Remembered before it leaves the phone. Another copy of a run can
             // have turned up since it was sent, so this counts for old ones too.
-            found.originals = try friends.give(given)
+            originals = try friends.give(given)
         } catch { return nil }
-        for (run, original) in zip(runs, found.originals) { found.wrong[original.id] = Set(BestEffort.distances.filter { history.isRejected(run, over: $0) }) }
-        return found
+        var wrong: [UUID: Set<Double>] = [:]
+        for (run, original) in zip(runs, originals) { wrong[original.id] = Set(BestEffort.distances.filter { history.isRejected(run, over: $0) }) }
+        // More could be on this phone, such as when Health may not show everything.
+        let isAll = isComplete && friends.book.seemsWhole(all.all)
+        return GroupState.Mine(originals, wrong: wrong, kept: isAll ? nil : kept)
     }
 
     /// Nil when there is nothing to send, or not yet.

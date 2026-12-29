@@ -32,11 +32,33 @@ public struct GroupState: Codable, Equatable, Identifiable, Sendable {
         }
     }
 
+    /// What the owner did, as far as the phone knows right now.
+    public struct Mine: Equatable, Sendable, ExpressibleByArrayLiteral {
+        /// As they were first sent, by id.
+        fileprivate let originals: [UUID: SharedOuting]
+        /// The distances of an outing whose time isn't right.
+        fileprivate let wrong: [UUID: Set<Double>]
+        /// Nil when the originals are all there is, so what is missing was
+        /// deleted. Otherwise what anybody ever got: a missing one may only be out
+        /// of sight. Then it stays with those who have it, but as the owner
+        /// chooses now, and nobody new gets it.
+        fileprivate let kept: [UUID: SharedOuting]?
+
+        public init(_ originals: [SharedOuting], wrong: [UUID: Set<Double>] = [:], kept: [SharedOuting]? = nil) {
+            func byID(_ outings: [SharedOuting]) -> [UUID: SharedOuting] { Dictionary(outings.map { ($0.id, $0) }) { first, _ in first } }
+            (self.originals, self.wrong, self.kept) = (byID(originals), wrong, kept.map(byID))
+        }
+
+        public init(arrayLiteral: SharedOuting...) { self.init(arrayLiteral) }
+    }
+
     /// How far a member is with one outing.
     private struct Sent: Codable, Equatable, Sendable {
         var revision: UInt64
         /// What they have. Nil when nobody knows, such as when no answer came.
         var has: String?
+        /// The distances that were left out, for when the run is out of sight.
+        var wrong: Set<Double> = []
         /// From before the owner was away. The server forgot it, and what the
         /// others kept of it stays theirs.
         var isPast = false
@@ -44,16 +66,18 @@ public struct GroupState: Codable, Equatable, Identifiable, Sendable {
 
     public let id: UUID
     public var name: String
-    public private(set) var address: String
+    public let address: String
     /// This phone's owner.
     public let me: UUID
     /// The first day whose outings are sent. Everything before stays here. It
     /// starts over when the owner was away, because what they did meanwhile is
     /// none of the group's business.
     public private(set) var since: String
-    /// The owner left. Only what a server could use against them if they come
-    /// back is still here.
-    public private(set) var hasLeft = false
+    /// The day the owner left. Only what a server could use against them if they
+    /// come back is still here then.
+    public private(set) var leftOn: String?
+    /// The server didn't know this phone anymore.
+    private var wasRemoved = false
     public private(set) var isIn = false
     public private(set) var isHost = false
     public private(set) var members: [Member] = []
@@ -93,6 +117,7 @@ public struct GroupState: Codable, Equatable, Identifiable, Sendable {
         let isFirst = !self.isIn
         self.isIn = isIn
         guard isIn else { return }
+        wasRemoved = false
         isHost = new.contains { $0.card.id == me && $0.isHost }
         // The server forgets everything from and for someone who leaves, also
         // when they are back before this phone looks again.
@@ -114,11 +139,16 @@ public struct GroupState: Codable, Equatable, Identifiable, Sendable {
     }
 
     /// Nobody knows what they have. The revisions stay.
-    private mutating func forget(_ id: UUID) { sent[id] = sent[id]?.mapValues { Sent(revision: $0.revision, has: nil, isPast: $0.isPast) } }
+    private mutating func forget(_ id: UUID) {
+        for outing in (sent[id] ?? [:]).keys { sent[id]?[outing]?.has = nil }
+    }
 
     private mutating func startOver(_ today: String) {
         since = today
-        sent = sent.mapValues { $0.mapValues { Sent(revision: $0.revision, has: nil, isPast: true) } }
+        for id in sent.keys {
+            forget(id)
+            for outing in (sent[id] ?? [:]).keys { sent[id]?[outing]?.isPast = true }
+        }
     }
 
     // MARK: Leaving
@@ -126,15 +156,17 @@ public struct GroupState: Codable, Equatable, Identifiable, Sendable {
     /// Forgets the group, except which revisions were there. Without them the
     /// host could show an old result again, once the owner is back. What the owner
     /// chose to share stays too, so that coming back never shares more.
-    public mutating func leave() {
-        (name, isIn, isHost, members, received, hasLeft) = ("", false, false, [], [], true)
-        startOver(since)
+    public mutating func leave(today: String) {
+        (name, isIn, isHost, members, received, leftOn) = ("", false, false, [], [], today)
     }
 
-    /// Comes back with an invite that led to `address`.
-    public mutating func comeBack(to address: String, today: String) {
-        (self.address, hasLeft) = (address, false)
-        startOver(today)
+    public mutating func markRemoved() { wasRemoved = true }
+
+    /// Uses another invite of the same group. Unless the owner was in it all the
+    /// time, sharing starts today. They may have been turned away before.
+    public mutating func comeBack(today: String) {
+        if leftOn != nil || wasRemoved || members.isEmpty { startOver(today) }
+        (leftOn, wasRemoved) = (nil, false)
     }
 
     /// The owner saw who is new.
@@ -159,22 +191,18 @@ public struct GroupState: Codable, Equatable, Identifiable, Sendable {
         /// Nil takes it back.
         public let content: SharedOuting?
         fileprivate let mark: String
+        fileprivate let wrong: Set<Double>
     }
 
     /// Nobody has it.
     private static let nothing = "-"
 
-    /// Everything that isn't as it should be. `originals` are the owner's
-    /// outings as they were first sent, and every one that was sent before.
-    /// `wrong` are the distances of an outing whose time isn't right. Unless
-    /// `isAll`, an outing that isn't there may only be unknown right now, so it
-    /// isn't taken back.
-    public func tasks(_ originals: [SharedOuting], wrong: [UUID: Set<Double>] = [:], isAll: Bool = true) -> [Task] {
+    /// Everything that isn't as it should be.
+    public func tasks(_ mine: Mine) -> [Task] {
         guard isIn else { return [] }
-        let byID = Dictionary(originals.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
         return others.flatMap { member -> [Task] in
-            let has = isAll ? Array((sent[member.id] ?? [:]).keys) : []
-            return Set(byID.keys).union(has).compactMap { task(for: member.id, $0, byID[$0], wrong: wrong[$0] ?? []) }
+            let had = (sent[member.id] ?? [:]).keys.filter { mine.kept == nil || mine.kept?[$0] != nil }
+            return Set(mine.originals.keys).union(had).compactMap { task(for: member.id, $0, mine) }
         }
         // The newest first, and everything that is taken back before that.
         .sorted { ($0.content == nil ? 0 : 1, $1.content?.day ?? "", $0.outing.uuidString, $0.member.uuidString) < ($1.content == nil ? 0 : 1, $0.content?.day ?? "", $1.outing.uuidString, $1.member.uuidString) }
@@ -182,25 +210,29 @@ public struct GroupState: Codable, Equatable, Identifiable, Sendable {
 
     /// What is to be done for one member and outing now. Nil when it's as it
     /// should be.
-    public func task(for member: UUID, _ outing: UUID, _ original: SharedOuting?, wrong: Set<Double> = []) -> Task? {
+    public func task(for member: UUID, _ outing: UUID, _ mine: Mine) -> Task? {
         guard isIn, member != me, self.member(member) != nil else { return nil }
+        let known = sent[member]?[outing], isThere = mine.originals[outing] != nil
+        // Out of sight, and not theirs.
+        if !isThere, mine.kept != nil, known == nil || mine.kept?[outing] == nil { return nil }
+        let original = mine.originals[outing] ?? mine.kept?[outing], wrong = (isThere ? mine.wrong[outing] : known?.wrong) ?? []
         let content = original.flatMap { original in
             original.day < since ? nil : choice(for: member)[original.activity].map { original.showing($0, wrong: wrong) }
         }
-        let mark = content.map(Self.mark) ?? Self.nothing, known = sent[member]?[outing]
+        let mark = content.map(Self.mark) ?? Self.nothing
         if known?.has == mark { return nil }
         if content == nil {
             // From before the owner was away, unless they changed their mind now.
             guard let known, !known.isPast || original.map({ $0.day >= since }) ?? false else { return nil }
         }
-        return Task(member: member, outing: outing, content: content, mark: mark)
+        return Task(member: member, outing: outing, content: content, mark: mark, wrong: wrong)
     }
 
     /// The revision to send something with. Save the state before sending.
     public mutating func begin(_ task: Task, now: Date = .now) -> UInt64 {
         let last = sent[task.member]?[task.outing]?.revision ?? 0
         let revision = max(UInt64(max(1, now.timeIntervalSince1970 * 1000)), last + 1)
-        sent[task.member, default: [:]][task.outing] = Sent(revision: revision, has: nil)
+        sent[task.member, default: [:]][task.outing] = Sent(revision: revision, has: nil, wrong: task.wrong)
         return revision
     }
 
@@ -215,7 +247,7 @@ public struct GroupState: Codable, Equatable, Identifiable, Sendable {
     public mutating func skip(_ task: Task, to latest: UInt64, now: Date = .now) -> Bool {
         guard latest <= UInt64(max(1, (now.timeIntervalSince1970 + 86_400) * 1000)) else { return false }
         let last = sent[task.member]?[task.outing]?.revision ?? 0
-        sent[task.member, default: [:]][task.outing] = Sent(revision: max(last, latest), has: nil)
+        sent[task.member, default: [:]][task.outing] = Sent(revision: max(last, latest), has: nil, wrong: task.wrong)
         return true
     }
 

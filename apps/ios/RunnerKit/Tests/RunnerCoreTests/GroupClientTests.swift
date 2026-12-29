@@ -229,7 +229,7 @@ private struct Phone {
         let server = FakeServer(), (host, maya) = try await two(server)
         await server.set { $0.partSize = 2 }
         let runs = try (0..<5).map { _ in try maya.run() }
-        try await maya.client.sync(runs, with: maya.store)
+        try await maya.client.sync(.init(runs), with: maya.store)
         await server.set { server in
             let bad = server.boxes[1]
             server.boxes[1] = .init(number: bad.number, from: bad.from, to: bad.to, outing: bad.outing, revision: bad.revision, body: Data("x".utf8))
@@ -281,12 +281,12 @@ private struct Phone {
         try await host.client.approve(theo.keys.me)
         let runs = try (0..<3).map { _ in try host.run() }, id = maya.keys.me
         await server.set { $0.broken = [id] }
-        await #expect(throws: GroupProblem.broken) { try await host.client.sync(runs, with: host.store) }
+        await #expect(throws: GroupProblem.broken) { try await host.client.sync(.init(runs), with: host.store) }
         #expect(await server.log.count { $0 == "PUT v1/boxes" } == 5)
         try await theo.client.sync([], with: theo.store)
         #expect(await theo.outings.count == 3)
         await server.set { $0.broken = [] }
-        try await host.client.sync(runs, with: host.store)
+        try await host.client.sync(.init(runs), with: host.store)
         try await maya.client.sync([], with: maya.store)
         #expect(await maya.outings.count == 3)
     }
@@ -299,8 +299,8 @@ private struct Phone {
         await server.set { server in
             for run in runs { server.boxes.append(.init(number: 1, from: from, to: to, outing: run.id, revision: latest, body: Data())) }
         }
-        try await host.client.sync(runs, with: host.store)
-        #expect(await host.store.state.tasks(runs).isEmpty)
+        try await host.client.sync(.init(runs), with: host.store)
+        #expect(await host.store.state.tasks(.init(runs)).isEmpty)
     }
 
     @Test func onlyTheRealServerKnowsAPhone() async throws {
@@ -319,6 +319,9 @@ private struct Phone {
         try await host.client.sync([], with: host.store)
         try await host.client.remove(maya.keys.me)
         await #expect(throws: GroupProblem.removed) { try await maya.client.sync([run], with: maya.store) }
+        // The phone remembers it, whatever the server says once they are back.
+        _ = try await maya.store.change { $0.comeBack(today: "2027-03-01") }
+        #expect(await maya.store.state.since == "2027-03-01")
         try await host.client.sync([], with: host.store)
         #expect(await host.outings.isEmpty)
         #expect(await host.store.state.others.isEmpty)
@@ -369,7 +372,7 @@ private struct Phone {
         await keeper.retire()
         await #expect(throws: GroupKeeper.Retired.self) { try await keeper.change { $0.choice = .init(run: nil) } }
         var left = try #require(saved.first)
-        left.leave()
+        left.leave(today: "2027-01-02")
         try GroupKeeper.save(left, in: folder)
         await #expect(throws: GroupKeeper.Retired.self) { try await keeper.save() }
         #expect(try GroupKeeper.all(in: folder) == [left])
