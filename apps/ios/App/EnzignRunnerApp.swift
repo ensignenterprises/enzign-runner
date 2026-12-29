@@ -10,6 +10,7 @@ struct EnzignRunnerApp: App {
     @State private var trails: TrailsModel
     @State private var forecasts: ForecastModel
     @State private var friends: FriendsModel
+    @State private var groups: GroupsModel
 
     init() {
         #if DEBUG
@@ -27,6 +28,7 @@ struct EnzignRunnerApp: App {
             _trails = State(initialValue: trails)
             _forecasts = State(initialValue: .forSamples())
             _friends = State(initialValue: .forSamples(hasAny: arguments.contains("-sample-friends")))
+            _groups = State(initialValue: .forSamples())
             _record = State(initialValue: RecordModel(sensors: sensors, shelf: shelf, keeper: SampleKeeper(), savedTrails: { trails.saved }))
             return
         }
@@ -39,6 +41,7 @@ struct EnzignRunnerApp: App {
         _trails = State(initialValue: trails)
         _forecasts = State(initialValue: .onThisPhone())
         _friends = State(initialValue: .onThisPhone())
+        _groups = State(initialValue: .onThisPhone())
         _record = State(initialValue: RecordModel(
             sensors: PhoneSensors(), shelf: shelf, keeper: HealthRunWriter(), savedTrails: { trails.saved }
         ))
@@ -46,7 +49,7 @@ struct EnzignRunnerApp: App {
 
     var body: some Scene {
         WindowGroup {
-            RootView(activity: activity, history: history, record: record, trails: trails, friends: friends)
+            RootView(activity: activity, history: history, record: record, trails: trails, friends: friends, groups: groups)
                 .environment(forecasts)
         }
     }

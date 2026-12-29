@@ -26,6 +26,9 @@ final class HistoryModel {
     private(set) var biggestWeeks: [Activity: (week: DateInterval, meters: Double)] = [:]
     /// Nil when no runs are being read.
     private(set) var progress: RunHistory.Progress?
+    /// Whether every run on this phone is in the list. Nil before the first look
+    /// since the app was opened, and false without access to Health.
+    private(set) var isComplete: Bool?
 
     private let source: any RunSource
     private let index: RunIndex
@@ -61,7 +64,9 @@ final class HistoryModel {
                 let found = try await source.everyRun()
                 // A cancelled read can end early without an error.
                 try Task.checkCancellation()
-                show(await index.update(with: found.runs, isComplete: found.isComplete))
+                let list = await index.update(with: found.runs, isComplete: found.isComplete)
+                isComplete = found.isComplete
+                show(list)
             } catch {
                 // What is already known stays, and the next refresh tries again.
                 if !Task.isCancelled {

@@ -47,7 +47,7 @@ struct RunningView: View {
                 }
                 .buttonStyle(.plain)
                 .task(id: newest.id) { await model.appeared(newest) }
-                if !friends.book.outings.isEmpty { FriendsRow(people: friends.book.people) }
+                FriendRows(friends: friends, activity: .run)
                 HomeSummary(model: history, format: format, activity: .run, period: $period)
                 LazyVStack(spacing: 0) {
                     ForEach(older) { run in

@@ -7,14 +7,12 @@ import (
 	"crypto/elliptic"
 	"crypto/rand"
 	"crypto/sha256"
-	"crypto/tls"
 	"encoding/json"
 	"fmt"
 	"io"
 	"log/slog"
 	"net"
 	"net/http"
-	"net/http/httptest"
 	"net/url"
 	"os"
 	"path/filepath"
@@ -23,58 +21,17 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/tailscale/tailcat"
-	"tailscale.com/derp/derpserver"
-	"tailscale.com/envknob"
-	"tailscale.com/net/netcheck"
-	"tailscale.com/net/stun"
-	"tailscale.com/syncs"
 	"tailscale.com/tailcfg"
 	"tailscale.com/types/key"
 	"tailscale.com/types/logger"
 
 	"github.com/ensignenterprises/enzign-runner/server/group"
+	"github.com/ensignenterprises/enzign-runner/server/internal/testrelay"
 )
 
-// TestMain keeps the tests off the internet, as in Enzign Archive.
 func TestMain(m *testing.M) {
-	envknob.Setenv("IN_TS_TEST", "true")
-	netcheck.HookStartCaptivePortalDetection.SetForTest(func(context.Context, *netcheck.Client, *tailcfg.DERPMap, tailcfg.DERPRegionID, func(bool)) (<-chan struct{}, func()) {
-		return syncs.ClosedChan(), func() {}
-	})
+	testrelay.StayOffline()
 	os.Exit(m.Run())
-}
-
-// startRelay runs a relay on this computer.
-func startRelay(t *testing.T) *tailcfg.DERPRegion {
-	t.Helper()
-	d := derpserver.New(key.NewNode(), logger.Discard)
-	t.Cleanup(func() { _ = d.Close() })
-	srv := httptest.NewUnstartedServer(derpserver.Handler(d))
-	srv.Config.ErrorLog = logger.StdLogger(logger.Discard)
-	srv.Config.TLSNextProto = map[string]func(*http.Server, *tls.Conn, http.Handler){}
-	srv.StartTLS()
-	t.Cleanup(srv.Close)
-	udp, err := net.ListenUDP("udp4", &net.UDPAddr{IP: net.IPv4(127, 0, 0, 1)})
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { _ = udp.Close() })
-	go func() {
-		buf := make([]byte, 65536)
-		for {
-			n, addr, err := udp.ReadFromUDPAddrPort(buf)
-			if err != nil {
-				return
-			}
-			if tx, err := stun.ParseBindingRequest(buf[:n]); err == nil {
-				_, _ = udp.WriteToUDPAddrPort(stun.Response(tx, addr), addr)
-			}
-		}
-	}()
-	return &tailcfg.DERPRegion{RegionID: 900, RegionCode: "test", RegionName: "Test relay", Nodes: []*tailcfg.DERPNode{{
-		Name: "900a", RegionID: 900, HostName: "127.0.0.1", IPv4: "127.0.0.1", IPv6: "none",
-		DERPPort: srv.Listener.Addr().(*net.TCPAddr).Port, STUNPort: udp.LocalAddr().(*net.UDPAddr).Port, InsecureForTests: true,
-	}}}
 }
 
 type phone struct {
@@ -171,7 +128,7 @@ func start(t *testing.T, path string, relay *tailcfg.DERPRegion) (*Service, *gro
 }
 
 func TestAGroupOverTheTunnel(t *testing.T) {
-	relay, path := startRelay(t), filepath.Join(t.TempDir(), "group.db")
+	relay, path := testrelay.Start(t), filepath.Join(t.TempDir(), "group.db")
 	s, store := start(t, path, relay)
 	link, _, over, err := s.InviteHost(t.Context(), time.Hour)
 	if err != nil {
@@ -235,7 +192,7 @@ func TestAGroupOverTheTunnel(t *testing.T) {
 }
 
 func TestWrongCodesUseAnInviteUp(t *testing.T) {
-	s, store := start(t, filepath.Join(t.TempDir(), "group.db"), startRelay(t))
+	s, store := start(t, filepath.Join(t.TempDir(), "group.db"), testrelay.Start(t))
 	defer func() { _ = s.Close(); _ = store.Close() }()
 	link, _, _, err := s.Invite(t.Context(), time.Hour)
 	if err != nil {
@@ -266,7 +223,7 @@ func TestWrongCodesUseAnInviteUp(t *testing.T) {
 }
 
 func TestAnInviteExpires(t *testing.T) {
-	s, store := start(t, filepath.Join(t.TempDir(), "group.db"), startRelay(t))
+	s, store := start(t, filepath.Join(t.TempDir(), "group.db"), testrelay.Start(t))
 	defer func() { _ = s.Close(); _ = store.Close() }()
 	link, _, _, err := s.Invite(t.Context(), time.Hour)
 	if err != nil {
@@ -280,7 +237,7 @@ func TestAnInviteExpires(t *testing.T) {
 
 // Stopping while an invite opens must not leave its address behind.
 func TestStoppingWhileAnInviteOpens(t *testing.T) {
-	s, store := start(t, filepath.Join(t.TempDir(), "group.db"), startRelay(t))
+	s, store := start(t, filepath.Join(t.TempDir(), "group.db"), testrelay.Start(t))
 	defer store.Close()
 	done := make(chan (<-chan struct{}), maxInvites)
 	for range maxInvites {
@@ -309,7 +266,7 @@ func TestStoppingWhileAnInviteOpens(t *testing.T) {
 
 // Only the newest invite makes a host, or an old one could push out the new host.
 func TestANewHostInviteEndsTheOldOne(t *testing.T) {
-	s, store := start(t, filepath.Join(t.TempDir(), "group.db"), startRelay(t))
+	s, store := start(t, filepath.Join(t.TempDir(), "group.db"), testrelay.Start(t))
 	defer func() { _ = s.Close(); _ = store.Close() }()
 	first, _, over, err := s.InviteHost(t.Context(), time.Hour)
 	if err != nil {

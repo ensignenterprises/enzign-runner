@@ -19,7 +19,13 @@ enum Page: Hashable {
     case draw(DrawModel.Start)
     /// Everything friends sent.
     case friends
-    case friend(UUID)
+    /// From a group's page, it shows what that group got.
+    case friend(SharedOuting.Key, in: UUID? = nil)
+    case group(UUID, Activity)
+    case groupPeople(UUID)
+    case groupShare(UUID)
+    /// With an invite, if one was opened.
+    case joinGroup(String?)
 }
 
 private enum RootTab { case running, hiking }
@@ -30,6 +36,7 @@ struct RootView: View {
     let record: RecordModel
     let trails: TrailsModel
     let friends: FriendsModel
+    let groups: GroupsModel
     @State private var tab = RootTab.running
     /// Kept here, because each page goes away while the other is open.
     @State private var period = Period.week
@@ -45,8 +52,9 @@ struct RootView: View {
     @State private var isAdded = false
     @Environment(\.scenePhase) private var scenePhase
 
-    init(activity: ActivityModel, history: HistoryModel, record: RecordModel, trails: TrailsModel, friends: FriendsModel) {
-        (self.activity, self.history, self.record, self.trails, self.friends) = (activity, history, record, trails, friends)
+    init(activity: ActivityModel, history: HistoryModel, record: RecordModel, trails: TrailsModel, friends: FriendsModel, groups: GroupsModel) {
+        (self.activity, self.history, self.record, self.trails) = (activity, history, record, trails)
+        (self.friends, self.groups) = (friends, groups)
         _trailMap = State(initialValue: TrailMapModel(trails: trails))
     }
 
@@ -81,8 +89,16 @@ struct RootView: View {
                         DrawView(start, trails: trails, history: history) { finishDrawing($0) }
                     case .friends:
                         FriendsView(friends: friends, trails: trails)
-                    case .friend(let id):
-                        FriendOutingView(id: id, friends: friends, trails: trails, hikes: hikes, history: history)
+                    case .friend(let id, let group):
+                        FriendOutingView(id: id, group: group, friends: friends, groups: groups, trails: trails, hikes: hikes, history: history)
+                    case .group(let id, let activity):
+                        GroupView(id: id, activity: activity, groups: groups, friends: friends, trails: trails) { await syncGroups() }
+                    case .groupPeople(let id):
+                        GroupPeopleView(id: id, groups: groups) { path = [] }
+                    case .groupShare(let id):
+                        GroupShareView(id: id, groups: groups) { await syncGroups() }
+                    case .joinGroup(let link):
+                        JoinGroupView(link: link, groups: groups, friends: friends) { path = [.group($0, tab == .hiking ? .hike : .run)] }
                     }
                 }
         }
@@ -90,6 +106,7 @@ struct RootView: View {
         .preferredColorScheme(Theme.current.isLight ? .light : .dark)
         .environment(pictures)
         .environment(friends)
+        .environment(groups)
         .environment(hikes)
         .environment(trails)
         .task(id: hikes.source(history, trails)) { await hikes.update(from: history, trails) }
@@ -105,6 +122,12 @@ struct RootView: View {
             await activity.refresh()
             // A run that just moved to Health has a new id.
             if activity.runs != before, !record.isOpen { history.refresh() }
+        }
+        .task(id: groupWork) {
+            guard groupWork.isActive, groups.hasWork else { return }
+            // Several of these change right after each other.
+            try? await Task.sleep(for: .seconds(1))
+            if !Task.isCancelled { await syncGroups() }
         }
         .onChange(of: record.isOpen) { _, isOpen in
             if isOpen { history.pause() } else { history.refresh() }
@@ -124,6 +147,25 @@ struct RootView: View {
         }
     }
 
+    /// What makes the groups worth another look.
+    private struct GroupWork: Equatable {
+        let isActive: Bool, isListed: Bool, isReading: Bool, revision: Int, compared: Int
+    }
+
+    private var groupWork: GroupWork {
+        GroupWork(
+            isActive: scenePhase == .active && !record.isOpen, isListed: history.isComplete != nil, isReading: history.progress != nil,
+            revision: history.history.revision, compared: hikes.comparedCount
+        )
+    }
+
+    private func syncGroups() async {
+        // Hikes are sent with their trails.
+        await trails.load()
+        let own = OwnOutings(friends: friends, groups: groups, history: history, hikes: hikes, trails: trails, source: activity.source)
+        await groups.syncAll { await own.outings(for: $0) }
+    }
+
     /// Opens the hike in the place of the drawing. Without one, it was deleted
     /// from its own page, which goes away too.
     private func finishDrawing(_ id: String?) {
@@ -138,6 +180,10 @@ struct RootView: View {
 
     /// A hike to follow, or a run or hike that a friend did.
     private func open(_ file: URL) {
+        if file.scheme?.lowercased() == "enzign-runner" {
+            guard !record.isOpen, !isDrawing else { return }
+            return path = [.joinGroup(file.absoluteString)]
+        }
         guard file.isFileURL, !record.isOpen else { return }
         let isScoped = file.startAccessingSecurityScopedResource()
         defer { if isScoped { file.stopAccessingSecurityScopedResource() } }

@@ -33,8 +33,8 @@
 
 - [x] Send a run or hike to a friend, and choose what they see of it
 - [x] Friends' best times over a distance and on a trail
-- [ ] Groups on a member's own computer, which share results by themselves
-- [ ] Leaderboards by month, year and all time
+- [x] Groups on a member's own computer, which share results by themselves
+- [x] Leaderboards by month, year and all time
 - [ ] A flyover of a friend's hike next to your own
 
 ## 4. Apple Watch

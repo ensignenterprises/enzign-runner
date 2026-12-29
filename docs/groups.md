@@ -29,8 +29,11 @@ they send, but not what. They are Tailscale's public ones, or the host's own.
    has an address of its own, so an old invite never shows the way to the server.
 3. A phone that uses an invite waits until the host lets it in.
 4. The host can remove someone at any time, and anybody can leave. Then the server
-   forgets everything from them and for them. What others already got stays on
-   their phones until they remove it.
+   forgets everything from them and for them. The others' phones don't show what they
+   sent anymore, but still have it, because nobody can make a phone forget. It shows
+   again when they come back, so a host can't erase results by leaving someone out.
+   Leaving counts on the phone at once. It tells the server when that answers, and
+   tries for a week.
 5. A host who lost their phone starts the server with `-new-host`. The phone that uses
    that invite is the host from then on, and the lost one is out. Only the newest
    invite for a host works.
@@ -86,7 +89,11 @@ address is a tailcat address.
    ```
 
 4. The answer is `{"group": "…", "address": "…", "isIn": false}`. The phone keeps the
-   group's id and address. It refuses to join a second group with the same id.
+   group's id and address. When it is or was in a group with that id, someone may have
+   made an invite that only claims to be for it, to get what is shared there. So the
+   phone goes on only when the address is the one it knows, and `GET /v1/group` there
+   answers to the new tunnel key. Until then it keeps the old key. Unless it was in the
+   group all the time, sharing starts on that day.
 5. Until `GET /v1/group` at the group's address says `isIn`, the host hasn't let them
    in.
 
@@ -147,6 +154,21 @@ making the two the same, so an old wish is never sent again after a newer one.
    lying or broken, and the phone stops there and says so. Otherwise it saves `latest`
    as the last one and starts over at step 1.
 
+The server forgets everything from and for someone who leaves. When a member's `since`
+isn't what it was, they left and came back, and the phone notes that nobody knows what
+they have. When its owner's own `since` changed, the owner was away. The phone then
+sends only what they do from that day on, because the time in between is none of the
+group's business. It doesn't take back what the others kept from before.
+
+An outing that is only out of sight isn't taken back, such as before the phone has read
+all runs, or when Health suddenly has no runs of other apps. But when its owner now
+shares less, the phone sends less of the copy it kept, or takes it back. While it can't
+read what it sent before, it sends nothing. If the list of what was sent is damaged for good,
+no run from before that goes out again, because it could have other numbers now.
+
+What a group gets of a run is also what every friend gets a part of from then on, under
+every id the run has on the phone.
+
 A person's keys never leave their phone, so a new phone is a new person, and nobody has
 two phones that count apart.
 
@@ -163,8 +185,9 @@ A letter counts only when all of this is true:
 - `group` is this group, `to` is the phone's owner, and `outing` is what the server gave.
 - With a `file`: the file is good, signed by the same key, and its `id` is `outing`.
 - `revision` is higher than the last one that counted for this group, sender and
-  outing. The phone keeps that number also for what was taken back, and when a member
-  leaves and comes back.
+  outing. The phone keeps that number also for what was taken back, when a member
+  leaves and comes back, and when its owner does. Its keys stay the same, so an old box
+  would open again.
 
 When the sender isn't a member as far as the phone knows, it asks for the group again
 first, because someone can have joined in between. If they still aren't one, they were
@@ -196,6 +219,6 @@ A change that worked gives 204. Otherwise:
 | 400 | The request makes no sense |
 | 401 | Nobody here has this tunnel key, such as after being removed |
 | 403 | Not allowed, or not in yet |
-| 404 | There is no such member |
+| 404 | There is no such member. The phone asks who is in the group, and tries once more |
 | 409 | For a box, `{"latest": N}`. Otherwise the host can't be removed, or three invites are open already |
 | 413, 507 | The box is too large, or there is no room for more |

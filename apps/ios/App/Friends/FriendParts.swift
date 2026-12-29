@@ -32,22 +32,34 @@ struct RankRow: View {
     /// The value in words, because "5:03" sounds like a time of day.
     let spoken: String
     var detail: String?
+    /// How much it is of the first one's, from 0 to 1. Without it there is no bar.
+    var share: Double?
+    @ScaledMetric(relativeTo: .body) private var circle: CGFloat = 32
 
     var body: some View {
-        HStack(spacing: 12) {
-            Text(verbatim: "\(rank)").foregroundStyle(Theme.muted).frame(minWidth: 16)
-            Avatar(name, isMe: isMe)
-            VStack(alignment: .leading, spacing: 0) {
-                Text(name).lineLimit(1)
-                if let detail { Text(detail).font(.footnote).foregroundStyle(Theme.muted) }
+        // The circle grows with the text, and the rest of the row is as high.
+        let height = max(52, circle + 8)
+        HStack(alignment: share == nil ? .center : .top, spacing: 12) {
+            Text(verbatim: "\(rank)").foregroundStyle(Theme.muted).frame(minWidth: 16, minHeight: height)
+            Avatar(name, isMe: isMe).frame(minHeight: height)
+            // The bar begins below the name.
+            VStack(spacing: 0) {
+                HStack(spacing: 12) {
+                    VStack(alignment: .leading, spacing: 0) {
+                        Text(name).lineLimit(1)
+                        if let detail { Text(detail).font(.footnote).foregroundStyle(Theme.muted) }
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    Text(value).fixedSize()
+                }
+                .frame(minHeight: height)
+                if let share { Meter(share: share) }
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            Text(value).fixedSize()
         }
         .monospacedDigit()
         .foregroundStyle(Theme.ink)
+        .padding(.bottom, share == nil ? 0 : 12)
         .padding(.horizontal, 12)
-        .frame(minHeight: 52)
         .background(isMe ? Theme.surface : .clear, in: .rect(cornerRadius: 10))
         .padding(.horizontal, -12)
         .contentShape(.rect)
@@ -81,6 +93,23 @@ struct FriendsRow: View {
             .accessibilityValue("\(people.count)")
         }
         .buttonStyle(.plain)
+    }
+}
+
+/// The owner's groups and friends, on the first pages.
+struct FriendRows: View {
+    let friends: FriendsModel
+    let activity: Activity
+    @Environment(GroupsModel.self) private var groups
+
+    var body: some View {
+        VStack(spacing: 8) {
+            ForEach(groups.groups) { group in
+                GroupRow(group: group, activity: activity, mine: friends.book.sentOutings, problem: groups.problems[group.id])
+            }
+            // It also has the way into a group.
+            if groups.groups.isEmpty || !friends.book.outings.isEmpty { FriendsRow(people: friends.book.people) }
+        }
     }
 }
 

@@ -1,6 +1,7 @@
 #if DEBUG
 import Foundation
 import RunnerCore
+import RunnerSeal
 
 extension FriendsModel {
     /// With what two made-up friends sent, one of them a little faster than the
@@ -19,7 +20,7 @@ enum SampleFriends {
         // One is enough, because this holds up the start of the app.
         let trails = Array(SampleTrailSource.hiked().prefix(1))
         return [("Theo", 0.94, true), ("Maya", 1.05, false)].flatMap { name, pace, showsMap in
-            let seal = SealStore(), person = SharedOuting.Person(id: seal.person, name: name)
+            let seal = SigningKey(), person = SharedOuting.Person(id: seal.person, name: name)
             return SampleRunSource(hikesAlong: trails, pace: pace).everything().compactMap { recording -> Data? in
                 let run = RunAnalysis(recording), trail = run.activity == .hike ? trails.first { $0.bestTime(along: recording) != nil } : nil
                 let choice = run.activity == .hike ? ShareChoice.usual(.hike) : ShareChoice(map: showsMap)

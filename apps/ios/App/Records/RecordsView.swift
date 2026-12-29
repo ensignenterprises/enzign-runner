@@ -6,6 +6,7 @@ import SwiftUI
 struct RecordsView: View {
     let model: HistoryModel
     let friends: FriendsModel
+    @Environment(GroupsModel.self) private var groups
     @State private var chosen: Activity
     @State private var showsFriends = true
     @State private var showsRejected = false
@@ -20,12 +21,13 @@ struct RecordsView: View {
         let kinds = Activity.allCases.filter { kind in model.history.runs.contains { $0.activity == kind } }
         let activity = kinds.first { $0 == chosen } ?? kinds.first ?? chosen
         let records = activity == .hike ? model.hikeRecords : model.records
-        let hasFriends = BestEffort.distances.contains { !friends.book.times(over: $0, activity).isEmpty }
+        let more = groups.outings
+        let hasFriends = BestEffort.distances.contains { !friends.book.times(over: $0, activity, and: more).isEmpty }
         ScrollView {
             LazyVStack(alignment: .leading, spacing: 0) {
                 if kinds.count > 1 { activitySwitch(activity) }
                 if hasFriends, showsFriends {
-                    FriendRecords(activity: activity, records: records, history: model, friends: friends, format: format)
+                    FriendRecords(activity: activity, records: records, history: model, friends: friends, more: more, format: format)
                 } else {
                     ForEach(records.distances, id: \.self) { distance in
                         if let record = records.best(distance, count: 1).first, let run = model.history.run(record.run) {

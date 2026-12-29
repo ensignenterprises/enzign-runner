@@ -135,7 +135,7 @@ struct ShareView: View {
         do throws(FriendsModel.Problem) {
             let promise = try friends.promise(copies, as: original)
             sending = SendPackage(items: [file, message]) { isSent in
-                if !isSent { friends.takeBack(promise) }
+                friends.end(promise, isSent: isSent)
                 SendPackage.remove(file)
             }
         } catch {

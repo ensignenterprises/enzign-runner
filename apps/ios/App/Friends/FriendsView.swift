@@ -15,13 +15,13 @@ struct FriendsView: View {
         ScrollView {
             LazyVStack(alignment: .leading, spacing: 0) {
                 if people.count > 1 { row(of: people, chosen).padding(.bottom, 8) }
-                ForEach(outings) { outing in
-                    NavigationLink(value: Page.friend(outing.id)) {
+                ForEach(outings, id: \.key) { outing in
+                    NavigationLink(value: Page.friend(outing.key)) {
                         OutingRow(outing: outing, saved: outing.trail.flatMap { trails.saved($0.id) }, format: format)
                     }
                     .buttonStyle(.plain)
                     .contextMenu {
-                        Button(role: .destructive) { friends.remove(outing.id) } label: { Label("Remove", image: "Icons/x") }
+                        Button(role: .destructive) { friends.remove(outing.key) } label: { Label("Remove", image: "Icons/x") }
                         Button(role: .destructive) { leaving = outing.by } label: { Label("Remove all from \(outing.by.name)", image: "Icons/trash-2") }
                     }
                 }
@@ -35,6 +35,13 @@ struct FriendsView: View {
         .background(Theme.paper)
         .navigationTitle("Friends")
         .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            RoundBarItem {
+                NavigationLink(value: Page.joinGroup(nil)) { SquareIcon(icon: "user-plus", isOn: true) }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("Join a group")
+            }
+        }
         .confirmationDialog(
             "Remove all from \(leaving?.name ?? "")?", isPresented: Binding { leaving != nil } set: { if !$0 { leaving = nil } }, titleVisibility: .visible
         ) {
@@ -72,7 +79,7 @@ struct FriendsView: View {
 }
 
 /// One run or hike of a friend. A clock means that only the time was sent.
-private struct OutingRow: View {
+struct OutingRow: View {
     let outing: SharedOuting
     let saved: SavedTrail?
     let format: RunFormat

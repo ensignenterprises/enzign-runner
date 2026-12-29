@@ -7,6 +7,8 @@ struct FriendRecords: View {
     let records: Records
     let history: HistoryModel
     let friends: FriendsModel
+    /// What came from groups.
+    let more: [SharedOuting]
     let format: RunFormat
     @State private var chosen = 5000.0
 
@@ -21,12 +23,12 @@ struct FriendRecords: View {
     }
 
     /// Every distance that someone has a time for.
-    static func distances(_ records: Records, _ friends: FriendsModel, _ activity: Activity) -> [Double] {
-        BestEffort.distances.filter { records.distances.contains($0) || !friends.book.times(over: $0, activity).isEmpty }
+    private var distances: [Double] {
+        BestEffort.distances.filter { records.distances.contains($0) || !friends.book.times(over: $0, activity, and: more).isEmpty }
     }
 
     var body: some View {
-        let distances = Self.distances(records, friends, activity)
+        let distances = distances
         let distance = distances.contains(chosen) ? chosen : distances.first ?? chosen
         VStack(alignment: .leading, spacing: 0) {
             ScrollViewReader { chips in
@@ -59,7 +61,7 @@ struct FriendRecords: View {
     }
 
     private func places(over distance: Double) -> [Place] {
-        var places = friends.book.times(over: distance, activity).map {
+        var places = friends.book.times(over: distance, activity, and: more).map {
             Place(id: $0.person.id, name: $0.person.name, isMe: false, seconds: $0.seconds, isRace: $0.isRace, page: .friend($0.outing))
         }
         if let best = records.best(distance, count: 1).first, let run = history.history.run(best.run) {

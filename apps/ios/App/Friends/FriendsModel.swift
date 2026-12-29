@@ -2,13 +2,14 @@ import Foundation
 import Observation
 import OSLog
 import RunnerCore
+import RunnerSeal
 
 /// What friends sent, and what the owner sends them.
 @MainActor @Observable
 final class FriendsModel {
     /// Why a file didn't open.
     enum Problem: Error {
-        case unreadable, newer, own, full, locked, changed
+        case unreadable, newer, own, full, locked, changed, forgotten
 
         var text: String {
             switch self {
@@ -18,13 +19,14 @@ final class FriendsModel {
             case .full: "Storage full"
             case .locked: "Unlock the phone first"
             case .changed: "Try again"
+            case .forgotten: "The app lost what it sent of this before"
             }
         }
     }
 
     private(set) var book = FriendBook()
     private let file: FriendBookFile
-    private var seal: SealStore?
+    private var seal: SigningKey?
     private var isLoaded = false
     /// Stays on the phone, and never includes a person or a run.
     private let log = Logger(subsystem: "com.ensignenterprises.runner", category: "friends")
@@ -40,7 +42,7 @@ final class FriendsModel {
     func load() {
         guard !isLoaded else { return }
         do {
-            guard let seal = SealStore.load() else { return log.error("The key for friends can't be read") }
+            guard let seal = SigningKey.onThisPhone() else { return log.error("The key for friends can't be read") }
             var read = try file.load()
             // A phone that lost its key is another person to friends.
             if read.me.id != seal.person { read.be(seal.person) }
@@ -48,6 +50,12 @@ final class FriendsModel {
         } catch {
             log.error("Loading friends failed: \((error as NSError).code)")
         }
+    }
+
+    /// False while the file can't be read. What it knows is missing then.
+    var isReady: Bool {
+        load()
+        return isLoaded
     }
 
     /// Changes something and saves it. Nothing changes when it can't be saved.
@@ -67,20 +75,22 @@ final class FriendsModel {
         }
     }
 
-    /// Adds what a friend sent, and returns its id.
-    func open(_ data: Data) throws(Problem) -> UUID {
+    /// Adds what a friend sent, and says which one it is.
+    func open(_ data: Data) throws(Problem) -> SharedOuting.Key {
         let outing: SharedOuting
-        do { outing = try SharedOuting.read(data, owner: SealStore.owner) } catch SharedOuting.Problem.newer { throw .newer } catch { throw .unreadable }
+        do { outing = try SharedOuting.read(data, owner: SigningKey.owner) } catch SharedOuting.Problem.newer { throw .newer } catch { throw .unreadable }
         var isAdded = false
         load()
         guard isLoaded else { throw .locked }
         guard change({ isAdded = $0.add(outing) }) else { throw .full }
         guard isAdded else { throw outing.by.id == book.me.id ? .own : .unreadable }
-        return outing.id
+        return outing.key
     }
 
-    func remove(_ outing: UUID) { change { $0.remove(outing) } }
+    func remove(_ outing: SharedOuting.Key) { change { $0.remove(outing) } }
     func remove(person: UUID) { change { $0.remove(person: person) } }
+    func call(me name: String) { change { $0.call(me: name) } }
+
     // MARK: Sending
 
     /// What to send, and which numbers to leave out of it.
@@ -107,6 +117,7 @@ final class FriendsModel {
         load()
         guard isLoaded else { throw .locked }
         if let known = known(copies) { return known }
+        if book.isForgotten(copies) { throw .forgotten }
         var id: UUID?
         guard change({ id = $0.sentID(of: copies) }), let id else { throw .full }
         return await Self.make(loaded, withMap: withMap, by: book.me, id: id, trail: trail, races: races)
@@ -138,7 +149,17 @@ final class FriendsModel {
         return promise
     }
 
-    func takeBack(_ promise: FriendBook.Promise) { change { $0.takeBack(promise) } }
+    /// Whether it went out, once that is known.
+    func end(_ promise: FriendBook.Promise, isSent: Bool) { change { if isSent { $0.keep(promise) } else { $0.takeBack(promise) } } }
+
+    /// Remembers what goes to groups, for good and under every id a run has.
+    /// Returns what each of them is known as.
+    func give(_ outings: [(copies: [HealthRun], original: SharedOuting)]) throws(Problem) -> [SharedOuting] {
+        var given: [SharedOuting] = []
+        guard isReady else { throw .locked }
+        guard change({ book in given = outings.map { book.give($0.copies, as: $0.original) } }) else { throw .full }
+        return given
+    }
 
     private nonisolated static func make(
         _ loaded: RunModel.Loaded, withMap: Bool, by person: SharedOuting.Person, id: UUID, trail: Trail?, races: Set<Double>

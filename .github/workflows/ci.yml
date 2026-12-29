@@ -32,7 +32,7 @@ jobs:
           BASE: ${{ github.event_name == 'pull_request' && 'HEAD^1' || github.event.before }}
         run: |
           # Anything not listed here runs the iPhone job, and so does a base that git doesn't know.
-          others='^(apps/android/|docs/|server/|testdata/|tools/trails/|trails/|\.github/workflows/trail-maps\.yml$|[A-Za-z]+\.md$)'
+          others='^(apps/android/|docs/|server/(cmd|group|tunnel|internal)/|server/(Dockerfile|README\.md)$|testdata/|tools/trails/|trails/|\.github/workflows/trail-maps\.yml$|[A-Za-z]+\.md$)'
           ios=true
           if files=$(git -c core.quotePath=false diff --name-only --no-renames "$BASE" HEAD) && [ -n "$files" ]; then
             echo "$files"
@@ -118,8 +118,17 @@ jobs:
       # timed out on slow Macs.
       - name: Start the simulator early
         run: xcrun simctl boot "iPhone 17"
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/go/pkg/mod
+            ~/Library/Caches/go-build
+          key: go-ios-${{ hashFiles('server/go.sum', 'server/phone/*.go') }}
+          restore-keys: go-ios-
       - name: Generate the Xcode project
         run: tools/ios-project.sh
+      - name: Test signing and locking with Apple's cryptography
+        run: swift test --package-path apps/ios/RunnerKit --filter RunnerSealTests
       - name: Build for iPhone (Release, unsigned)
         run: |
           xcodebuild build -project apps/ios/EnzignRunner.xcodeproj -scheme EnzignRunner \

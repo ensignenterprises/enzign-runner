@@ -61,6 +61,15 @@ public struct SharedOuting: Codable, Equatable, Identifiable, Sendable {
         fileprivate var times: String
     }
 
+    /// Which one it is on this phone. An id alone isn't enough, because its
+    /// sender chose it: two people could send the same one.
+    public struct Key: Codable, Hashable, Sendable {
+        public let person: UUID
+        public let outing: UUID
+
+        public init(person: UUID, outing: UUID) { (self.person, self.outing) = (person, outing) }
+    }
+
     /// Goes up when an older app would read a file wrong.
     static let currentVersion = 1
 
@@ -69,6 +78,7 @@ public struct SharedOuting: Codable, Equatable, Identifiable, Sendable {
     /// the old one.
     public let id: UUID
     public internal(set) var by: Person
+    public var key: Key { Key(person: by.id, outing: id) }
     public let activity: Activity
     /// Such as "2026-10-04", where it was. Never the time of day.
     public let day: String
@@ -117,13 +127,9 @@ extension SharedOuting {
         let meters = shown == nil ? run.knownDistance : parts.reduce(0) { $0 + $1.distance }
         let climbs = parts.compactMap(\.gain), beats = parts.filter { $0.averageHeartRate != nil && $0.time > 0 }
         let beating = beats.reduce(0) { $0 + $1.time }
-        // Phones can count years in other ways.
-        var gregorian = Calendar(identifier: .gregorian)
-        gregorian.timeZone = calendar.timeZone
-        let day = gregorian.dateComponents([.year, .month, .day], from: recording.startedAt)
         return SharedOuting(
             version: currentVersion, id: id, by: person, activity: run.activity,
-            day: String(format: "%04d-%02d-%02d", day.year ?? 0, day.month ?? 0, day.day ?? 0),
+            day: Self.day(of: recording.startedAt, calendar: calendar),
             meters: meters.map { $0.rounded() }, seconds: seconds.rounded(),
             movingSeconds: parts.reduce(0) { $0 + $1.movingTime }.rounded(),
             climb: climbs.count == parts.count ? climbs.reduce(0, +).rounded() : nil,
@@ -135,6 +141,15 @@ extension SharedOuting {
             lines: shown.flatMap { $0.walk == nil ? $0.lines(run, withTimes: choice.flyover) : nil },
             walks: choice.flyover ? shown?.walk.map { $0.shared } : nil
         )
+    }
+
+    /// Such as "2026-10-04", where the phone is.
+    public static func day(of date: Date, calendar: Calendar = .current) -> String {
+        // Phones can count years in other ways.
+        var gregorian = Calendar(identifier: .gregorian)
+        gregorian.timeZone = calendar.timeZone
+        let day = gregorian.dateComponents([.year, .month, .day], from: date)
+        return String(format: "%04d-%02d-%02d", day.year ?? 0, day.month ?? 0, day.day ?? 0)
     }
 
     public var hasMap: Bool { trail != nil || lines != nil }
@@ -290,6 +305,8 @@ extension SharedOuting {
 
     /// Noon of the day, in this phone's time zone. Nil when there is no such day.
     public var date: Date? { Self.date(day) }
+
+    public static func date(of day: String) -> Date? { date(day) }
 
     static func date(_ day: String, calendar: Calendar = .current) -> Date? {
         let numbers = day.split(separator: "-", omittingEmptySubsequences: false).map { Int($0) }
