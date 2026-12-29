@@ -35,9 +35,10 @@
 
 ## 4. Android
 
-- [ ] The same analysis in Kotlin, tested against the same sample runs as iOS
-- [ ] Record with the phone's GPS
-- [ ] Trails and offline maps
+- [x] The same analysis in Kotlin, tested against the same sample runs as iOS
+- [ ] Record with the phone's GPS, also with the screen locked
+- [ ] Import from Health Connect, history and records, and private sharing
+- [ ] Trails, offline maps, a page about hiking, drawing hikes and weather
 - [ ] Heart rate from a Bluetooth strap
 
 ## Not planned

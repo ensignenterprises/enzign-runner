@@ -1,19 +1,20 @@
 # Enzign Runner
 
-A private, open-source running and hiking app for iPhone, Apple Watch and Android.
+A private, open-source running and hiking app for iPhone, with Android in progress.
 
 It shows how each part of a run or hike went: uphill, downhill and flat, with pace,
 heart rate and calories for each. Sharing a run takes one tap, and the person
 you send it to doesn't need the app.
 
-**Status:** early development. There is nothing to install yet. The analysis
-engine and Apple Health import come first; see [the roadmap](docs/roadmap.md).
+**Status:** the iPhone app is being tested on TestFlight and isn't in the App Store
+yet. The Android app is in progress, with nothing to install so far. An Apple Watch
+app is planned. See [the roadmap](docs/roadmap.md).
 
 ## Privacy
 
 The app never uploads your runs. There is no account, server, analytics or ads.
-Maps come from Apple, which sees the area you look at but not your route. Trails
-are searched on your phone. Saving one tells GitHub and the elevation host which
+On iPhone, maps come from Apple, which sees the area you look at but not your route.
+Trails are searched on your phone. Saving one tells GitHub and the elevation host which
 region or trail it was, but not who or where you are. A shared run contains no
 coordinates, and the route near your start and finish is left out. A hike you draw
 and share has only its line along mapped paths, its name and your notes.
@@ -33,7 +34,14 @@ Is a hike missing? [Add it](trails/README.md).
 tools/swift.sh test --package-path apps/ios/RunnerKit
 ```
 
-This uses Swift if you have it, or Docker if you don't.
+This uses Swift if you have it, or Docker if you don't. The Android analysis needs
+Java 21:
+
+```sh
+cd apps/android && ./gradlew :core:test
+```
+
+Both apps are tested against the same made-up runs, in [`testdata`](testdata/README.md).
 
 ## License
 

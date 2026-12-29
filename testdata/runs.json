@@ -1,0 +1,128 @@
+{
+  "hilly run": {
+    "legs": [
+      {"meters": 1000, "grade": 0, "speed": 3.2, "bpm": 145, "burn": 11},
+      {"meters": 800, "grade": 0.05, "speed": 2.5, "bpm": 168, "burn": 14},
+      {"meters": 600, "grade": -0.04, "speed": 3.8, "bpm": 150, "burn": 9},
+      {"meters": 700, "grade": 0, "speed": 3.1, "bpm": 148, "burn": 11}
+    ]
+  },
+  "noisy sensors on a winding way": {
+    "legs": [
+      {"meters": 1000, "grade": 0, "speed": 3.2, "bpm": 145, "burn": 11},
+      {"meters": 800, "grade": 0.05, "speed": 2.5, "bpm": 168, "burn": 14},
+      {"meters": 600, "grade": -0.04, "speed": 3.8, "bpm": 150, "burn": 9},
+      {"meters": 700, "grade": 0, "speed": 3.1, "bpm": 148, "burn": 11}
+    ],
+    "altitudeNoise": 1.5,
+    "positionNoise": 2,
+    "turn": 0.4
+  },
+  "gps only": {
+    "legs": [
+      {"meters": 1000, "grade": 0, "speed": 3.2, "bpm": 145, "burn": 11},
+      {"meters": 800, "grade": 0.05, "speed": 2.5, "bpm": 168, "burn": 14},
+      {"meters": 600, "grade": -0.04, "speed": 3.8, "bpm": 150, "burn": 9},
+      {"meters": 700, "grade": 0, "speed": 3.1, "bpm": 148, "burn": 11},
+      {"meters": 1000, "grade": 0, "speed": 3.2, "bpm": 145, "burn": 11},
+      {"meters": 800, "grade": 0.05, "speed": 2.5, "bpm": 168, "burn": 14},
+      {"meters": 600, "grade": -0.04, "speed": 3.8, "bpm": 150, "burn": 9},
+      {"meters": 700, "grade": 0, "speed": 3.1, "bpm": 148, "burn": 11}
+    ],
+    "altitudeNoise": 1,
+    "positionNoise": 1,
+    "turn": 0.3,
+    "missing": [{"what": "distance", "from": 0, "to": 1000000.0}, {"what": "total", "from": 0, "to": 1000000.0}]
+  },
+  "barometer": {
+    "legs": [
+      {"meters": 1000, "grade": 0, "speed": 3.2, "bpm": 145, "burn": 11},
+      {"meters": 800, "grade": 0.05, "speed": 2.5, "bpm": 168, "burn": 14},
+      {"meters": 600, "grade": -0.04, "speed": 3.8, "bpm": 150, "burn": 9},
+      {"meters": 700, "grade": 0, "speed": 3.1, "bpm": 148, "burn": 11}
+    ],
+    "altitudeNoise": 0.5,
+    "barometerAccuracy": 3
+  },
+  "calories from body weight": {
+    "legs": [
+      {"meters": 1000, "grade": 0, "speed": 3.2, "bpm": 145, "burn": 11},
+      {"meters": 800, "grade": 0.05, "speed": 2.5, "bpm": 168, "burn": 14},
+      {"meters": 600, "grade": -0.04, "speed": 3.8, "bpm": 150, "burn": 9},
+      {"meters": 700, "grade": 0, "speed": 3.1, "bpm": 148, "burn": 11}
+    ],
+    "bodyMass": 70,
+    "missing": [{"what": "energy", "from": 0, "to": 1000000.0}]
+  },
+  "a pause and a red light": {
+    "legs": [
+      {"meters": 1000, "grade": 0, "speed": 3.2, "bpm": 145, "burn": 11},
+      {"meters": 800, "grade": 0.05, "speed": 2.5, "bpm": 168, "burn": 14},
+      {"meters": 600, "grade": -0.04, "speed": 3.8, "bpm": 150, "burn": 9},
+      {"meters": 700, "grade": 0, "speed": 3.1, "bpm": 148, "burn": 11}
+    ],
+    "pauseAfterLeg": {"0": 300, "1": 25}
+  },
+  "treadmill": {
+    "legs": [
+      {"meters": 1000, "grade": 0, "speed": 3.2, "bpm": 145, "burn": 11},
+      {"meters": 800, "grade": 0.05, "speed": 2.5, "bpm": 168, "burn": 14},
+      {"meters": 600, "grade": -0.04, "speed": 3.8, "bpm": 150, "burn": 9},
+      {"meters": 700, "grade": 0, "speed": 3.1, "bpm": 148, "burn": 11}
+    ],
+    "missing": [{"what": "route", "from": 0, "to": 1000000.0}]
+  },
+  "only a total": {
+    "legs": [
+      {"meters": 1000, "grade": 0, "speed": 3.2, "bpm": 145, "burn": 11},
+      {"meters": 800, "grade": 0.05, "speed": 2.5, "bpm": 168, "burn": 14},
+      {"meters": 600, "grade": -0.04, "speed": 3.8, "bpm": 150, "burn": 9},
+      {"meters": 700, "grade": 0, "speed": 3.1, "bpm": 148, "burn": 11}
+    ],
+    "missing": [{"what": "route", "from": 0, "to": 1000000.0}, {"what": "distance", "from": 0, "to": 1000000.0}]
+  },
+  "gaps in every sensor": {
+    "legs": [
+      {"meters": 5000, "grade": 0.01, "speed": 3.33, "bpm": 150, "burn": 12},
+      {"meters": 3000, "grade": -0.02, "speed": 3.5, "bpm": 160, "burn": 13}
+    ],
+    "positionNoise": 1,
+    "missing": [{"what": "route", "from": 600, "to": 700}, {"what": "distance", "from": 900, "to": 1100}, {"what": "heartRate", "from": 300, "to": 800}, {"what": "energy", "from": 1500, "to": 1590}]
+  },
+  "hike with lunch at the top": {
+    "activity": "hike",
+    "legs": [
+      {"meters": 4000, "grade": 0.12, "speed": 0.9, "bpm": 135, "burn": 8},
+      {"meters": 4000, "grade": -0.12, "speed": 1.2, "bpm": 110, "burn": 5}
+    ],
+    "restAfterLeg": {"0": 1800}
+  },
+  "hike without calories": {
+    "activity": "hike",
+    "legs": [
+      {"meters": 4000, "grade": 0.12, "speed": 0.9, "bpm": 135, "burn": 8},
+      {"meters": 4000, "grade": -0.12, "speed": 1.2, "bpm": 110, "burn": 5}
+    ],
+    "restAfterLeg": {"0": 600},
+    "altitudeNoise": 2,
+    "bodyMass": 62.5,
+    "missing": [{"what": "energy", "from": 0, "to": 1000000.0}, {"what": "route", "from": 4600, "to": 4900}]
+  },
+  "rolling hills": {
+    "legs": [
+      {"meters": 500, "grade": 0.025, "speed": 2.9, "bpm": 155, "burn": 12},
+      {"meters": 500, "grade": -0.025, "speed": 3.3, "bpm": 149, "burn": 12},
+      {"meters": 500, "grade": 0.025, "speed": 2.9, "bpm": 155, "burn": 12},
+      {"meters": 500, "grade": -0.025, "speed": 3.3, "bpm": 149, "burn": 12},
+      {"meters": 500, "grade": 0.025, "speed": 2.9, "bpm": 155, "burn": 12},
+      {"meters": 500, "grade": -0.025, "speed": 3.3, "bpm": 149, "burn": 12},
+      {"meters": 500, "grade": 0.025, "speed": 2.9, "bpm": 155, "burn": 12},
+      {"meters": 500, "grade": -0.025, "speed": 3.3, "bpm": 149, "burn": 12},
+      {"meters": 500, "grade": 0.025, "speed": 2.9, "bpm": 155, "burn": 12},
+      {"meters": 500, "grade": -0.025, "speed": 3.3, "bpm": 149, "burn": 12},
+      {"meters": 500, "grade": 0.025, "speed": 2.9, "bpm": 155, "burn": 12},
+      {"meters": 500, "grade": -0.025, "speed": 3.3, "bpm": 149, "burn": 12}
+    ],
+    "altitudeNoise": 1
+  }
+}

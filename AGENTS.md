@@ -33,6 +33,8 @@ for what's next.
 | `apps/ios/UITests` | Walks through the app and saves screenshots, which CI keeps as `screens`. |
 | `apps/ios/App/Drawing` | Drawing a hike and sharing it. Only the line along mapped paths may leave the phone, never the recording it came from. |
 | `apps/ios/App/Trails/TrailMap.json` | The look of the offline map, in MapLibre's style format. |
+| `apps/android/core` | The Android app's logic in Kotlin. No Android classes, so it tests without a phone. It follows `RunnerCore`. |
+| `testdata/` | Made-up runs and what the analysis says about them. [Both apps must agree](testdata/README.md). |
 | `trails/` | Hikes that people added, as GeoJSON. [How to add one](trails/README.md). |
 | `tools/` | Scripts used by people and CI. |
 | `tools/trails/` | Makes the trail list and map of a state from OpenStreetMap, which the app downloads from the `trail-maps` release. |
@@ -48,6 +50,12 @@ Convert only when formatting. Times are seconds from the start of the run.
 `tools/swift.sh test --package-path apps/ios/RunnerKit` runs the tests, with
 Docker if Swift isn't installed. The app and `RunnerHealth` build only on
 macOS, which CI covers. Look at its screenshots after changing a screen.
+
+`./gradlew :core:test` in `apps/android` tests the Kotlin code, with Java 21. A
+change to the analysis goes in both apps, or `testdata` fails.
+
+CI skips the iPhone job when only files listed in the `changes` job of `ci.yml`
+changed. Add a path there only if the iPhone app can't use it.
 
 `python3 -m unittest discover tools/trails` tests the trail tools, and
 `tools/trails/hikes.py` checks the hikes in `trails/`.
