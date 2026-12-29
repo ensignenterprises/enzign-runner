@@ -112,13 +112,28 @@ struct GroupView: View {
     }
 
     private var switches: some View {
-        HStack(spacing: 8) {
-            choice(Activity.run.icon, "Runs", isOn: activity == .run) { activity = .run }
-            choice(Activity.hike.icon, "Hikes", isOn: activity == .hike) { activity = .hike }
-            Spacer(minLength: 0)
-            IconToggle(icon: "move-right", label: "Distance", isOn: kind == .distance) { kind = .distance }
-            IconToggle(icon: "mountain", label: "Climb", isOn: kind == .climb) { kind = .climb }
+        // In one row they are too wide for the largest text.
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: 8) {
+                activities
+                Spacer(minLength: 0)
+                kinds
+            }
+            VStack(alignment: .leading, spacing: 8) {
+                HStack(spacing: 8) { activities }
+                HStack(spacing: 8) { kinds }
+            }
         }
+    }
+
+    @ViewBuilder private var activities: some View {
+        choice(Activity.run.icon, "Runs", isOn: activity == .run) { activity = .run }
+        choice(Activity.hike.icon, "Hikes", isOn: activity == .hike) { activity = .hike }
+    }
+
+    @ViewBuilder private var kinds: some View {
+        IconToggle(icon: "move-right", label: "Distance", isOn: kind == .distance) { kind = .distance }
+        IconToggle(icon: "mountain", label: "Climb", isOn: kind == .climb) { kind = .climb }
     }
 
     private func choice(_ icon: String, _ name: String, isOn: Bool, action: @escaping () -> Void) -> some View {

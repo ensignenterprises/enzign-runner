@@ -76,8 +76,24 @@ final class GroupTests: XCTestCase {
         XCTAssertTrue(wait(40) { ranks.count == 3 }, "Nobody can come back")
     }
 
+    @MainActor func testLargeTextStillFits() {
+        let app = launch(["-sample-runs", "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityL"])
+        XCTAssertTrue(app.buttons["Hiking"].waitForExistence(timeout: 120))
+        join(with: "HOST", in: app, picture: "147-join-group-large-text")
+        let ranks = app.descendants(matching: .any).matching(identifier: "rank")
+        waitUntil("No leaderboard") { ranks.count == 3 }
+        save("148-group-large-text")
+        app.buttons["What I share"].tap()
+        XCTAssertTrue(app.switches["Time, runs"].waitForExistence(timeout: 10), "Nothing to choose")
+        save("149-group-share-large-text")
+        back(in: app)
+        app.buttons["People"].tap()
+        XCTAssertTrue(app.buttons["Invite"].waitForExistence(timeout: 10), "The host can't invite")
+        save("150-group-people-large-text")
+    }
+
     /// As if the camera had read the code.
-    @MainActor private func join(with code: String, in app: XCUIApplication) {
+    @MainActor private func join(with code: String, in app: XCUIApplication, picture: String = "139-join-group") {
         guard let link = URL(string: "enzign-runner://join?addr=sample&code=\(code)") else { return XCTFail("No link") }
         app.open(link)
         let name = app.textFields["Your name"]
@@ -87,7 +103,7 @@ final class GroupTests: XCTestCase {
             name.tap()
             name.typeText("Rae\n")
         }
-        save("139-join-group")
+        save(picture)
         app.buttons["Join"].tap()
     }
 

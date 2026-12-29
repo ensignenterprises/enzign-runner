@@ -79,6 +79,8 @@ struct GroupShareView: View {
                 }
             }
             .padding(.horizontal, 20)
+            // Half of a circle's line is outside of it.
+            .padding(.vertical, 1)
         }
         .scrollIndicators(.hidden)
         .padding(.horizontal, -20)
