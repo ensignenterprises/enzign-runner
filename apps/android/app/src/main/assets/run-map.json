@@ -1,0 +1,23 @@
+{
+  "version": 8,
+  "name": "Under a run",
+  "glyphs": "https://tiles.openfreemap.org/fonts/{fontstack}/{range}.pbf",
+  "sources": {"osm": {"type": "vector", "url": "https://tiles.openfreemap.org/planet"}},
+  "layers": [
+    {"id": "ground", "type": "background", "paint": {"background-color": "#1A1A1B"}},
+    {"id": "green", "type": "fill", "source": "osm", "source-layer": "landcover", "paint": {"fill-color": "#1D2820", "fill-opacity": 0.7}, "filter": ["match", ["get", "class"], ["wood", "grass"], true, false]},
+    {"id": "park", "type": "fill", "source": "osm", "source-layer": "park", "paint": {"fill-color": "#1D2820"}},
+    {"id": "pitch", "type": "fill", "source": "osm", "source-layer": "landuse", "paint": {"fill-color": "#223026"}, "filter": ["match", ["get", "class"], ["pitch", "track", "park", "cemetery"], true, false]},
+    {"id": "water", "type": "fill", "source": "osm", "source-layer": "water", "paint": {"fill-color": "#17242F"}, "filter": ["!=", ["get", "brunnel"], "tunnel"]},
+    {"id": "stream", "type": "line", "source": "osm", "source-layer": "waterway", "paint": {"line-color": "#17242F", "line-width": ["interpolate", ["exponential", 1.5], ["zoom"], 11, 0.5, 18, 6]}, "filter": ["!=", ["get", "brunnel"], "tunnel"], "layout": {"line-cap": "round", "line-join": "round"}},
+    {"id": "building", "type": "fill", "source": "osm", "source-layer": "building", "paint": {"fill-color": "#212123"}, "minzoom": 14},
+    {"id": "path", "type": "line", "source": "osm", "source-layer": "transportation", "paint": {"line-color": "#3A453A", "line-width": ["interpolate", ["exponential", 1.5], ["zoom"], 13, 0.6, 18, 4]}, "filter": ["match", ["get", "class"], ["path", "track"], true, false], "layout": {"line-cap": "round", "line-join": "round"}, "minzoom": 12},
+    {"id": "minor", "type": "line", "source": "osm", "source-layer": "transportation", "paint": {"line-color": "#2E2E31", "line-width": ["interpolate", ["exponential", 1.5], ["zoom"], 12, 0.6, 18, 14]}, "filter": ["match", ["get", "class"], ["minor", "service"], true, false], "layout": {"line-cap": "round", "line-join": "round"}, "minzoom": 11},
+    {"id": "rail", "type": "line", "source": "osm", "source-layer": "transportation", "paint": {"line-color": "#29292B", "line-width": ["interpolate", ["exponential", 1.5], ["zoom"], 12, 0.6, 18, 3]}, "filter": ["match", ["get", "class"], ["rail", "transit"], true, false], "minzoom": 12},
+    {"id": "major", "type": "line", "source": "osm", "source-layer": "transportation", "paint": {"line-color": "#3A3A3E", "line-width": ["interpolate", ["exponential", 1.5], ["zoom"], 8, 0.6, 12, 1.8, 18, 20]}, "filter": ["match", ["get", "class"], ["tertiary", "secondary", "primary", "trunk", "motorway"], true, false], "layout": {"line-cap": "round", "line-join": "round"}},
+    {"id": "street-name", "type": "symbol", "source": "osm", "source-layer": "transportation_name", "paint": {"text-color": "#8D938C", "text-halo-color": "#1A1A1B", "text-halo-width": 1.2}, "layout": {"symbol-placement": "line", "text-field": ["coalesce", ["get", "name_en"], ["get", "name"]], "text-font": ["Noto Sans Regular"], "text-size": 11}, "minzoom": 14},
+    {"id": "water-name", "type": "symbol", "source": "osm", "source-layer": "water_name", "paint": {"text-color": "#6F8699", "text-halo-color": "#1A1A1B", "text-halo-width": 1.2}, "layout": {"text-field": ["coalesce", ["get", "name_en"], ["get", "name"]], "text-font": ["Noto Sans Italic"], "text-size": 11, "text-max-width": 6}},
+    {"id": "park-name", "type": "symbol", "source": "osm", "source-layer": "park", "paint": {"text-color": "#8D938C", "text-halo-color": "#1A1A1B", "text-halo-width": 1.2}, "filter": ["has", "name"], "layout": {"text-field": ["coalesce", ["get", "name_en"], ["get", "name"]], "text-font": ["Noto Sans Regular"], "text-size": 11, "text-max-width": 7}, "minzoom": 12},
+    {"id": "place-name", "type": "symbol", "source": "osm", "source-layer": "place", "paint": {"text-color": "#A59C8D", "text-halo-color": "#1A1A1B", "text-halo-width": 1.2}, "filter": ["match", ["get", "class"], ["city", "town", "village", "suburb", "neighbourhood"], true, false], "layout": {"text-field": ["coalesce", ["get", "name_en"], ["get", "name"]], "text-font": ["Noto Sans Regular"], "text-size": ["interpolate", ["linear"], ["zoom"], 6, 11, 14, 14], "text-max-width": 8}}
+  ]
+}

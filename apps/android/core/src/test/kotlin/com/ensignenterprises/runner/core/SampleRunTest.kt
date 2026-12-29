@@ -5,6 +5,7 @@ import com.ensignenterprises.runner.core.analysis.RunAnalysis
 import com.ensignenterprises.runner.core.analysis.Split
 import com.ensignenterprises.runner.core.analysis.Stretch
 import com.ensignenterprises.runner.core.recording.Activity
+import com.ensignenterprises.runner.core.recording.RunRecorder
 import com.ensignenterprises.runner.core.recording.RunRecording
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
@@ -19,6 +20,7 @@ import java.io.File
 import kotlin.math.abs
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 
 /** Both apps must give the same numbers for the runs in `testdata`. See its README. */
@@ -78,10 +80,20 @@ class SampleRunTest {
     }
 
     private fun results(sample: JsonObject): JsonObject {
-        val run = RunAnalysis(recording(sample), bodyMass = sample["bodyMass"]?.jsonPrimitive?.double)
+        val recording = recording(sample)
+        val run = RunAnalysis(recording, bodyMass = sample["bodyMass"]?.jsonPrimitive?.double)
+        // The same run through the recorder, as if the phone had measured it.
+        val recorder = assertNotNull(RunRecorder.of(recording.events(barometer = recording.barometerAccuracy != null)))
+        val recorded = RunAnalysis(recorder.recording()).total
         return JsonObject(
             numbers("highest" to run.highest, "pointCount" to run.points.size.toDouble()) + mapOf(
                 "total" to values(run.total),
+                "recorder" to JsonObject(
+                    numbers(
+                        "distance" to recorder.distance, "time" to recorder.measuredTime, "climb" to recorder.climb,
+                        "savedGain" to recorded.gain, "savedMovingTime" to recorded.movingTime,
+                    ),
+                ),
                 "sections" to JsonArray(
                     run.sections.map { JsonObject(mapOf("terrain" to name(it.terrain), "stretch" to values(it.stretch))) },
                 ),

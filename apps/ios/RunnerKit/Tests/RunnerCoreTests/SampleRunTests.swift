@@ -82,12 +82,17 @@ private struct SampleRun: Decodable {
     }
 
     func results() throws -> [String: Any] {
-        let run = RunAnalysis(recording(), bodyMass: bodyMass)
+        let recording = recording(), run = RunAnalysis(recording, bodyMass: bodyMass)
+        let recorder = try Self.recorder(recording), recorded = RunAnalysis(recorder.recording()).total
         func splits(_ length: Double) -> [[String: Any]] {
             run.splits(every: length).map { ["number": $0.number, "isFull": $0.isFull ? "yes" : "no", "stretch": Self.values($0.stretch)] }
         }
         var results: [String: Any] = [
             "total": Self.values(run.total),
+            "recorder": Self.numbers([
+                "distance": recorder.distance, "time": recorder.measuredTime, "climb": recorder.climb,
+                "savedGain": recorded.gain, "savedMovingTime": recorded.movingTime,
+            ]),
             "sections": run.sections.map { ["terrain": $0.terrain.rawValue, "stretch": Self.values($0.stretch)] as [String: Any] },
             "terrain": run.terrain.map { total -> [String: Any] in
                 var values: [String: Any] = Self.numbers([
@@ -109,6 +114,21 @@ private struct SampleRun: Decodable {
         ]
         results.merge(Self.numbers(["highest": run.highest])) { $1 }
         return results
+    }
+
+    /// The same run through the recorder, as if the phone had measured it.
+    private static func recorder(_ run: RunRecording) throws -> RunRecorder {
+        var events: [(time: Double, event: RunRecorder.Event)] = run.route.map { ($0.time, .location($0)) }
+        if run.barometerAccuracy != nil {
+            events += run.route.map { ($0.time, .height($0.altitude - run.route[0].altitude, session: 0, time: $0.time)) }
+        }
+        for pause in run.pauses {
+            events += [(pause.start, .paused(time: pause.start)), (pause.end, .resumed(time: pause.end))]
+        }
+        let sorted = events.enumerated().sorted { ($0.element.time, $0.offset) < ($1.element.time, $1.offset) }
+        return try #require(RunRecorder(
+            [.started(run.activity, at: run.startedAt)] + sorted.map(\.element.event) + [.finished(time: run.elapsed)]
+        ))
     }
 
     private static let noPoint: [String: Double?] = [

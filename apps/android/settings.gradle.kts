@@ -16,3 +16,4 @@ dependencyResolutionManagement {
 
 rootProject.name = "enzign-runner"
 include(":core")
+include(":app")

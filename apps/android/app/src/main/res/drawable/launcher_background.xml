@@ -1,0 +1,6 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp" android:viewportWidth="1024" android:viewportHeight="1024">
+    <path android:fillColor="#12100D" android:pathData="M0 0h1024v1024h-1024z" />
+    <path android:strokeColor="#2E2923" android:strokeWidth="9"
+        android:pathData="M0 460C150 395 280 280 430 214C620 135 820 160 1024 220M0 580C150 520 280 415 430 350C620 275 820 300 1024 360M0 700C150 650 280 560 430 492C620 415 820 440 1024 500M0 820C150 780 280 705 430 635C620 555 820 580 1024 640" />
+</vector>
