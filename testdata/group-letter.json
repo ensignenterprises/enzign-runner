@@ -1,0 +1,29 @@
+{
+  "note": "Made up. Nobody uses these keys. See docs/groups.md.",
+  "group": "dc46a8be-6d72-408b-a6a6-f0f06e7f7a14",
+  "outing": "db8f1719-bbae-4973-82a8-0f590f47fe3f",
+  "revision": 1798542000000,
+  "senderSigningKey": "vKOTo1/xpMipwG+EV0YjG82DRP6wzALipq96eNKsJRI=",
+  "senderCard": {
+    "version": 1,
+    "card": "{\"version\":1,\"id\":\"5f9982cf-2884-1b3f-4503-fe990e6ae10f\",\"name\":\"Theo\",\"box\":\"BLUNSYXx1P2vN7+REMHXJYisabJRKjLdsyuupuZbVryEbveaNUChqCzP3LmMOOFjFZSf2ESdZJT3ANa1750rYEo=\"}",
+    "key": "BLUNSYXx1P2vN7+REMHXJYisabJRKjLdsyuupuZbVryEbveaNUChqCzP3LmMOOFjFZSf2ESdZJT3ANa1750rYEo=",
+    "signature": "MEUCIGpGXGDEQs4b24BFxDFnKYtTJ918gyELpTra+/RzQKgSAiEAy/0WZiZm8XEauzoaV0zwbSLyxm9772Kgr8J7Vn+I1Uo="
+  },
+  "member": "74987b85-c05a-e242-44d0-92600348a6cf",
+  "memberBoxKey": "bFk6CzDHhNgDHAGh3OEfaGVVU5+wFEEW7W/+rG+zHdw=",
+  "memberBoxPublicKey": "BDViTwwosbtriMfsKo7KjRZqMmyuZoGCl0Ld+rm2JYszVj0ncV2EBwQqN9LcXREnL4skqvrlgVxvUtPB/cUyb+Y=",
+  "letter": "{\"version\":1,\"group\":\"dc46a8be-6d72-408b-a6a6-f0f06e7f7a14\",\"to\":\"74987b85-c05a-e242-44d0-92600348a6cf\",\"outing\":\"db8f1719-bbae-4973-82a8-0f590f47fe3f\",\"revision\":1798542000000}",
+  "envelope": "{\"version\":1,\"letter\":\"{\\\"version\\\":1,\\\"group\\\":\\\"dc46a8be-6d72-408b-a6a6-f0f06e7f7a14\\\",\\\"to\\\":\\\"74987b85-c05a-e242-44d0-92600348a6cf\\\",\\\"outing\\\":\\\"db8f1719-bbae-4973-82a8-0f590f47fe3f\\\",\\\"revision\\\":1798542000000}\",\"key\":\"BLUNSYXx1P2vN7+REMHXJYisabJRKjLdsyuupuZbVryEbveaNUChqCzP3LmMOOFjFZSf2ESdZJT3ANa1750rYEo=\",\"signature\":\"MEYCIQCH52ksalWnhmt5aA4WoSl73fdXZl7OFZEhDOIA+QEPYwIhANwkCcb4U4JXHzAmf09EyJe18yHKauvElEDbeyddqxvA\"}",
+  "onceKey": "hTG9Qoe/9Yhv3Lzq7ZchAGB1PLL5IMMkEYmTMq75oJI=",
+  "sharedSecret": "cOumTGTyyPJzZBOZDVy9OpTBPyqeANVqkdL8kc7hd2I=",
+  "aesKey": "7ZiBCZhmD11alAM1I9O3j2oLeyi4xLn/zdgPauJFRo0=",
+  "authenticated": "3Eaovm1yQIumpvDwbn96FF+Zgs8ohBs/RQP+mQ5q4Q90mHuFwFriQkTQkmADSKbP248XGbuuSXOCqA9ZD0f+Pw==",
+  "box": "AQQbBjXF+eYrtsXU6846Xpnu3WFZojEakaOGMGu3heXRVISa49+9wBo4cz4fb/5EBSNi+bWoKCmZI6L9ToaDd4fMGfOOQSsF3fUFDhZpyWwCzPeddqdjpy0oznrvY7ASYkanLDxW0lr3/dhpyhrmaA9+uQFiTRQQGfUg1jXBb0alpRawSCiSFSczJpRJlMt/pC9tggiL7saQzh00/Wiz4Rm9ONsjYEX2OKK4xdqBY9C7Z5MaPGmBUYbGSKJ/VPgdC+O2YTc68WW8biFXFr9qw6CGXtEi8zixnM509/3q00xjdoEm//6L7zQX09jGiU7AKG/mHcgjzdYxyG6iZ6+o0BL8enFp5/4f7gaf5fIfipfsISbCgUAv+8DFyTfmhe4BBKdg36u3FNio4MErtf6yXSlAWE0OLVu5dNuvlz11RUGqtnkYvp4Ul59nW8IKfm4PGPNq07MLpXC2yV9OeHZTYFWQhiguabkPyaiuHOE9dfcKCzNbkg9EhIN5tpDAwFyTwQp/rznzS+VQsyVbfqOyLIlUJGNgkgRPleJxuxpL1rh5FleGaHkSn0upcjAPiBi0KW4/+LLIv5WshJ9+Qgn89zDQ+HrGypvxiKtuzIBF8Tvl97cQ+K37kzVx6TMoRDPG5qhVrp/mzrqYlI7/rnAdRv6h1PvXrsQh+0r3YA==",
+  "join": {
+    "code": "ABCDEFGHIJKLMNOPQRSTUVWXYZ",
+    "tunnel": "nodekey:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+    "text": "enzign-runner join 1\nABCDEFGHIJKLMNOPQRSTUVWXYZ\nnodekey:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+    "proof": "MEYCIQD11m5u4zk52EBreHXqw0mJL7Iqfbp8soXLaBarF+iD9QIhAP0MRwsyyaCRxSLIy+na5hvwHlzFd/8igK/XZCy1LTOK"
+  }
+}
