@@ -82,6 +82,8 @@ final class FriendsModel {
 
     func remove(_ outing: UUID) { change { $0.remove(outing) } }
     func remove(person: UUID) { change { $0.remove(person: person) } }
+    func call(me name: String) { change { $0.call(me: name) } }
+
     // MARK: Sending
 
     /// What to send, and which numbers to leave out of it.

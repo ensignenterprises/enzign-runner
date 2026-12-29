@@ -11,7 +11,7 @@ public protocol GroupKeys: Sendable {
     /// The public key that others lock with.
     var box: Data { get }
     func seal(_ text: Data) throws -> SharedOuting.Seal
-    func owner(_ text: Data, _ seal: SharedOuting.Seal) -> UUID?
+    @Sendable func owner(_ text: Data, _ seal: SharedOuting.Seal) -> UUID?
     /// Makes a whole box for someone.
     func lock(_ plain: Data, for member: Data, with authenticated: Data) throws -> Data
     /// Nil when it isn't for this phone, or was changed on the way.
@@ -153,7 +153,7 @@ public struct GroupClient: Sendable {
     // MARK: Reading
 
     private struct Boxes: Decodable {
-        struct Box: Decodable { let number: UInt64, from: UUID, outing: UUID, box: Data }
+        struct Box: Decodable, Sendable { let number: UInt64, from: UUID, outing: UUID, box: Data }
         let boxes: [Box], more: Bool
     }
 
@@ -166,20 +166,28 @@ public struct GroupClient: Sendable {
             let part = try Self.read(Boxes.self, try await ask("GET", "/v1/boxes?after=\(last)", seconds: 60))
             // A server that sends the same again would never end.
             guard part.boxes.allSatisfy({ $0.number > last }), !part.more || !part.boxes.isEmpty else { throw .broken }
-            var hasAsked = false
-            for box in part.boxes.sorted(by: { $0.number < $1.number }) {
-                let letter = open(box, in: id), keys = keys
-                let read = { @Sendable (state: inout GroupState, isLastTry: Bool) in
-                    state.read(box: box.number, from: box.from, outing: box.outing, letter: letter, isLastTry: isLastTry) { try SharedOuting.read($0, owner: keys.owner) }
+            let boxes = part.boxes.sorted { $0.number < $1.number }.map { (box: $0, letter: open($0, in: id)) }, owner = keys.owner
+            var at = 0, hasAsked = false
+            while at < boxes.count {
+                // All of them at once, up to one from someone unknown.
+                let start = at, isLastTry = hasAsked
+                let (next, hasNew) = try await change(store) { state -> (Int, Bool) in
+                    var hasNew = false
+                    for index in start..<boxes.count {
+                        let (box, letter) = boxes[index]
+                        switch state.read(box: box.number, from: box.from, outing: box.outing, letter: letter, isLastTry: isLastTry, file: { try SharedOuting.read($0, owner: owner) }) {
+                        case .read: hasNew = true
+                        case .ignored: break
+                        case .unknownSender: return (index, hasNew)
+                        }
+                    }
+                    return (boxes.count, hasNew)
                 }
-                let hasAskedNow = hasAsked
-                var reading = try await change(store) { read(&$0, hasAskedNow) }
-                if reading == .unknownSender {
+                (at, isNew) = (next, isNew || hasNew)
+                if at < boxes.count {
                     try await refresh(store)
                     hasAsked = true
-                    reading = try await change(store) { read(&$0, true) }
                 }
-                isNew = isNew || reading == .read
             }
             more = part.more
         }

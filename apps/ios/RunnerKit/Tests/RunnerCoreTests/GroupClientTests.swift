@@ -9,7 +9,7 @@ private struct FakeKeys: GroupKeys {
     var box: Data { Data([4] + Array(me.uuidString.utf8) + [UInt8](repeating: 0, count: 28)) }
 
     func seal(_ text: Data) -> SharedOuting.Seal { .init(key: Data(me.uuidString.utf8), signature: Data("\(me) \(text.count)".utf8)) }
-    func owner(_ text: Data, _ seal: SharedOuting.Seal) -> UUID? {
+    @Sendable func owner(_ text: Data, _ seal: SharedOuting.Seal) -> UUID? {
         guard let person = UUID(uuidString: String(decoding: seal.key, as: UTF8.self)), seal.signature == Data("\(person) \(text.count)".utf8) else { return nil }
         return person
     }
@@ -288,5 +288,20 @@ private struct Phone {
         try await host.client.refresh(host.store)
         #expect(await host.store.state.member(stranger) == nil)
         #expect(await host.store.state.members.count == 2)
+    }
+
+    @Test func aGroupStaysInItsFile() async throws {
+        let folder = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        #expect(try GroupKeeper.all(in: folder).isEmpty)
+        let state = GroupState(id: UUID(), name: "Sunday crew", address: "a", me: UUID(), since: "2027-01-01")
+        let keeper = GroupKeeper(state, in: folder) { _ in }
+        try await keeper.save()
+        try await keeper.change { $0.choose(.init(run: nil), for: state.me) }
+        let saved = try GroupKeeper.all(in: folder)
+        #expect(saved.count == 1)
+        #expect(saved.first?.choice(for: state.me).run == nil)
+        await keeper.remove()
+        #expect(try GroupKeeper.all(in: folder).isEmpty)
     }
 }

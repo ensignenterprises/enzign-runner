@@ -9,6 +9,7 @@ struct TrailView: View {
     let hikes: HikesModel
     let history: HistoryModel
     let friends: FriendsModel
+    @Environment(GroupsModel.self) private var groups
     let start: (TrailChoice) -> Void
     /// The owner's own time over the whole trail.
     @State private var best: OwnTrailTime?
@@ -154,7 +155,7 @@ struct TrailView: View {
 
     /// Who was the fastest over the whole trail, once a friend is in it.
     @ViewBuilder private func bestTimes(_ trail: Trail) -> some View {
-        let theirs = friends.book.times(on: trail.id)
+        let theirs = friends.book.times(on: trail.id, and: groups.outings)
         if !theirs.isEmpty {
             VStack(alignment: .leading, spacing: 0) {
                 SectionWord(icon: "trophy", word: "Best times")
@@ -180,7 +181,7 @@ struct TrailView: View {
         NavigationLink(value: Page.friend(time.outing)) {
             RankRow(
                 rank: rank, name: time.person.name, isMe: false, value: "~" + format.duration(time.seconds),
-                spoken: "about " + format.spokenDuration(time.seconds), detail: friends.book.outing(time.outing)?.date?.label
+                spoken: "about " + format.spokenDuration(time.seconds), detail: (friends.book.outing(time.outing) ?? groups.outing(time.outing))?.date?.label
             )
         }
         .buttonStyle(.plain)

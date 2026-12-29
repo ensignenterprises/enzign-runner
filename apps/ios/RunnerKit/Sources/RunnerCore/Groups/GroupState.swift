@@ -214,3 +214,47 @@ public struct GroupState: Codable, Equatable, Identifiable, Sendable {
         return .read
     }
 }
+
+/// Keeps one group in its file. Saving happens away from the screen, because
+/// hundreds of outings can come at once.
+public actor GroupKeeper: GroupStore {
+    public private(set) var state: GroupState
+    private let file: SavedFile<GroupState>
+    private let onChange: @Sendable (GroupState) -> Void
+
+    /// A new group, or one from `all`.
+    public init(_ state: GroupState, in folder: URL, onChange: @escaping @Sendable (GroupState) -> Void) {
+        (self.state, self.onChange) = (state, onChange)
+        file = SavedFile(url: Self.url(state.id, in: folder))
+    }
+
+    /// Saves a new one, before anything else happens with it.
+    public func save() throws { try file.write(state) }
+
+    public func change<Answer: Sendable>(_ edit: @Sendable (inout GroupState) -> Answer) throws -> Answer {
+        var new = state
+        let answer = edit(&new)
+        guard new != state else { return answer }
+        try file.write(new)
+        state = new
+        onChange(new)
+        return answer
+    }
+
+    /// After leaving it.
+    public func remove() { try? FileManager.default.removeItem(at: file.url) }
+
+    private static func url(_ id: UUID, in folder: URL) -> URL { folder.appending(path: "group-\(id.uuidString).json") }
+
+    /// Throws when they can't be read right now, such as before the first unlock.
+    public static func all(in folder: URL) throws -> [GroupState] {
+        guard FileManager.default.fileExists(atPath: folder.path) else { return [] }
+        return try FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)
+            .filter { $0.lastPathComponent.hasPrefix("group-") && $0.pathExtension == "json" }
+            .compactMap { url in
+                if case .value(let state) = try SavedFile<GroupState>(url: url).read() { return state }
+                return nil
+            }
+            .sorted { ($0.name, $0.id.uuidString) < ($1.name, $1.id.uuidString) }
+    }
+}

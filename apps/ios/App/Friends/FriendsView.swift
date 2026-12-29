@@ -35,6 +35,13 @@ struct FriendsView: View {
         .background(Theme.paper)
         .navigationTitle("Friends")
         .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            RoundBarItem {
+                NavigationLink(value: Page.joinGroup(nil)) { SquareIcon(icon: "user-plus", isOn: true) }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("Join a group")
+            }
+        }
         .confirmationDialog(
             "Remove all from \(leaving?.name ?? "")?", isPresented: Binding { leaving != nil } set: { if !$0 { leaving = nil } }, titleVisibility: .visible
         ) {
@@ -72,7 +79,7 @@ struct FriendsView: View {
 }
 
 /// One run or hike of a friend. A clock means that only the time was sent.
-private struct OutingRow: View {
+struct OutingRow: View {
     let outing: SharedOuting
     let saved: SavedTrail?
     let format: RunFormat

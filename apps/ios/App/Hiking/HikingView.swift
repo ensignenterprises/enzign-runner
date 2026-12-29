@@ -37,7 +37,7 @@ struct HikingView: View {
                         Figure(icon: "hash", label: "Trails", value: count).frame(minHeight: 44)
                     } else {
                         shelves
-                        if !friends.book.outings.isEmpty { FriendsRow(people: friends.book.people).padding(.top, 16) }
+                        FriendRows(friends: friends, activity: .hike).padding(.top, 16)
                         nearbyHeader
                     }
                     rows

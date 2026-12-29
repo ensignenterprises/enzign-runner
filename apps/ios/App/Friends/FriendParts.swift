@@ -84,6 +84,23 @@ struct FriendsRow: View {
     }
 }
 
+/// The owner's groups and friends, on the first pages.
+struct FriendRows: View {
+    let friends: FriendsModel
+    let activity: Activity
+    @Environment(GroupsModel.self) private var groups
+
+    var body: some View {
+        VStack(spacing: 8) {
+            ForEach(groups.groups) { group in
+                GroupRow(group: group, activity: activity, mine: friends.book.sentOutings, problem: groups.problems[group.id])
+            }
+            // It also has the way into a group.
+            if groups.groups.isEmpty || !friends.book.outings.isEmpty { FriendsRow(people: friends.book.people) }
+        }
+    }
+}
+
 /// One thing to share, with a switch.
 struct ShareRow: View {
     let icon: String

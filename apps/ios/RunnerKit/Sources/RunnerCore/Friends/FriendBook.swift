@@ -106,17 +106,21 @@ public struct FriendBook: Codable, Equatable, Sendable {
 
     // MARK: Best times
 
-    /// The best of each friend over a distance, fastest first.
-    public func times(over meters: Double, _ activity: Activity) -> [Time] {
-        best(outings.compactMap { outing in
+    /// Everything of the owner's that somebody has.
+    public var sentOutings: [SharedOuting] { Array(sent.values) }
+
+    /// The best of each friend over a distance, fastest first. `more` is what came
+    /// from groups.
+    public func times(over meters: Double, _ activity: Activity, and more: [SharedOuting] = []) -> [Time] {
+        best((outings + more).compactMap { outing in
             guard outing.activity == activity, let best = outing.bests.first(where: { $0.meters == meters }) else { return nil }
             return Time(person: outing.by, seconds: best.seconds, isRace: best.isRace, outing: outing.id)
         })
     }
 
     /// The best of each friend over a whole trail, fastest first.
-    public func times(on trail: String) -> [Time] {
-        best(outings.compactMap { outing in
+    public func times(on trail: String, and more: [SharedOuting] = []) -> [Time] {
+        best((outings + more).compactMap { outing in
             guard outing.trail?.id == trail, let seconds = outing.trailTime else { return nil }
             return Time(person: outing.by, seconds: seconds, isRace: false, outing: outing.id)
         })

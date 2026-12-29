@@ -5,6 +5,7 @@ import SwiftUI
 struct FriendOutingView: View {
     let id: UUID
     let friends: FriendsModel
+    let groups: GroupsModel
     let trails: TrailsModel
     let hikes: HikesModel
     let history: HistoryModel
@@ -16,7 +17,7 @@ struct FriendOutingView: View {
 
     var body: some View {
         Group {
-            if let outing = friends.book.outing(id) {
+            if let outing = friends.book.outing(id) ?? groups.outing(id) {
                 page(outing)
             } else {
                 NothingHere(icon: "users", text: "Not there anymore")
@@ -40,7 +41,10 @@ struct FriendOutingView: View {
             }
         }
         .toolbar {
-            RoundBarItem { MapToggle(icon: "trash-2", label: "Remove") { isAsking = true } }
+            // What came from a group goes when its sender takes it back.
+            if friends.book.outing(id) != nil {
+                RoundBarItem { MapToggle(icon: "trash-2", label: "Remove") { isAsking = true } }
+            }
         }
         .confirmationDialog("Remove what \(outing.by.name) sent?", isPresented: $isAsking, titleVisibility: .visible) {
             Button("Remove", role: .destructive) {

@@ -8,6 +8,20 @@
 		<key>Record</key>
 		<string>Distance and pace need your precise location.</string>
 	</dict>
+	<!-- An invite to a group, such as from a QR code. -->
+	<key>CFBundleURLTypes</key>
+	<array>
+		<dict>
+			<key>CFBundleURLName</key>
+			<string>com.ensignenterprises.runner.join</string>
+			<key>CFBundleTypeRole</key>
+			<string>Viewer</string>
+			<key>CFBundleURLSchemes</key>
+			<array>
+				<string>enzign-runner</string>
+			</array>
+		</dict>
+	</array>
 	<!-- Opens a hike to follow, or a run or hike that a friend did. -->
 	<key>CFBundleDocumentTypes</key>
 	<array>

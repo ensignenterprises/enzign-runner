@@ -56,13 +56,7 @@ struct RunView: View {
         .task { await model.load(run.id, from: source) }
     }
 
-    /// The trail, if others may see it. A friend's file can be a recording that
-    /// begins at their door, so it is never passed on.
-    private var sharedTrail: Trail? {
-        let counted = history.history.copies(of: run).first ?? run
-        guard let trail = hikes.trails[counted.id] else { return nil }
-        return OwnHikes.isOwn(trail.id) && trails.own.hike(trail.id)?.isMine != true ? nil : trail
-    }
+    private var sharedTrail: Trail? { hikes.sharedTrail(of: history.history.copies(of: run).first ?? run, trails) }
 
     private func distances(where isTrue: (Double) -> Bool) -> Set<Double> { Set(BestEffort.distances.filter(isTrue)) }
 

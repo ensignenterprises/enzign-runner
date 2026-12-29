@@ -15,7 +15,7 @@ final class HikesModel {
 
     /// By the id of the hike. A hike somewhere else has none.
     private(set) var trails: [UUID: Trail] = [:]
-    @ObservationIgnored private var compared: Set<UUID> = []
+    private var compared: Set<UUID> = []
     @ObservationIgnored private var revision = 0
 
     func source(_ history: HistoryModel, _ trails: TrailsModel) -> Source {
@@ -43,6 +43,10 @@ final class HikesModel {
             }
         }
     }
+
+    /// Whether a hike's trail is known by now, or that it has none.
+    func isCompared(_ hike: HealthRun) -> Bool { compared.contains(hike.id) }
+    var comparedCount: Int { compared.count }
 
     /// The hikes along one trail, newest first.
     func hikes(along trail: Trail, in history: RunHistory) -> [HealthRun] {

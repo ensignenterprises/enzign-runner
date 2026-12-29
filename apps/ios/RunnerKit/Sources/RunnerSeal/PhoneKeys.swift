@@ -96,7 +96,7 @@ public struct PhoneKeys: GroupKeys {
     public var me: UUID { signing.person }
     public var box: Data { locking.publicKey }
     public func seal(_ text: Data) throws -> SharedOuting.Seal { try signing.seal(text) }
-    public func owner(_ text: Data, _ seal: SharedOuting.Seal) -> UUID? { SigningKey.owner(text, seal) }
+    @Sendable public func owner(_ text: Data, _ seal: SharedOuting.Seal) -> UUID? { SigningKey.owner(text, seal) }
     public func lock(_ plain: Data, for member: Data, with authenticated: Data) throws -> Data { try LockingKey.lock(plain, for: member, with: authenticated) }
     public func unlock(_ box: Data, with authenticated: Data) -> Data? { locking.unlock(box, with: authenticated) }
 }

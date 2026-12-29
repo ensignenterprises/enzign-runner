@@ -117,13 +117,9 @@ extension SharedOuting {
         let meters = shown == nil ? run.knownDistance : parts.reduce(0) { $0 + $1.distance }
         let climbs = parts.compactMap(\.gain), beats = parts.filter { $0.averageHeartRate != nil && $0.time > 0 }
         let beating = beats.reduce(0) { $0 + $1.time }
-        // Phones can count years in other ways.
-        var gregorian = Calendar(identifier: .gregorian)
-        gregorian.timeZone = calendar.timeZone
-        let day = gregorian.dateComponents([.year, .month, .day], from: recording.startedAt)
         return SharedOuting(
             version: currentVersion, id: id, by: person, activity: run.activity,
-            day: String(format: "%04d-%02d-%02d", day.year ?? 0, day.month ?? 0, day.day ?? 0),
+            day: Self.day(of: recording.startedAt, calendar: calendar),
             meters: meters.map { $0.rounded() }, seconds: seconds.rounded(),
             movingSeconds: parts.reduce(0) { $0 + $1.movingTime }.rounded(),
             climb: climbs.count == parts.count ? climbs.reduce(0, +).rounded() : nil,
@@ -135,6 +131,15 @@ extension SharedOuting {
             lines: shown.flatMap { $0.walk == nil ? $0.lines(run, withTimes: choice.flyover) : nil },
             walks: choice.flyover ? shown?.walk.map { $0.shared } : nil
         )
+    }
+
+    /// Such as "2026-10-04", where the phone is.
+    public static func day(of date: Date, calendar: Calendar = .current) -> String {
+        // Phones can count years in other ways.
+        var gregorian = Calendar(identifier: .gregorian)
+        gregorian.timeZone = calendar.timeZone
+        let day = gregorian.dateComponents([.year, .month, .day], from: date)
+        return String(format: "%04d-%02d-%02d", day.year ?? 0, day.month ?? 0, day.day ?? 0)
     }
 
     public var hasMap: Bool { trail != nil || lines != nil }
@@ -290,6 +295,8 @@ extension SharedOuting {
 
     /// Noon of the day, in this phone's time zone. Nil when there is no such day.
     public var date: Date? { Self.date(day) }
+
+    public static func date(of day: String) -> Date? { date(day) }
 
     static func date(_ day: String, calendar: Calendar = .current) -> Date? {
         let numbers = day.split(separator: "-", omittingEmptySubsequences: false).map { Int($0) }
