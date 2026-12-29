@@ -203,6 +203,65 @@ private func length(_ outing: SharedOuting) -> Double {
         #expect(isMap && book.original(of: after)?.hasMap == true)
     }
 
+    /// A group sends a run while the page for sending it to a friend is open.
+    /// Closing that page must not make the phone forget what the group has.
+    @Test func closingAPageTakesBackOnlyItsOwn() throws {
+        let copies = [HealthRun(id: UUID(), activity: .run, startedAt: .now, time: 1800, distance: 5000, weather: nil)]
+        let run = CourseRun(course: .loop), whole = try #require(outing(run, ShareChoice())), map = try #require(outing(run, ShareChoice(map: true)))
+        /// What is known after the first page was closed without sending.
+        func known(after edit: (inout FriendBook, FriendBook.Promise) -> Void) throws -> SharedOuting? {
+            var book = FriendBook()
+            let promise = book.promise(copies, as: map), first = try #require(promise)
+            edit(&book, first)
+            // It has to be in the file, too.
+            book = try JSONDecoder().decode(FriendBook.self, from: JSONEncoder().encode(book))
+            book.takeBack(first)
+            return book.original(of: copies)
+        }
+        let alone = try known { _, _ in }
+        #expect(alone == nil)
+        // The group gets what is promised, and never another version.
+        var given: SharedOuting?
+        let group = try known { book, _ in given = book.give(copies, as: whole) }
+        #expect(given == map && group == map)
+        let sent = try known { book, first in book.keep(first) }
+        #expect(sent == map)
+        // A second page is still open, was sent, or was closed as well.
+        let open = try known { book, _ in _ = book.promise(copies, as: map) }
+        #expect(open == map)
+        let second = try known { book, _ in if let promise = book.promise(copies, as: map) { book.keep(promise) } }
+        #expect(second == map)
+        let closed = try known { book, _ in if let promise = book.promise(copies, as: map) { book.takeBack(promise) } }
+        #expect(closed == nil)
+    }
+
+    /// The Watch's copy turns up later, and the phone's own is deleted then.
+    @Test func aNewCopyIsKnownToo() throws {
+        func copy(_ id: UUID) -> HealthRun { HealthRun(id: id, activity: .run, startedAt: .now, time: 1800, distance: 5000, weather: nil) }
+        let phone = copy(UUID()), watch = copy(UUID()), whole = try #require(outing(CourseRun(course: .loop), ShareChoice()))
+        for _ in 0..<8 {
+            var book = FriendBook()
+            // Both already had a name, and only one was sent.
+            _ = (book.sentID(of: [watch]), book.give([phone], as: whole))
+            let both = book.give([phone, watch], as: whole)
+            #expect(both == whole && book.original(of: [watch]) == whole)
+        }
+    }
+
+    /// From before a promise could be taken back only once.
+    @Test func readsABookFromBeforeGroups() throws {
+        let copies = [HealthRun(id: UUID(), activity: .run, startedAt: .now, time: 1800, distance: 5000, weather: nil)]
+        var book = FriendBook()
+        let whole = try #require(outing(CourseRun(course: .loop), ShareChoice()))
+        _ = book.give(copies, as: whole)
+        var old = try #require(JSONSerialization.jsonObject(with: JSONEncoder().encode(book)) as? [String: Any])
+        old["open"] = nil
+        var read = try JSONDecoder().decode(FriendBook.self, from: JSONSerialization.data(withJSONObject: old))
+        let promise = read.promise(copies, as: whole)
+        read.takeBack(try #require(promise))
+        #expect(read.original(of: copies) == whole)
+    }
+
     /// Some phones are in the year 2570.
     @Test func theDayIsTheSameInEveryCalendar() throws {
         let recording = CourseRun(course: .loop).recording(), run = RunAnalysis(recording)
@@ -413,7 +472,7 @@ private func length(_ outing: SharedOuting) -> Double {
             let isAdded = book.add(one)
             #expect(!isAdded)
         }
-        #expect(book.outing(id)?.by.name == "Theodore")
+        #expect(book.outing(.init(person: theo.id, outing: id))?.by.name == "Theodore" && book.outing(.init(person: UUID(), outing: id)) == nil)
     }
 
     @Test func comesBackFromAFile() throws {

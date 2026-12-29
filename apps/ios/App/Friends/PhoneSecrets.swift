@@ -37,6 +37,15 @@ enum KeychainStore {
         return SecItemAdd(item as CFDictionary, nil) == errSecSuccess
     }
 
+    /// In one step, so a phone never loses the old one without having the new one.
+    static func replace(_ data: Data, _ service: String, _ account: String) -> Bool {
+        switch SecItemUpdate(query(service, account) as CFDictionary, [kSecValueData: data] as CFDictionary) {
+        case errSecSuccess: true
+        case errSecItemNotFound: add(data, service, account)
+        default: false
+        }
+    }
+
     static func remove(_ service: String, _ account: String) { SecItemDelete(query(service, account) as CFDictionary) }
 
     /// The saved one, or a new one the first time. Nil when the Keychain can't be

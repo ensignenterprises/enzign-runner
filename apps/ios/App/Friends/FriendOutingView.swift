@@ -3,7 +3,7 @@ import SwiftUI
 
 /// A run or hike that a friend sent.
 struct FriendOutingView: View {
-    let id: UUID
+    let id: SharedOuting.Key
     let friends: FriendsModel
     let groups: GroupsModel
     let trails: TrailsModel

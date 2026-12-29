@@ -112,7 +112,7 @@ struct SendToFriend: View {
         do throws(FriendsModel.Problem) {
             let promise = try friends.promise(copies, as: ready.original)
             sending = SendPackage(items: [file]) { isSent in
-                if !isSent { friends.takeBack(promise) }
+                friends.end(promise, isSent: isSent)
                 SendPackage.remove(file)
             }
         } catch {

@@ -19,7 +19,7 @@ enum Page: Hashable {
     case draw(DrawModel.Start)
     /// Everything friends sent.
     case friends
-    case friend(UUID)
+    case friend(SharedOuting.Key)
     case group(UUID, Activity)
     case groupPeople(UUID)
     case groupShare(UUID)
@@ -148,20 +148,20 @@ struct RootView: View {
 
     /// What makes the groups worth another look.
     private struct GroupWork: Equatable {
-        let isActive: Bool, isReading: Bool, revision: Int, compared: Int
+        let isActive: Bool, isListed: Bool, isReading: Bool, revision: Int, compared: Int
     }
 
     private var groupWork: GroupWork {
         GroupWork(
-            isActive: scenePhase == .active && !record.isOpen, isReading: history.progress != nil, revision: history.history.revision,
-            compared: hikes.comparedCount
+            isActive: scenePhase == .active && !record.isOpen, isListed: history.isComplete != nil, isReading: history.progress != nil,
+            revision: history.history.revision, compared: hikes.comparedCount
         )
     }
 
     private func syncGroups() async {
         // Hikes are sent with their trails.
         await trails.load()
-        let own = OwnOutings(friends: friends, history: history, hikes: hikes, trails: trails, source: activity.source)
+        let own = OwnOutings(friends: friends, groups: groups, history: history, hikes: hikes, trails: trails, source: activity.source)
         await groups.syncAll { await own.outings(for: $0) }
     }
 

@@ -10,6 +10,8 @@ final class GroupsModel {
     private struct Open {
         let keeper: GroupKeeper
         let client: GroupClient
+        /// What an old one still says after its group was left doesn't count.
+        let number: UUID
     }
 
     private(set) var groups: [GroupState] = []
@@ -22,6 +24,7 @@ final class GroupsModel {
     private var open: [UUID: Open] = [:]
     /// Groups to look at again after what runs now.
     private var again: Set<UUID> = []
+    private var leaving: Set<UUID> = []
     private var keys: PhoneKeys?
     private var isLoaded = false
     private let folder: URL
@@ -50,22 +53,34 @@ final class GroupsModel {
 
     /// What members sent, each once.
     var outings: [SharedOuting] {
-        var seen: Set<UUID> = []
-        return groups.flatMap(\.outings).filter { seen.insert($0.id).inserted }
+        var seen: Set<SharedOuting.Key> = []
+        return groups.flatMap(\.outings).filter { seen.insert($0.key).inserted }
     }
 
-    func outing(_ id: UUID) -> SharedOuting? { groups.lazy.compactMap { $0.outings.first { $0.id == id } }.first }
+    func outing(_ key: SharedOuting.Key) -> SharedOuting? { groups.lazy.compactMap { $0.outings.first { $0.key == key } }.first }
 
     // MARK: Opening
 
-    /// Shows a group, and opens the way to it when its key is there.
+    /// Shows a saved group, and opens the way to it when its key is there.
     private func start(_ state: GroupState) -> Bool {
         show(state)
-        guard let keys, case .value(let secret) = KeychainStore.read("group-tunnel", state.id.uuidString),
-              let link = try? door.link(to: state.address, with: String(decoding: secret, as: UTF8.self)) else { return false }
-        let keeper = GroupKeeper(state, in: folder) { [weak self] new in Task { @MainActor in self?.show(new) } }
-        open[state.id] = Open(keeper: keeper, client: GroupClient(link, keys: keys))
+        guard case .value(let secret) = KeychainStore.read("group-tunnel", state.id.uuidString),
+              let client = client(to: state.address, with: String(decoding: secret, as: UTF8.self)) else { return false }
+        open[state.id] = opened(state, client)
         return true
+    }
+
+    private func client(to address: String, with secret: String) -> GroupClient? {
+        guard let keys, let link = try? door.link(to: address, with: secret) else { return nil }
+        return GroupClient(link, keys: keys)
+    }
+
+    private func opened(_ state: GroupState, _ client: GroupClient) -> Open {
+        let id = state.id, number = UUID()
+        let keeper = GroupKeeper(state, in: folder) { [weak self] new in
+            Task { @MainActor [weak self] in if let self, open[id]?.number == number { show(new) } }
+        }
+        return Open(keeper: keeper, client: client, number: number)
     }
 
     private func show(_ state: GroupState) {
@@ -82,24 +97,41 @@ final class GroupsModel {
             secret = key.secret
             joined = try await GroupClient.join(invite, as: name, today: SharedOuting.day(of: .now), tunnel: key.open, over: link, keys: keys)
         } catch let problem as GroupProblem { throw problem } catch { throw .broken }
-        // Someone who comes back keeps what the phone knows about the group.
-        let state = group(joined.id) ?? joined
-        KeychainStore.remove("group-tunnel", state.id.uuidString)
-        guard KeychainStore.add(Data(secret.utf8), "group-tunnel", state.id.uuidString), start(state), let open = open[state.id] else { throw .storage }
-        do { try await open.keeper.save() } catch { throw .storage }
-        problems[state.id] = nil
-        return state.id
+        let id = joined.id
+        guard let client = client(to: joined.address, with: secret) else { throw .broken }
+        if let known = group(id) {
+            // Someone came back. But anyone can make an invite that claims to be
+            // for this group, to make the phone lose its way there. So its own
+            // server has to know the new key before that takes the old one's place.
+            guard !leaving.contains(id), joined.address == known.address, try await client.isKnown(in: id), !leaving.contains(id), group(id) != nil else {
+                throw .refused
+            }
+            guard KeychainStore.replace(Data(secret.utf8), "group-tunnel", id.uuidString) else { throw .storage }
+            // The same keeper, because two would overwrite each other's file.
+            open[id] = open[id].map { Open(keeper: $0.keeper, client: client, number: $0.number) } ?? opened(known, client)
+        } else {
+            let new = opened(joined, client)
+            guard KeychainStore.replace(Data(secret.utf8), "group-tunnel", id.uuidString) else { throw .storage }
+            do { try await new.keeper.save() } catch {
+                KeychainStore.remove("group-tunnel", id.uuidString)
+                throw .storage
+            }
+            open[id] = new
+            show(joined)
+        }
+        problems[id] = nil
+        return id
     }
 
     // MARK: Keeping up
 
-    /// What the owner did, for one group. Nil while the phone doesn't know all of
-    /// it. Then nothing goes out, because what is missing would be taken back.
-    typealias Mine = @MainActor (GroupState) async -> (originals: [SharedOuting], wrong: [UUID: Set<Double>])?
+    /// What the owner did, for one group. Nil while the phone doesn't know it.
+    typealias Mine = @MainActor (GroupState) async -> OwnOutings.Found?
 
+    /// All at the same time, because one that doesn't answer takes a while.
     func syncAll(_ mine: @escaping Mine) async {
         load()
-        for group in groups { await sync(group.id, mine) }
+        for work in groups.map({ group in Task { await sync(group.id, mine) } }) { await work.value }
     }
 
     /// Asks who is there, takes out what came, and sends what is missing.
@@ -109,43 +141,50 @@ final class GroupsModel {
     }
 
     private func run(_ id: UUID, _ mine: @escaping Mine) async {
-        guard let open = open[id] else { return }
+        guard open[id] != nil else { return }
         guard working.insert(id).inserted else { again.insert(id); return }
         defer { working.remove(id) }
         repeat {
             again.remove(id)
+            guard let group = open[id] else { return }
+            var problem: GroupProblem?
             do throws(GroupProblem) {
-                waiting[id] = try await open.client.refresh(open.keeper)
-                if await open.keeper.state.isIn {
-                    try await open.client.receive(open.keeper)
-                    if let mine = await mine(await open.keeper.state) { try await open.client.send(mine.originals, wrong: mine.wrong, from: open.keeper) }
+                list(try await group.client.refresh(group.keeper), of: group, id)
+                if await group.keeper.state.isIn {
+                    try await group.client.receive(group.keeper)
+                    if let found = await mine(await group.keeper.state) {
+                        try await group.client.send(found.originals, wrong: found.wrong, isAll: found.isAll, from: group.keeper)
+                    }
                 }
-                problems[id] = nil
             } catch {
-                problems[id] = error
                 log.error("A group couldn't be reached: \(String(describing: error), privacy: .public)")
-                return
+                problem = error
             }
+            // It may have been left while this ran.
+            guard open[id]?.number == group.number else { return }
+            problems[id] = problem
+            if problem != nil { return }
         } while again.contains(id)
     }
 
-    /// Does something for the host or a member, and looks at the group again.
-    private func act(_ id: UUID, _ action: (GroupClient) async throws(GroupProblem) -> Void) async -> Bool {
-        guard let open = open[id] else { return false }
-        do throws(GroupProblem) {
-            try await action(open.client)
-            waiting[id] = try await open.client.refresh(open.keeper)
-            problems[id] = nil
-            return true
-        } catch {
-            problems[id] = error
-            return false
-        }
+    private func list(_ new: [GroupClient.Waiting], of group: Open, _ id: UUID) {
+        if open[id]?.number == group.number { waiting[id] = new }
     }
 
-    func approve(_ person: UUID, in id: UUID) async { _ = await act(id) { client async throws(GroupProblem) in try await client.approve(person) } }
-    func remove(_ person: UUID, from id: UUID) async { _ = await act(id) { client async throws(GroupProblem) in try await client.remove(person) } }
-    func rename(_ id: UUID, to name: String) async { _ = await act(id) { client async throws(GroupProblem) in try await client.rename(name) } }
+    /// Does something for the host or a member, and looks at the group again.
+    private func act(_ id: UUID, _ action: (GroupClient) async throws(GroupProblem) -> Void) async {
+        guard let group = open[id] else { return }
+        var problem: GroupProblem?
+        do throws(GroupProblem) {
+            try await action(group.client)
+            list(try await group.client.refresh(group.keeper), of: group, id)
+        } catch { problem = error }
+        if open[id]?.number == group.number { problems[id] = problem }
+    }
+
+    func approve(_ person: UUID, in id: UUID) async { await act(id) { client async throws(GroupProblem) in try await client.approve(person) } }
+    func remove(_ person: UUID, from id: UUID) async { await act(id) { client async throws(GroupProblem) in try await client.remove(person) } }
+    func rename(_ id: UUID, to name: String) async { await act(id) { client async throws(GroupProblem) in try await client.rename(name) } }
 
     /// A link for one more person, or nil when it didn't work.
     func invite(to id: UUID) async -> String? {
@@ -164,12 +203,14 @@ final class GroupsModel {
     /// Leaves a group, and forgets it here. A group that can't be reached can only
     /// be forgotten.
     func leave(_ id: UUID) async {
-        if let open = open[id] {
-            if let me = group(id)?.me { try? await open.client.remove(me) }
-            await open.keeper.remove()
-        }
+        guard leaving.insert(id).inserted else { return }
+        defer { leaving.remove(id) }
+        // First, so that what still runs can't send more or bring the group back.
+        let left = open.removeValue(forKey: id)
+        await left?.keeper.retire()
+        if let left, let me = group(id)?.me { try? await left.client.remove(me) }
+        GroupKeeper.remove(id, in: folder)
         KeychainStore.remove("group-tunnel", id.uuidString)
-        open[id] = nil
         groups.removeAll { $0.id == id }
         (waiting[id], problems[id]) = (nil, nil)
     }

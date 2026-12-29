@@ -36,6 +36,9 @@ private actor FakeServer {
     var isOff = false
     var partSize = 100
     var log: [String] = []
+    /// Members whose boxes don't exist, whatever the list says.
+    var broken: Set<UUID> = []
+    var since: [UUID: String] = [:]
     /// Runs right after someone asked for the group.
     var afterGroup: (@Sendable (isolated FakeServer) -> Void)?
 
@@ -68,7 +71,7 @@ private actor FakeServer {
         if method == "GET", way == ["v1", "group"] {
             defer { afterGroup?(self); afterGroup = nil }
             var group: [String: Any] = ["id": id.uuidString.lowercased(), "name": name, "isIn": isIn.contains(caller)]
-            if isIn.contains(caller) { group["members"] = isIn.map { ["card": cards[$0] ?? [:], "host": $0 == host, "since": "2026-12-29T12:00:00Z"] as [String: Any] } }
+            if isIn.contains(caller) { group["members"] = isIn.map { ["card": cards[$0] ?? [:], "host": $0 == host, "since": since[$0] ?? "2026-12-29T12:00:00Z"] as [String: Any] } }
             if caller == host { group["waiting"] = cards.keys.filter { !isIn.contains($0) }.map { ["card": cards[$0] ?? [:], "since": ""] as [String: Any] } }
             return try json(group)
         }
@@ -81,7 +84,7 @@ private actor FakeServer {
                 "more": mine.count > partSize,
             ] as [String: Any])
         case ("PUT", "boxes"):
-            guard let to = UUID(uuidString: way[2]), let outing = UUID(uuidString: way[3]), isIn.contains(to) else { return (404, Data()) }
+            guard let to = UUID(uuidString: way[2]), let outing = UUID(uuidString: way[3]), isIn.contains(to), !broken.contains(to) else { return (404, Data()) }
             if let old = boxes.first(where: { $0.from == caller && $0.to == to && $0.outing == outing }) {
                 guard query > old.revision else { return (409, Data("{\"latest\":\(old.revision)}".utf8)) }
                 boxes.removeAll { $0.number == old.number }
@@ -206,9 +209,9 @@ private struct Phone {
         let theo = try await Phone("Theo", server), run = try theo.run(), mayas = try maya.run()
         try await maya.client.sync([mayas], with: maya.store)
         // Theo comes in between the two questions of the host's phone.
-        let id = theo.keys.me, letter = try GroupLetter(group: await server.id, to: host.keys.me, outing: run.id, revision: 5, file: String(decoding: run.showing(ShareChoice(), by: .init(id: id, name: "Theo")).file(theo.keys.seal), as: UTF8.self))
+        let id = theo.keys.me, letter = try GroupLetter(group: server.id, to: host.keys.me, outing: run.id, revision: 5, file: String(decoding: run.showing(ShareChoice(), by: .init(id: id, name: "Theo")).file(theo.keys.seal), as: UTF8.self))
             .signed(theo.keys.seal).data()
-        let box = theo.keys.lock(letter, for: host.keys.box, with: GroupFormat.authenticated(group: await server.id, from: id, to: host.keys.me, outing: run.id))
+        let box = theo.keys.lock(letter, for: host.keys.box, with: GroupFormat.authenticated(group: server.id, from: id, to: host.keys.me, outing: run.id))
         let to = host.keys.me, outing = run.id
         await server.set { server in
             server.afterGroup = { server in
@@ -247,6 +250,67 @@ private struct Phone {
         await host.store.fill(false)
         #expect(try await host.client.receive(host.store))
         #expect(await host.outings.map(\.id) == [run.id])
+    }
+
+    /// Someone leaves and is back before the other phone looks again.
+    @Test func someoneWhoWasAwayGetsEverythingAgain() async throws {
+        let server = FakeServer(), (host, maya) = try await two(server), run = try host.run()
+        try await host.client.sync([run], with: host.store)
+        try await maya.client.sync([], with: maya.store)
+        #expect(await maya.outings.map(\.id) == [run.id])
+        let id = maya.keys.me
+        await server.set { server in
+            let card = server.cards[id]
+            server.leave(id)
+            (server.cards[id], server.since[id]) = (card, "2026-12-30T12:00:00Z")
+            server.isIn.insert(id)
+        }
+        // A phone that knows nothing anymore.
+        let new = Store(GroupState(id: server.id, name: "", address: "", me: id, since: "2027-01-01"))
+        try await maya.client.sync([], with: new)
+        #expect(await new.state.outings.isEmpty)
+        try await host.client.sync([run], with: host.store)
+        try await maya.client.sync([], with: new)
+        #expect(await new.state.outings.map(\.id) == [run.id])
+    }
+
+    /// A server that lists someone and doesn't know them can't keep the phone busy,
+    /// and the others still get theirs.
+    @Test func aMemberWhoIsNotThereHoldsUpNobody() async throws {
+        let server = FakeServer(), (host, maya) = try await two(server), theo = try await Phone("Theo", server)
+        try await host.client.approve(theo.keys.me)
+        let runs = try (0..<3).map { _ in try host.run() }, id = maya.keys.me
+        await server.set { $0.broken = [id] }
+        await #expect(throws: GroupProblem.broken) { try await host.client.sync(runs, with: host.store) }
+        #expect(await server.log.count { $0 == "PUT v1/boxes" } == 5)
+        try await theo.client.sync([], with: theo.store)
+        #expect(await theo.outings.count == 3)
+        await server.set { $0.broken = [] }
+        try await host.client.sync(runs, with: host.store)
+        try await maya.client.sync([], with: maya.store)
+        #expect(await maya.outings.count == 3)
+    }
+
+    /// The phone's clock is far behind, so the server has something newer of each.
+    @Test func aWrongClockIsFine() async throws {
+        let server = FakeServer(), (host, maya) = try await two(server), runs = try (0..<25).map { _ in try host.run() }
+        try await host.client.sync([], with: host.store)
+        let latest = UInt64(Date.now.timeIntervalSince1970 * 1000) + 3_600_000, from = host.keys.me, to = maya.keys.me
+        await server.set { server in
+            for run in runs { server.boxes.append(.init(number: 1, from: from, to: to, outing: run.id, revision: latest, body: Data())) }
+        }
+        try await host.client.sync(runs, with: host.store)
+        #expect(await host.store.state.tasks(runs).isEmpty)
+    }
+
+    @Test func onlyTheRealServerKnowsAPhone() async throws {
+        let server = FakeServer(), (host, maya) = try await two(server), id = server.id
+        #expect(try await maya.client.isKnown(in: id))
+        #expect(try await !maya.client.isKnown(in: UUID()))
+        try await host.client.remove(maya.keys.me)
+        #expect(try await !maya.client.isKnown(in: id))
+        await server.set { $0.isOff = true }
+        await #expect(throws: GroupProblem.unreachable) { try await maya.client.isKnown(in: UUID()) }
     }
 
     @Test func leavingAndBeingRemoved() async throws {
@@ -301,7 +365,13 @@ private struct Phone {
         let saved = try GroupKeeper.all(in: folder)
         #expect(saved.count == 1)
         #expect(saved.first?.choice(for: state.me).run == nil)
-        await keeper.remove()
+        // The owner leaves while something still runs, which must not bring it back.
+        await keeper.retire()
+        await #expect(throws: GroupKeeper.Retired.self) { try await keeper.change { $0.choice = .init(run: nil) } }
+        GroupKeeper.remove(state.id, in: folder)
+        await #expect(throws: GroupKeeper.Retired.self) { try await keeper.save() }
         #expect(try GroupKeeper.all(in: folder).isEmpty)
+        let server = FakeServer(), phone = try await Phone("Rae", server)
+        await #expect(throws: GroupProblem.removed) { try await phone.client.refresh(keeper) }
     }
 }

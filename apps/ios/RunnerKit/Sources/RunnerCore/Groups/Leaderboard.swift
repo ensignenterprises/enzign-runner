@@ -38,8 +38,8 @@ public struct Leaderboard: Equatable, Sendable {
     /// have the numbers that the others got, or everyone sees another ranking.
     public init(_ outings: [SharedOuting], of members: [UUID], _ activity: Activity, by kind: Kind, in span: Span) {
         var amounts = Dictionary(uniqueKeysWithValues: Set(members).map { ($0, 0.0) })
-        var seen: Set<UUID> = []
-        for outing in outings where outing.activity == activity && outing.day.hasPrefix(span.start) && amounts[outing.by.id] != nil && seen.insert(outing.id).inserted {
+        var seen: Set<SharedOuting.Key> = []
+        for outing in outings where outing.activity == activity && outing.day.hasPrefix(span.start) && amounts[outing.by.id] != nil && seen.insert(outing.key).inserted {
             amounts[outing.by.id, default: 0] += (kind == .distance ? outing.meters : outing.climb) ?? 0
         }
         let most = amounts.values.max() ?? 0

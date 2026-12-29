@@ -45,11 +45,10 @@ extension GroupState {
 }
 
 extension Leaderboard {
-    /// The owner's own count like everybody else's: as the others got them, and
-    /// only since they joined.
+    /// The owner's own count like everybody else's: only what somebody here has,
+    /// and with the numbers they have.
     init(of group: GroupState, mine: [SharedOuting], _ activity: Activity, by kind: Kind, in span: Span) {
-        let own = mine.filter { $0.day >= group.since && $0.by.id == group.me }
-        self.init(group.outings + own, of: group.members.map(\.id), activity, by: kind, in: span)
+        self.init(group.outings + group.shared(mine), of: group.members.map(\.id), activity, by: kind, in: span)
     }
 }
 

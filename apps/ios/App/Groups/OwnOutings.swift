@@ -1,41 +1,60 @@
+import Foundation
 import RunnerCore
 
 /// Makes what groups get of the owner's runs and hikes.
 @MainActor
 struct OwnOutings {
+    struct Found: Sendable {
+        var originals: [SharedOuting] = []
+        /// The distances of an outing whose time isn't right.
+        var wrong: [UUID: Set<Double>] = [:]
+        /// False when more could be on this phone, such as without access to
+        /// Health. What is missing isn't taken back then.
+        var isAll: Bool
+    }
+
     let friends: FriendsModel
+    let groups: GroupsModel
     let history: HistoryModel
     let hikes: HikesModel
     let trails: TrailsModel
     let source: any RunSource
 
-    /// Nil until every run is read. An empty list would take everything back.
-    func outings(for group: GroupState) async -> (originals: [SharedOuting], wrong: [UUID: Set<Double>])? {
+    /// Nil until every run is read, and when the phone can't tell or remember
+    /// what others have. Then nothing goes out or is taken back.
+    func outings(for group: GroupState) async -> Found? {
         let all = history.history
-        guard history.progress == nil, all.progress.isFinished, !all.all.isEmpty else { return nil }
-        var originals: [SharedOuting] = [], wrong: [UUID: Set<Double>] = [:]
-        for run in all.runs where SharedOuting.day(of: run.startedAt) >= group.since {
-            guard !Task.isCancelled else { return nil }
-            let copies = all.copies(of: run)
-            guard let original = friends.known(copies) ?? (await make(run, copies, for: group)) else { continue }
-            originals.append(original)
-            wrong[original.id] = Set(BestEffort.distances.filter { history.isRejected(run, over: $0) })
-        }
-        return (originals, wrong)
+        guard friends.isReady, let isComplete = history.isComplete, history.progress == nil, all.progress.isFinished else { return nil }
+        var found = Found(isAll: isComplete), runs: [HealthRun] = [], given: [(copies: [HealthRun], original: SharedOuting)] = []
+        do throws(FriendsModel.Problem) {
+            for run in all.runs where SharedOuting.day(of: run.startedAt) >= group.since {
+                guard !Task.isCancelled else { return nil }
+                let copies = all.copies(of: run)
+                var original = friends.known(copies)
+                if original == nil { original = try await make(run, copies, for: group) }
+                guard let original else { continue }
+                runs.append(run)
+                given.append((copies, original))
+            }
+            // Remembered before it leaves the phone. Another copy of a run can
+            // have turned up since it was sent, so this counts for old ones too.
+            found.originals = try friends.give(given)
+        } catch { return nil }
+        for (run, original) in zip(runs, found.originals) { found.wrong[original.id] = Set(BestEffort.distances.filter { history.isRejected(run, over: $0) }) }
+        return found
     }
 
-    private func make(_ run: HealthRun, _ copies: [HealthRun], for group: GroupState) async -> SharedOuting? {
+    /// Nil when there is nothing to send, or not yet.
+    private func make(_ run: HealthRun, _ copies: [HealthRun], for group: GroupState) async throws(FriendsModel.Problem) -> SharedOuting? {
         // Nobody would get it. Then its numbers don't have to be decided either.
         guard group.others.contains(where: { group.choice(for: $0.id)[run.activity] != nil }) else { return nil }
         // Its trail isn't known yet, and it would go out without it for good.
         if run.activity == .hike, history.history.summaries[run.id]?.hasRoute == true, !hikes.isCompared(run) { return nil }
         guard let loaded = try? await RunModel.analyze(run.id, from: source) else { return nil }
         let races = Set(BestEffort.distances.filter { history.isRace(run, over: $0) })
-        guard let original = try? await friends.original(
-            of: copies, loaded, withMap: group.showsMap(run.activity), trail: hikes.sharedTrail(of: run, trails), races: races
-        ) else { return nil }
-        // Remembered before it leaves the phone.
-        return (try? friends.promise(copies, as: original)) == nil ? nil : original
+        // One group with a map is enough, because all get the same numbers.
+        let withMap = groups.groups.contains { $0.isIn && $0.showsMap(run.activity) }
+        return try await friends.original(of: copies, loaded, withMap: withMap, trail: hikes.sharedTrail(of: run, trails), races: races)
     }
 }
 

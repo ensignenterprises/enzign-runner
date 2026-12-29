@@ -15,13 +15,13 @@ struct FriendsView: View {
         ScrollView {
             LazyVStack(alignment: .leading, spacing: 0) {
                 if people.count > 1 { row(of: people, chosen).padding(.bottom, 8) }
-                ForEach(outings) { outing in
-                    NavigationLink(value: Page.friend(outing.id)) {
+                ForEach(outings, id: \.key) { outing in
+                    NavigationLink(value: Page.friend(outing.key)) {
                         OutingRow(outing: outing, saved: outing.trail.flatMap { trails.saved($0.id) }, format: format)
                     }
                     .buttonStyle(.plain)
                     .contextMenu {
-                        Button(role: .destructive) { friends.remove(outing.id) } label: { Label("Remove", image: "Icons/x") }
+                        Button(role: .destructive) { friends.remove(outing.key) } label: { Label("Remove", image: "Icons/x") }
                         Button(role: .destructive) { leaving = outing.by } label: { Label("Remove all from \(outing.by.name)", image: "Icons/trash-2") }
                     }
                 }

@@ -33,25 +33,25 @@ struct GroupShareView: View {
                         column(Activity.hike.icon, "Hikes")
                         column(Activity.run.icon, "Runs")
                     }
-                    line("clock", "Time", choice) { $0 != nil } set: { old, isOn, activity in isOn ? old ?? .init() : nil }
-                    line("map", "Map", choice) { $0?.map == true } set: { old, isOn, _ in
+                    line("clock", "Time", choice, for: person) { $0 != nil } set: { old, isOn, activity in isOn ? old ?? .init() : nil }
+                    line("map", "Map", choice, for: person) { $0?.map == true } set: { old, isOn, _ in
                         var new = old ?? .init()
                         new.setMap(isOn)
                         return new
                     }
-                    line("play", "Flyover", choice) { $0?.flyover == true } set: { old, isOn, _ in
+                    line("play", "Flyover", choice, for: person) { $0?.flyover == true } set: { old, isOn, _ in
                         var new = old ?? .init()
                         new.setFlyover(isOn)
                         return new
                     }
-                    line("heart-pulse", "Heart rate", choice) { $0?.heartRate == true } set: { old, isOn, _ in
+                    line("heart-pulse", "Heart rate", choice, for: person) { $0?.heartRate == true } set: { old, isOn, _ in
                         var new = old ?? .init()
                         new.heartRate = isOn
                         return new
                     }
                 }
-                if person != nil, group.ownChoices[person ?? id] != nil {
-                    Button { change { [person] in $0.choose(nil, for: person ?? UUID()) } } label: {
+                if let person, group.ownChoices[person] != nil {
+                    Button { change { $0.choose(nil, for: person) } } label: {
                         Chip(icon: "undo-2", text: "Same as group")
                     }
                     .buttonStyle(.plain)
@@ -119,8 +119,10 @@ struct GroupShareView: View {
         .accessibilityHidden(true)
     }
 
+    /// `person` is who the page shows, which isn't the chosen one anymore once they
+    /// left.
     private func line(
-        _ icon: String, _ name: String, _ choice: GroupState.Choice, isOn: @escaping (ShareChoice?) -> Bool,
+        _ icon: String, _ name: String, _ choice: GroupState.Choice, for person: UUID?, isOn: @escaping (ShareChoice?) -> Bool,
         set: @escaping @Sendable (ShareChoice?, Bool, Activity) -> ShareChoice?
     ) -> some View {
         GridRow {
@@ -132,7 +134,7 @@ struct GroupShareView: View {
             .accessibilityHidden(true)
             ForEach([Activity.hike, .run], id: \.self) { activity in
                 Toggle(isOn: Binding { isOn(choice[activity]) } set: { new in
-                    change { [person] group in
+                    change { group in
                         var changed = person.map(group.choice) ?? group.choice
                         changed[activity] = set(changed[activity], new, activity)
                         if let person { group.choose(changed, for: person) } else { group.choice = changed }

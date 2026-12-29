@@ -161,8 +161,8 @@ struct GroupView: View {
     @ViewBuilder private func recent(_ group: GroupState) -> some View {
         let outings = group.outings.filter { $0.activity == activity }.prefix(40)
         if outings.isEmpty { NothingHere(icon: activity.icon, text: "Nothing yet") }
-        ForEach(outings) { outing in
-            NavigationLink(value: Page.friend(outing.id)) {
+        ForEach(outings, id: \.key) { outing in
+            NavigationLink(value: Page.friend(outing.key)) {
                 OutingRow(outing: outing, saved: outing.trail.flatMap { trails.saved($0.id) }, format: format)
             }
             .buttonStyle(.plain)

@@ -51,6 +51,12 @@ final class FriendsModel {
         }
     }
 
+    /// False while the file can't be read. What it knows is missing then.
+    var isReady: Bool {
+        load()
+        return isLoaded
+    }
+
     /// Changes something and saves it. Nothing changes when it can't be saved.
     @discardableResult private func change(_ edit: (inout FriendBook) -> Void) -> Bool {
         load()
@@ -68,8 +74,8 @@ final class FriendsModel {
         }
     }
 
-    /// Adds what a friend sent, and returns its id.
-    func open(_ data: Data) throws(Problem) -> UUID {
+    /// Adds what a friend sent, and says which one it is.
+    func open(_ data: Data) throws(Problem) -> SharedOuting.Key {
         let outing: SharedOuting
         do { outing = try SharedOuting.read(data, owner: SigningKey.owner) } catch SharedOuting.Problem.newer { throw .newer } catch { throw .unreadable }
         var isAdded = false
@@ -77,10 +83,10 @@ final class FriendsModel {
         guard isLoaded else { throw .locked }
         guard change({ isAdded = $0.add(outing) }) else { throw .full }
         guard isAdded else { throw outing.by.id == book.me.id ? .own : .unreadable }
-        return outing.id
+        return outing.key
     }
 
-    func remove(_ outing: UUID) { change { $0.remove(outing) } }
+    func remove(_ outing: SharedOuting.Key) { change { $0.remove(outing) } }
     func remove(person: UUID) { change { $0.remove(person: person) } }
     func call(me name: String) { change { $0.call(me: name) } }
 
@@ -141,7 +147,17 @@ final class FriendsModel {
         return promise
     }
 
-    func takeBack(_ promise: FriendBook.Promise) { change { $0.takeBack(promise) } }
+    /// Whether it went out, once that is known.
+    func end(_ promise: FriendBook.Promise, isSent: Bool) { change { if isSent { $0.keep(promise) } else { $0.takeBack(promise) } } }
+
+    /// Remembers what goes to groups, for good and under every id a run has.
+    /// Returns what each of them is known as.
+    func give(_ outings: [(copies: [HealthRun], original: SharedOuting)]) throws(Problem) -> [SharedOuting] {
+        var given: [SharedOuting] = []
+        guard isReady else { throw .locked }
+        guard change({ book in given = outings.map { book.give($0.copies, as: $0.original) } }) else { throw .full }
+        return given
+    }
 
     private nonisolated static func make(
         _ loaded: RunModel.Loaded, withMap: Bool, by person: SharedOuting.Person, id: UUID, trail: Trail?, races: Set<Double>

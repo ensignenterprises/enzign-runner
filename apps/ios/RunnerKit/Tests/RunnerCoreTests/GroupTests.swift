@@ -26,8 +26,8 @@ private func group(_ others: [UUID] = [maya, theo]) -> GroupState {
     return state
 }
 
-private func cards(_ people: [UUID], key: UInt8 = 1) -> [(card: GroupCard, isHost: Bool)] {
-    people.map { (GroupCard(id: $0, name: $0 == maya ? "Maya" : "Theo", box: box(key)), $0 == me) }
+private func cards(_ people: [UUID], key: UInt8 = 1, back: [UUID] = []) -> [(card: GroupCard, isHost: Bool, since: String)] {
+    people.map { (GroupCard(id: $0, name: $0 == maya ? "Maya" : "Theo", box: box(key)), $0 == me, back.contains($0) ? "later" : "first") }
 }
 
 @Suite struct GroupFormatTests {
@@ -169,6 +169,48 @@ private func cards(_ people: [UUID], key: UInt8 = 1) -> [(card: GroupCard, isHos
         #expect(state.tasks([run]).map(\.member) == [maya])
     }
 
+    /// The server forgot everything from and for them, and this phone never saw
+    /// them gone.
+    @Test func someoneWhoWasAwayForAMomentGetsEverythingAgain() throws {
+        var state = group()
+        let run = try outing(by: me), first = send(&state, [run])
+        #expect(first.count == 2 && state.shared([run]) == [run])
+        state.update(name: "", isIn: true, members: cards([me, maya, theo], back: [maya]))
+        #expect(state.members.filter(\.isNew).map(\.id) == [maya] && state.tasks([run]).map(\.member) == [maya])
+        let last = state.begin(first[0]), again = send(&state, [run])
+        #expect(again.count == 1 && state.tasks([run]).isEmpty && last > 0)
+        // The owner was away, so nobody has anything from them.
+        state.markSeen()
+        state.update(name: "", isIn: true, members: cards([me, maya, theo], back: [me, maya]))
+        #expect(state.tasks([run]).count == 2 && state.members.allSatisfy { !$0.isNew } && state.shared([run]).isEmpty)
+    }
+
+    /// Not everything is known right after an update, or without access to Health.
+    @Test func whatIsOnlyUnknownIsNotTakenBack() throws {
+        var state = group([maya])
+        let run = try outing(by: me), other = try outing(by: me)
+        _ = send(&state, [run, other])
+        #expect(state.tasks([run], isAll: false).isEmpty && state.tasks([run]).map(\.outing) == [other.id])
+        // The owner's own wish still counts.
+        state.choice = .init(run: nil)
+        #expect(state.tasks([run], isAll: false).map(\.outing) == [run.id] && state.tasks([run], isAll: false).first?.content == nil)
+    }
+
+    @Test func onlySharedOutingsCountForTheOwner() throws {
+        var state = group()
+        let run = try outing(by: me), other = try outing(by: me)
+        #expect(state.shared([run, other]).isEmpty)
+        _ = send(&state, [run])
+        #expect(state.shared([run, other]) == [run])
+        // One of them is enough.
+        state.choose(.init(run: nil), for: maya)
+        _ = send(&state, [run])
+        #expect(state.shared([run, other]) == [run])
+        state.choose(.init(run: nil), for: theo)
+        _ = send(&state, [run])
+        #expect(state.shared([run, other]).isEmpty)
+    }
+
     private func read(_ state: inout GroupState, _ number: UInt64, _ sent: SharedOuting?, id: UUID, revision: UInt64 = 1, from sender: UUID = maya, to: UUID = me, in other: UUID? = nil, isLastTry: Bool = false) -> GroupState.Reading {
         let letter = GroupLetter(group: other ?? state.id, to: to, outing: id, revision: revision, file: sent == nil ? nil : "file")
         return state.read(box: number, from: sender, outing: id, letter: letter, isLastTry: isLastTry) { _ in try #require(sent) }
@@ -190,6 +232,18 @@ private func cards(_ people: [UUID], key: UInt8 = 1) -> [(card: GroupCard, isHos
         state.update(name: "", isIn: true, members: cards([me]))
         state.update(name: "", isIn: true, members: cards([me, maya]))
         #expect(read(&state, 10, run, id: id, revision: 3) == .ignored && read(&state, 11, run, id: id, revision: 4) == .read)
+    }
+
+    /// The sender chooses the id, so two can have the same.
+    @Test func twoCanSendTheSameID() throws {
+        var state = group()
+        let mayas = try outing(by: maya), theos = try outing(by: theo, id: mayas.id)
+        #expect(read(&state, 1, mayas, id: mayas.id) == .read && read(&state, 2, theos, id: mayas.id, from: theo) == .read)
+        #expect(state.outings.count == 2 && Set(state.outings.map(\.key)).count == 2)
+        let board = Leaderboard(state.outings, of: [maya, theo], .run, by: .distance, in: .all)
+        #expect(board.places.allSatisfy { $0.amount > 0 && $0.rank == 1 })
+        // Only their own goes.
+        #expect(read(&state, 3, nil, id: mayas.id, revision: 2, from: theo) == .read && state.outings.map(\.key) == [mayas.key])
     }
 
     /// Someone can join and send between the two questions.

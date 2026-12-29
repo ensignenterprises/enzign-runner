@@ -8,8 +8,12 @@ public struct GroupState: Codable, Equatable, Identifiable, Sendable {
         public var name: String
         /// The key that was seen first. Letters are locked with it.
         public var box: Data
+        /// When they came in, as the server writes it. It changes when someone
+        /// leaves and comes back.
+        public var since: String
         public var isHost: Bool
-        /// The owner hasn't seen yet that this one came, or has another key now.
+        /// The owner hasn't seen yet that this one came, came back, or has
+        /// another key now.
         public var isNew: Bool
     }
 
@@ -67,28 +71,34 @@ public struct GroupState: Codable, Equatable, Identifiable, Sendable {
 
     /// Takes the list from the server. Cards that aren't right are left out
     /// before.
-    public mutating func update(name: String, isIn: Bool, members new: [(card: GroupCard, isHost: Bool)]) {
+    public mutating func update(name: String, isIn: Bool, members new: [(card: GroupCard, isHost: Bool, since: String)]) {
         self.name = name
         // Before the first look, nobody is news.
         let isFirst = !self.isIn
         self.isIn = isIn
         guard isIn else { return }
         isHost = new.contains { $0.card.id == me && $0.isHost }
-        members = new.map { card, isHost in
+        // The server forgets everything from and for someone who leaves, also
+        // when they are back before this phone looks again.
+        let hasBeenAway = Set(new.filter { one in member(one.card.id).map { $0.since != one.since } ?? false }.map(\.card.id))
+        for id in sent.keys where hasBeenAway.contains(id) || hasBeenAway.contains(me) { forget(id) }
+        members = new.map { card, isHost, since in
             let known = member(card.id), hasNewKey = known.map { $0.box != card.box } ?? false
             // Someone with another key has to get everything again, locked with it.
-            if hasNewKey { sent[card.id] = sent[card.id]?.mapValues { Sent(revision: $0.revision, has: nil) } }
+            if hasNewKey { forget(card.id) }
             return Member(
-                id: card.id, name: card.name, box: card.box, isHost: isHost,
-                isNew: card.id != me && (hasNewKey || (known?.isNew ?? !isFirst))
+                id: card.id, name: card.name, box: card.box, since: since, isHost: isHost,
+                isNew: card.id != me && (hasNewKey || hasBeenAway.contains(card.id) || (known?.isNew ?? !isFirst))
             )
         }
         let ids = Set(new.map(\.card.id))
         outings.removeAll { !ids.contains($0.by.id) }
-        // The server forgot what they had. The revisions stay.
-        for id in sent.keys where !ids.contains(id) { sent[id] = sent[id]?.mapValues { Sent(revision: $0.revision, has: nil) } }
+        for id in sent.keys where !ids.contains(id) { forget(id) }
         for index in outings.indices { if let name = member(outings[index].by.id)?.name { outings[index].by.name = name } }
     }
+
+    /// Nobody knows what they have. The revisions stay.
+    private mutating func forget(_ id: UUID) { sent[id] = sent[id]?.mapValues { Sent(revision: $0.revision, has: nil) } }
 
     /// The owner saw who is new.
     public mutating func markSeen() { for index in members.indices { members[index].isNew = false } }
@@ -119,23 +129,30 @@ public struct GroupState: Codable, Equatable, Identifiable, Sendable {
 
     /// Everything that isn't as it should be. `originals` are the owner's
     /// outings as they were first sent, and every one that was sent before.
-    /// `wrong` are the distances of an outing whose time isn't right.
-    public func tasks(_ originals: [SharedOuting], wrong: [UUID: Set<Double>] = [:]) -> [Task] {
+    /// `wrong` are the distances of an outing whose time isn't right. Unless
+    /// `isAll`, an outing that isn't there may only be unknown right now, so it
+    /// isn't taken back.
+    public func tasks(_ originals: [SharedOuting], wrong: [UUID: Set<Double>] = [:], isAll: Bool = true) -> [Task] {
         guard isIn else { return [] }
         let byID = Dictionary(originals.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
         return others.flatMap { member -> [Task] in
-            let choice = choice(for: member.id), has = sent[member.id] ?? [:]
-            return Set(byID.keys).union(has.keys).compactMap { id -> Task? in
-                let content = byID[id].flatMap { original in
-                    original.day < since ? nil : choice[original.activity].map { original.showing($0, wrong: wrong[id] ?? []) }
-                }
-                let mark = content.map(Self.mark) ?? Self.nothing, known = has[id]
-                if known?.has == mark || (content == nil && known == nil) { return nil }
-                return Task(member: member.id, outing: id, content: content, mark: mark)
-            }
+            let has = isAll ? Array((sent[member.id] ?? [:]).keys) : []
+            return Set(byID.keys).union(has).compactMap { task(for: member.id, $0, byID[$0], wrong: wrong[$0] ?? []) }
         }
         // The newest first, and everything that is taken back before that.
         .sorted { ($0.content == nil ? 0 : 1, $1.content?.day ?? "", $0.outing.uuidString, $0.member.uuidString) < ($1.content == nil ? 0 : 1, $0.content?.day ?? "", $1.outing.uuidString, $1.member.uuidString) }
+    }
+
+    /// What is to be done for one member and outing now. Nil when it's as it
+    /// should be.
+    public func task(for member: UUID, _ outing: UUID, _ original: SharedOuting?, wrong: Set<Double> = []) -> Task? {
+        guard isIn, member != me, self.member(member) != nil else { return nil }
+        let content = original.flatMap { original in
+            original.day < since ? nil : choice(for: member)[original.activity].map { original.showing($0, wrong: wrong) }
+        }
+        let mark = content.map(Self.mark) ?? Self.nothing, known = sent[member]?[outing]
+        if known?.has == mark || (content == nil && known == nil) { return nil }
+        return Task(member: member, outing: outing, content: content, mark: mark)
     }
 
     /// The revision to send something with. Save the state before sending.
@@ -159,6 +176,13 @@ public struct GroupState: Codable, Equatable, Identifiable, Sendable {
         let last = sent[task.member]?[task.outing]?.revision ?? 0
         sent[task.member, default: [:]][task.outing] = Sent(revision: max(last, latest), has: nil)
         return true
+    }
+
+    /// Those of the owner's outings that somebody here has. The others can't see
+    /// the rest, so it doesn't count in this group.
+    public func shared(_ originals: [SharedOuting]) -> [SharedOuting] {
+        let ids = Set(others.flatMap { member in (sent[member.id] ?? [:]).filter { $0.value.has ?? Self.nothing != Self.nothing }.keys })
+        return originals.filter { ids.contains($0.id) }
     }
 
     /// The same for the same content. The name isn't in it: everybody gets that
@@ -218,7 +242,11 @@ public struct GroupState: Codable, Equatable, Identifiable, Sendable {
 /// Keeps one group in its file. Saving happens away from the screen, because
 /// hundreds of outings can come at once.
 public actor GroupKeeper: GroupStore {
+    /// The owner left. Whatever still runs has to stop.
+    public struct Retired: Error {}
+
     public private(set) var state: GroupState
+    private var isRetired = false
     private let file: SavedFile<GroupState>
     private let onChange: @Sendable (GroupState) -> Void
 
@@ -229,9 +257,13 @@ public actor GroupKeeper: GroupStore {
     }
 
     /// Saves a new one, before anything else happens with it.
-    public func save() throws { try file.write(state) }
+    public func save() throws {
+        guard !isRetired else { throw Retired() }
+        try file.write(state)
+    }
 
     public func change<Answer: Sendable>(_ edit: @Sendable (inout GroupState) -> Answer) throws -> Answer {
+        guard !isRetired else { throw Retired() }
         var new = state
         let answer = edit(&new)
         guard new != state else { return answer }
@@ -241,8 +273,12 @@ public actor GroupKeeper: GroupStore {
         return answer
     }
 
-    /// After leaving it.
-    public func remove() { try? FileManager.default.removeItem(at: file.url) }
+    /// Before leaving it. Nothing changes from here on, so what still runs can't
+    /// send more, or bring the file back.
+    public func retire() { isRetired = true }
+
+    /// After leaving it, once its keeper is retired.
+    public static func remove(_ id: UUID, in folder: URL) { try? FileManager.default.removeItem(at: url(id, in: folder)) }
 
     private static func url(_ id: UUID, in folder: URL) -> URL { folder.appending(path: "group-\(id.uuidString).json") }
 

@@ -101,7 +101,7 @@ public struct GroupClient: Sendable {
     }
 
     private struct Group: Decodable {
-        struct Entry: Decodable { let card: Card, host: Bool? }
+        struct Entry: Decodable { let card: Card, host: Bool?, since: String? }
         struct Card: Codable { let version: Int, card: String, key: Data, signature: Data }
         let id: UUID, name: String, isIn: Bool, members: [Entry]?, waiting: [Entry]?
     }
@@ -114,7 +114,7 @@ public struct GroupClient: Sendable {
     /// Asks who is in the group. The host also learns who waits.
     @discardableResult public func refresh(_ store: some GroupStore) async throws(GroupProblem) -> [Waiting] {
         let group = try Self.read(Group.self, try await ask("GET", "/v1/group"))
-        let members = (group.members ?? []).compactMap { entry in card(entry).map { (card: $0, isHost: entry.host == true) } }
+        let members = (group.members ?? []).compactMap { entry in card(entry).map { (card: $0, isHost: entry.host == true, since: entry.since ?? "") } }
         let isRight = try await change(store) { state in
             guard state.id == group.id else { return false }
             state.update(name: HikeFile.cleaned(group.name.replacingOccurrences(of: "\n", with: " "), longest: SharedOuting.longestName) ?? "", isIn: group.isIn, members: members)
@@ -125,7 +125,13 @@ public struct GroupClient: Sendable {
     }
 
     private func change<Answer: Sendable>(_ store: some GroupStore, _ edit: @Sendable (inout GroupState) -> Answer) async throws(GroupProblem) -> Answer {
-        do { return try await store.change(edit) } catch { throw .storage }
+        do { return try await store.change(edit) } catch { throw error is GroupKeeper.Retired ? .removed : .storage }
+    }
+
+    /// Whether this phone is in a certain group, or waits for it. An invite only
+    /// says so, and the server at the group's own address knows.
+    public func isKnown(in id: UUID) async throws(GroupProblem) -> Bool {
+        do { return try Self.read(Group.self, try await ask("GET", "/v1/group")).id == id } catch .removed { return false }
     }
 
     /// For the host: a link for one more person.
@@ -204,38 +210,53 @@ public struct GroupClient: Sendable {
 
     private struct Newer: Decodable { let latest: UInt64 }
 
-    /// Sends what members should have and don't, and takes back the rest.
-    public func send(_ originals: [SharedOuting], wrong: [UUID: Set<Double>] = [:], from store: some GroupStore) async throws(GroupProblem) {
-        // Each round looks again, because the owner can change their mind while
-        // letters go out.
-        var tooLarge: Set<UUID> = [], refused = 0
-        while !Task.isCancelled {
-            let skipped = tooLarge
-            let next = try await change(store) { state -> (task: GroupState.Task, group: UUID, box: Data, name: String, revision: UInt64)? in
-                guard let task = state.tasks(originals, wrong: wrong).first(where: { !skipped.contains($0.outing) }), let member = state.member(task.member) else { return nil }
-                return (task, state.id, member.box, state.member(state.me)?.name ?? "", state.begin(task))
-            }
-            guard let next else { return }
-            guard let box = box(next.task, group: next.group, member: next.box, name: next.name, revision: next.revision) else {
-                tooLarge.insert(next.task.outing)
-                continue
-            }
-            let path = "/v1/boxes/\(next.task.member.uuidString)/\(next.task.outing.uuidString)?revision=\(next.revision)"
-            let answer: (status: Int, body: Data)
-            do { answer = try await link.send("PUT", path, box, seconds: 60) } catch { throw .unreachable }
-            switch answer.status {
-            case 204: try await change(store) { $0.finish(next.task, revision: next.revision) }
-            case 401: throw .removed
-            // They left a moment ago.
-            case 404: try await refresh(store)
-            case 409:
-                let latest = try Self.read(Newer.self, answer.body).latest
-                refused += 1
-                guard refused < 20, try await change(store, { $0.skip(next.task, to: latest) }) else { throw .broken }
-            case 507: throw .full
-            default: throw .broken
+    /// Sends what members should have and don't, and takes back the rest. Unless
+    /// `isAll`, what isn't in `originals` stays as it is.
+    public func send(_ originals: [SharedOuting], wrong: [UUID: Set<Double>] = [:], isAll: Bool = true, from store: some GroupStore) async throws(GroupProblem) {
+        let byID = Dictionary(originals.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+        var tooLarge: Set<UUID> = []
+        // How often the server said no, for a member and for one of their boxes.
+        var missing: [UUID: Int] = [:], refused: [UUID: [UUID: Int]] = [:]
+        while true {
+            let tasks = try await change(store) { $0.tasks(originals, wrong: wrong, isAll: isAll) }
+                .filter { !tooLarge.contains($0.outing) && missing[$0.member] ?? 0 < 2 }
+            if tasks.isEmpty { break }
+            for (member, outing) in tasks.map({ ($0.member, $0.outing) }) where missing[member] ?? 0 < 2 {
+                guard !Task.isCancelled else { return }
+                // Looks again, because the owner can change their mind while
+                // letters go out.
+                let next = try await change(store) { state -> (task: GroupState.Task, group: UUID, box: Data, name: String, revision: UInt64)? in
+                    guard let to = state.member(member), let task = state.task(for: member, outing, byID[outing], wrong: wrong[outing] ?? []) else { return nil }
+                    return (task, state.id, to.box, state.member(state.me)?.name ?? "", state.begin(task))
+                }
+                guard let next else { continue }
+                guard let box = box(next.task, group: next.group, member: next.box, name: next.name, revision: next.revision) else {
+                    tooLarge.insert(outing)
+                    continue
+                }
+                let answer: (status: Int, body: Data)
+                do {
+                    answer = try await link.send("PUT", "/v1/boxes/\(member.uuidString)/\(outing.uuidString)?revision=\(next.revision)", box, seconds: 60)
+                } catch { throw .unreachable }
+                switch answer.status {
+                case 204: try await change(store) { $0.finish(next.task, revision: next.revision) }
+                case 401: throw .removed
+                case 404:
+                    // They left a moment ago, or are back already.
+                    missing[member, default: 0] += 1
+                    try await refresh(store)
+                case 409:
+                    let latest = try Self.read(Newer.self, answer.body).latest
+                    refused[member, default: [:]][outing, default: 0] += 1
+                    guard refused[member]?[outing] ?? 0 < 5, try await change(store, { $0.skip(next.task, to: latest) }) else { throw .broken }
+                case 507: throw .full
+                default: throw .broken
+                }
             }
         }
+        // The others got theirs.
+        let gone = Set(missing.filter { $0.value > 1 }.keys)
+        if try await change(store, { state in state.others.contains { gone.contains($0.id) } }) { throw .broken }
     }
 
     /// The whole outing if it fits, or else less of it. Nil when even that is too
@@ -261,11 +282,13 @@ public struct GroupClient: Sendable {
     }
 
     /// Everything: who is there, what came, and what is to go.
-    @discardableResult public func sync(_ originals: [SharedOuting], wrong: [UUID: Set<Double>] = [:], with store: some GroupStore) async throws(GroupProblem) -> [Waiting] {
+    @discardableResult public func sync(
+        _ originals: [SharedOuting], wrong: [UUID: Set<Double>] = [:], isAll: Bool = true, with store: some GroupStore
+    ) async throws(GroupProblem) -> [Waiting] {
         let waiting = try await refresh(store)
         guard try await change(store, { $0.isIn }) else { return waiting }
         try await receive(store)
-        try await send(originals, wrong: wrong, from: store)
+        try await send(originals, wrong: wrong, isAll: isAll, from: store)
         return waiting
     }
 }

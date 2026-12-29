@@ -61,6 +61,15 @@ public struct SharedOuting: Codable, Equatable, Identifiable, Sendable {
         fileprivate var times: String
     }
 
+    /// Which one it is on this phone. An id alone isn't enough, because its
+    /// sender chose it: two people could send the same one.
+    public struct Key: Codable, Hashable, Sendable {
+        public let person: UUID
+        public let outing: UUID
+
+        public init(person: UUID, outing: UUID) { (self.person, self.outing) = (person, outing) }
+    }
+
     /// Goes up when an older app would read a file wrong.
     static let currentVersion = 1
 
@@ -69,6 +78,7 @@ public struct SharedOuting: Codable, Equatable, Identifiable, Sendable {
     /// the old one.
     public let id: UUID
     public internal(set) var by: Person
+    public var key: Key { Key(person: by.id, outing: id) }
     public let activity: Activity
     /// Such as "2026-10-04", where it was. Never the time of day.
     public let day: String

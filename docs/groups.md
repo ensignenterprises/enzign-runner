@@ -86,7 +86,10 @@ address is a tailcat address.
    ```
 
 4. The answer is `{"group": "…", "address": "…", "isIn": false}`. The phone keeps the
-   group's id and address. It refuses to join a second group with the same id.
+   group's id and address. When it is in a group with that id already, someone may have
+   made an invite that only claims to be for it. So the phone goes on only when the
+   address is the one it knows, and `GET /v1/group` there answers to the new tunnel key.
+   Until then it keeps the old key.
 5. Until `GET /v1/group` at the group's address says `isIn`, the host hasn't let them
    in.
 
@@ -147,6 +150,15 @@ making the two the same, so an old wish is never sent again after a newer one.
    lying or broken, and the phone stops there and says so. Otherwise it saves `latest`
    as the last one and starts over at step 1.
 
+The server forgets everything from and for someone who leaves. When a member's `since`
+isn't what it was, they left and came back, and the phone notes that nobody knows what
+they have. When its owner's own `since` changed, that goes for every member.
+
+An outing that is only missing for the moment isn't taken back, such as before the
+phone has read all runs, or while it can't read what it sent before. What a group gets
+of a run is also what every friend gets a part of from then on, under every id the run
+has on the phone.
+
 A person's keys never leave their phone, so a new phone is a new person, and nobody has
 two phones that count apart.
 
@@ -196,6 +208,6 @@ A change that worked gives 204. Otherwise:
 | 400 | The request makes no sense |
 | 401 | Nobody here has this tunnel key, such as after being removed |
 | 403 | Not allowed, or not in yet |
-| 404 | There is no such member |
+| 404 | There is no such member. The phone asks who is in the group, and tries once more |
 | 409 | For a box, `{"latest": N}`. Otherwise the host can't be removed, or three invites are open already |
 | 413, 507 | The box is too large, or there is no room for more |
