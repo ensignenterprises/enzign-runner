@@ -25,6 +25,8 @@ const (
 	// largest is over the size of one part of the boxes, with the Base64 around it.
 	largest    = 4 << 20
 	maxAddress = 4096
+	// quiet is how long a tunnel stays open without a request.
+	quiet = 30 * time.Second
 )
 
 // NewKey makes a tunnel key. Keep it in the phone's secure storage.
@@ -80,16 +82,25 @@ func parseAddress(address string, isTest bool) (tailcat.Addr, error) {
 	return addr, nil
 }
 
-// Link is a tunnel to one address. It opens with the first request.
+// Link is a tunnel to one address. It opens with a request, and closes when there
+// was none for a while. An open one costs battery, and is of no use after the phone
+// slept or the server restarted: the first request would wait until it times out.
 type Link struct {
-	addr tailcat.Addr
-	key  key.NodePrivate
-	life context.Context
-	stop context.CancelFunc
+	addr  tailcat.Addr
+	key   key.NodePrivate
+	life  context.Context
+	stop  context.CancelFunc
+	quiet time.Duration
 
 	mu     sync.Mutex
 	client *tailcat.Client
 	web    *http.Client
+	// busy counts the requests that wait for an answer.
+	busy int
+	// last is when the newest one ended, by the clock on the wall. Go's other
+	// clock stands still while the phone sleeps.
+	last time.Time
+	rest *time.Timer
 }
 
 // Open makes a link. Nothing is sent yet.
@@ -104,7 +115,7 @@ func open(address, secret string, isTest bool) (*Link, error) {
 	if err != nil {
 		return nil, err
 	}
-	l := &Link{addr: addr, key: k}
+	l := &Link{addr: addr, key: k, quiet: quiet}
 	l.life, l.stop = context.WithCancel(context.Background())
 	return l, nil
 }
@@ -127,10 +138,11 @@ func (l *Link) Send(method, path string, body []byte, seconds int) (*Answer, err
 	if err != nil {
 		return nil, fmt.Errorf("phone: %w", err)
 	}
-	web, client, err := l.current()
+	web, client, err := l.begin()
 	if err != nil {
 		return nil, err
 	}
+	defer l.end()
 	response, err := web.Do(request)
 	if err != nil {
 		// A server that restarted doesn't know this tunnel anymore, and a client
@@ -149,12 +161,17 @@ func (l *Link) Send(method, path string, body []byte, seconds int) (*Answer, err
 	return &Answer{Status: response.StatusCode, Body: answer}, nil
 }
 
-func (l *Link) current() (*http.Client, *tailcat.Client, error) {
+func wall() time.Time { return time.Now().Round(0) }
+
+// begin gives the open tunnel, or a new one. Call end afterwards.
+func (l *Link) begin() (*http.Client, *tailcat.Client, error) {
+	l.closeQuiet()
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	if l.life.Err() != nil {
 		return nil, nil, errors.New("phone: the link is closed")
 	}
+	l.busy++
 	if l.client == nil {
 		client := &tailcat.Client{Server: l.addr, Key: l.key, Logf: logger.Discard}
 		l.client = client
@@ -170,10 +187,39 @@ func (l *Link) current() (*http.Client, *tailcat.Client, error) {
 	return l.web, l.client, nil
 }
 
-func (l *Link) renew(failed *tailcat.Client) {
+func (l *Link) end() {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	l.busy--
+	l.last = wall()
+	if l.busy > 0 || l.life.Err() != nil {
+		return
+	}
+	// A little later, because the two clocks don't run exactly alike.
+	pause := l.quiet + l.quiet/10
+	if l.rest == nil {
+		l.rest = time.AfterFunc(pause, l.closeQuiet)
+	} else {
+		l.rest.Reset(pause)
+	}
+}
+
+// closeQuiet closes a tunnel that nobody used for a while. A clock that was set
+// back says nothing, so it closes then, too.
+func (l *Link) closeQuiet() {
+	l.drop(func() bool {
+		pause := wall().Sub(l.last)
+		return l.busy == 0 && (pause >= l.quiet || pause < 0)
+	})
+}
+
+func (l *Link) renew(failed *tailcat.Client) { l.drop(func() bool { return l.client == failed }) }
+
+// drop closes the tunnel if it should, so the next request opens a new one.
+func (l *Link) drop(should func() bool) {
 	l.mu.Lock()
 	client, web := l.client, l.web
-	if client == nil || client != failed {
+	if client == nil || !should() {
 		l.mu.Unlock()
 		return
 	}
@@ -187,11 +233,9 @@ func (l *Link) renew(failed *tailcat.Client) {
 func (l *Link) Close() {
 	l.stop()
 	l.mu.Lock()
-	client, web := l.client, l.web
-	l.client, l.web = nil, nil
-	l.mu.Unlock()
-	if client != nil {
-		web.CloseIdleConnections()
-		_ = client.Close()
+	if l.rest != nil {
+		l.rest.Stop()
 	}
+	l.mu.Unlock()
+	l.drop(func() bool { return true })
 }
