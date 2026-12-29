@@ -166,7 +166,8 @@ struct TrailView: View {
                 HStack {
                     SectionWord(icon: "trophy", word: "Best times")
                     Spacer(minLength: 8)
-                    let shared = withFlyover(theirs)
+                    // More would only hide each other.
+                    let shared = Array(friends.book.flyovers(on: trail.id, and: groups.outings).prefix(4))
                     if !shared.isEmpty, shared.count > 1 || best != nil {
                         MapToggle(icon: "play", label: "Fly together") {
                             Task { flyover = await history.flyover(on: trail, shared, with: best, me: friends.book.me) }
@@ -189,11 +190,6 @@ struct TrailView: View {
                 }
             }
         }
-    }
-
-    /// The fastest ones who shared their flyover. More would only hide each other.
-    private func withFlyover(_ times: [FriendBook.Time]) -> [SharedOuting] {
-        Array(times.compactMap { friends.book.outing($0.outing) ?? groups.outing($0.outing) }.filter(\.hasFlyover).prefix(4))
     }
 
     private func friend(_ time: FriendBook.Time, rank: Int) -> some View {

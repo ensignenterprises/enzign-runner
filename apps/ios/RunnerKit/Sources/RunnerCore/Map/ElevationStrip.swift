@@ -38,6 +38,8 @@ public struct ElevationStrip: Equatable, Sendable {
     /// Heights at some times. It ends early when `duration` is longer.
     init?(_ heights: [(time: Double, height: Double)], over duration: Double) {
         guard heights.count > 1, duration > 0, let low = heights.map(\.height).min(), let high = heights.map(\.height).max() else { return nil }
-        lines = [heights.map { Point(x: min(1, max(0, $0.time / duration)), y: high > low ? (high - $0.height) / (high - low) : 0.5) }]
+        // More points than this don't show on a phone.
+        let step = max(1, heights.count / 300), shown = stride(from: 0, to: heights.count - 1, by: step).map { heights[$0] } + [heights[heights.count - 1]]
+        lines = [shown.map { Point(x: min(1, max(0, $0.time / duration)), y: high > low ? (high - $0.height) / (high - low) : 0.5) }]
     }
 }

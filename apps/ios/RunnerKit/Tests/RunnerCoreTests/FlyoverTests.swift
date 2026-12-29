@@ -56,6 +56,26 @@ private func steps(_ way: [(to: Double, speed: Double)], from start: Double = 60
         #expect(flyover.positions(at: 5000).allSatisfy { $0.behind == nil } && flyover.positions(at: 5000)[0].isDone)
     }
 
+    /// They start at the two ends, and are as far as each other in the middle.
+    @Test func whoComesTowardsYouIsNotBehind() throws {
+        let up = steps([(2940, 1)]), down = steps([(60, 0.5)], from: 2940)
+        let flyover = try #require(Flyover(on: trail(), [(theo, false, up), (maya, false, down)]))
+        #expect(stride(from: 0.0, through: 5760, by: 60).allSatisfy { flyover.positions(at: $0).allSatisfy { $0.behind == nil } })
+        // Around a loop in both directions, from the same start.
+        let loop = trail(isLoop: true), length = try #require(loop.places.last?.distance)
+        let right = (0...100).map { (meters: Double($0) * length / 100, time: Double($0) * 40) }
+        let both = try #require(Flyover(on: loop, [(theo, false, [right]), (maya, false, [right.map { (length - $0.meters, $0.time * 1.3) }])]))
+        #expect(stride(from: 0.0, through: 5200, by: 40).allSatisfy { both.positions(at: $0).allSatisfy { $0.behind == nil } })
+    }
+
+    /// One looks at the view from a bit further up.
+    @Test func turningAroundAtAnotherTreeIsFine() throws {
+        let flyover = try #require(Flyover(on: trail(), [(theo, false, steps([(2900, 1), (60, 1)])), (maya, false, steps([(2940, 0.9), (60, 0.9)]))]))
+        for time in stride(from: 100.0, through: 6000, by: 50) {
+            #expect((flyover.positions(at: time)[1].behind ?? 0) > 5, "\(time)")
+        }
+    }
+
     /// GPS moves someone who has lunch.
     @Test func aRestIsNoWay() throws {
         let still = steps([(1500, 1)]), lunch = (1...60).map { (meters: 1500 + ($0.isMultiple(of: 2) ? 12.0 : -12.0), time: 1440 + Double($0) * 30) }
@@ -86,6 +106,10 @@ private func steps(_ way: [(to: Double, speed: Double)], from start: Double = 60
         let flyover = try #require(Flyover(on: one, [(theo, false, parts), (maya, false, [])]))
         #expect(flyover.flyers.count == 1 && flyover.duration == 2380)
         #expect(abs(north(flyover.positions(at: 939)[0]) - 999) < 2 && abs(north(flyover.positions(at: 941)[0]) - 1501) < 2)
+        // A file that says how long the rest took doesn't make anyone walk there.
+        let late = [parts[0], parts[1].map { ($0.0, $0.1 + 500) }]
+        let same = try #require(Flyover(on: one, [(theo, false, late)]))
+        #expect(same.duration == 2380 && same.positions(at: 941) == flyover.positions(at: 941) && same.positions(at: 2000) == flyover.positions(at: 2000))
         // Someone's file says more than the trail has.
         let far = try #require(Flyover(on: one, [(theo, false, [[(0, 0), (4400, 1000)]])]))
         #expect(abs(north(far.positions(at: 1000)[0]) - 3000) < 1 && far.positions(at: -5).count == 1 && far.positions(at: 1e9).count == 1)
@@ -128,6 +152,46 @@ private func steps(_ way: [(to: Double, speed: Double)], from start: Double = 60
         let start = try #require(flyover.positions(at: 0).first), first = try #require(sent.route.first?.first?.place)
         #expect(start.place.meters(toLatitude: first.latitude, longitude: first.longitude) < 5 && start.behind == nil)
         #expect(Flyover(sent.showing(ShareChoice(map: true))) == nil && Flyover(sent.showing(ShareChoice())) == nil)
+    }
+
+    /// As long as a friend's file can be.
+    @Test func aHugeRunOpensAtOnce() throws {
+        let recording = CourseRun(course: .loop).recording()
+        let sent = try #require(SharedOuting.make(recording, RunAnalysis(recording), choice: ShareChoice(flyover: true), by: theo, id: UUID(), key: PrivacyKey(value: 7)))
+        var huge = try #require(JSONSerialization.jsonObject(with: JSONEncoder().encode(sent)) as? [String: Any])
+        huge["lines"] = (0..<10).map { line in
+            let numbers = Array(0..<20_000)
+            return [
+                "line": Polyline.packed(numbers.map { RouteTrack.Place(latitude: 30 + Double(line) * 0.3 + Double($0) * 0.00001, longitude: -40) }),
+                "times": Polyline.packed(numbers.map { line * 25_000 + $0 }), "heights": Polyline.packed(numbers.map { $0 % 1000 }),
+            ]
+        }
+        let run = try JSONDecoder().decode(SharedOuting.self, from: JSONSerialization.data(withJSONObject: huge))
+        #expect(run.route.count == 10 && run.route[9].count == 20_000)
+        let start = ContinuousClock.now, flyover = try #require(Flyover(run))
+        for time in 0..<1000 { #expect(flyover.positions(at: Double(time) * 190).count == 1) }
+        #expect(ContinuousClock.now - start < .seconds(15))
+        #expect(flyover.duration == 199_990 && (flyover.strip?.lines[0].count ?? 0) <= 310)
+    }
+
+    /// The fastest hike has no flyover, and the one before that has.
+    @Test func takesTheBestThatFlies() throws {
+        let course = SyntheticCourse(corners: [(0, 0), (3000, 0)], hills: [(200, 2800, 0.1)])
+        let ridge = Trail(id: "us/x/a", name: "Ridge", area: nil, isLoop: false, climb: 260, descent: 0, level: .hard, line: course.corners.map {
+            RouteTrack.Place(latitude: 30 + $0.north / 111_195, longitude: -40 + $0.east / (111_195 * cos(30 * Double.pi / 180)))
+        })
+        func hike(_ speed: Double, by person: SharedOuting.Person, _ choice: ShareChoice) throws -> SharedOuting {
+            let recording = CourseRun(course: course, speed: speed, activity: .hike).recording()
+            return try #require(SharedOuting.make(recording, RunAnalysis(recording), choice: choice, by: person, id: UUID(), trail: ridge, key: PrivacyKey(value: 7)))
+        }
+        let fast = try hike(1.4, by: theo, ShareChoice(map: true)), slow = try hike(1, by: theo, .usual(.hike)), hers = try hike(1.2, by: maya, .usual(.hike))
+        var book = FriendBook()
+        for one in [fast, slow, hers] {
+            let isAdded = book.add(one)
+            #expect(isAdded)
+        }
+        #expect(book.times(on: ridge.id).map(\.outing) == [fast.key, hers.key])
+        #expect(book.flyovers(on: ridge.id) == [hers, slow] && book.flyovers(on: ridge.id, and: [hers]) == [hers, slow] && book.flyovers(on: "other").isEmpty)
     }
 
     @Test func theCameraSeesEverybody() throws {

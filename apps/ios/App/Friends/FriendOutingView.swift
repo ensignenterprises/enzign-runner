@@ -34,6 +34,11 @@ struct FriendOutingView: View {
         .navigationBarTitleDisplayMode(.inline)
     }
 
+    /// What the flyover and the own time are made of.
+    private struct Sources: Equatable {
+        let outing: SharedOuting, compared: Int
+    }
+
     private var outing: SharedOuting? {
         if let group { return groups.group(group)?.outings.first { $0.key == id } }
         return friends.book.outing(id) ?? groups.outing(id)
@@ -75,12 +80,16 @@ struct FriendOutingView: View {
         .fullScreenCover(isPresented: $isFlying) { [flyover] in
             if let flyover { FlyoverView(flyover, of: outing.activity, format: format) }
         }
-        .task(id: hikes.trails.count) {
+        .task(id: Sources(outing: outing, compared: hikes.trails.count)) {
+            // Its sender can take the flyover back at any time.
+            if !outing.hasFlyover { (flyover, isFlying) = (nil, false) }
             if let trail = outing.trail {
                 mine = await history.bestTime(on: trail, by: hikes)
-                flyover = await history.flyover(on: trail, [outing], with: mine, me: friends.book.me)
+                let new = await history.flyover(on: trail, [outing], with: mine, me: friends.book.me)
+                if !Task.isCancelled { flyover = new }
             } else {
-                flyover = Flyover(outing)
+                let new = await Flyover.make(outing)
+                if !Task.isCancelled { (mine, flyover) = (nil, new) }
             }
         }
     }

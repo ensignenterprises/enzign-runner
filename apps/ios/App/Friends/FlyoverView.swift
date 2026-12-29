@@ -158,6 +158,15 @@ extension HistoryModel {
             let slower = shared.count > 1 ? shared.firstIndex { $0.trailTime ?? .infinity > mine.seconds } : nil
             hikes.insert((me, true, steps), at: slower ?? hikes.count)
         }
-        return Flyover(on: trail, hikes)
+        return await Flyover.make(on: trail, hikes)
     }
+}
+
+/// Away from the screen, because a friend's file can be long.
+extension Flyover {
+    nonisolated static func make(
+        on trail: Trail, _ hikes: [(person: SharedOuting.Person, isMe: Bool, steps: [[(meters: Double, time: Double)]])]
+    ) async -> Flyover? { Flyover(on: trail, hikes) }
+
+    nonisolated static func make(_ run: SharedOuting) async -> Flyover? { Flyover(run) }
 }

@@ -43,19 +43,23 @@ public struct Flyover: Sendable {
     public init?(on trail: Trail, _ hikes: [(person: SharedOuting.Person, isMe: Bool, steps: [[(meters: Double, time: Double)]])]) {
         guard let length = trail.places.last?.distance, length > 0 else { return nil }
         let flyers = hikes.compactMap { Flyer($0.person, isMe: $0.isMe, $0.steps, length: length, isLoop: trail.isLoop) }
-        let heights = trail.heights
-        self.init(way: [trail.places], length: length, isLoop: trail.isLoop, flyers) { meters in
-            guard heights.count > 1 else { return nil }
-            let at = min(max(meters / length, 0), 1) * Double(heights.count - 1), low = min(Int(at), heights.count - 2)
-            return heights[low] + (heights[low + 1] - heights[low]) * (at - Double(low))
+        var heights: [(time: Double, height: Double)] = []
+        if let first = flyers.first, trail.heights.count > 1 {
+            heights = zip(first.times, first.meters).map { time, meters in
+                let at = Self.lap(meters, length, trail.isLoop) / length * Double(trail.heights.count - 1), low = min(Int(at), trail.heights.count - 2)
+                return (time, trail.heights[low] + (trail.heights[low + 1] - trail.heights[low]) * (at - Double(low)))
+            }
         }
+        self.init(way: [trail.places], length: length, isLoop: trail.isLoop, flyers, heights: heights)
     }
 
     /// One run alone. Nil without a flyover in it.
     public init?(_ run: SharedOuting) {
-        var way: [[RouteTrack.Place]] = [], steps: [[(meters: Double, time: Double)]] = [], heights: [(meters: Double, height: Double)] = [], before = 0.0
+        var way: [[RouteTrack.Place]] = [], steps: [[(meters: Double, time: Double)]] = [], heights: [(time: Double, height: Double)] = [], before = 0.0
+        // When the line begins, on the clock of the flyover.
+        var began = 0.0
         for line in run.route {
-            guard let first = line.first else { continue }
+            guard let first = line.first, let start = first.time, let end = line.last?.time else { return nil }
             var places: [RouteTrack.Place] = [], last = first.place, part: [(meters: Double, time: Double)] = []
             for moment in line {
                 guard let time = moment.time else { return nil }
@@ -64,24 +68,20 @@ public struct Flyover: Sendable {
                 last.distance = before
                 places.append(last)
                 part.append((before, time))
-                if let height = moment.height { heights.append((before, height)) }
+                if let height = moment.height { heights.append((began + time - start, height)) }
             }
+            began += end - start
             way.append(places)
             steps.append(part)
         }
         guard before > 0, let flyer = Flyer(run.by, isMe: false, steps, length: before, isLoop: false) else { return nil }
-        self.init(way: way, length: before, isLoop: false, [flyer]) { meters in
-            guard let next = heights.firstIndex(where: { $0.meters >= meters }) else { return heights.last?.height }
-            return heights[next].height
-        }
+        self.init(way: way, length: before, isLoop: false, [flyer], heights: heights)
     }
 
-    private init?(way: [[RouteTrack.Place]], length: Double, isLoop: Bool, _ flyers: [Flyer], height: (Double) -> Double?) {
-        guard let first = flyers.first, let duration = flyers.map(\.seconds).max() else { return nil }
+    private init?(way: [[RouteTrack.Place]], length: Double, isLoop: Bool, _ flyers: [Flyer], heights: [(time: Double, height: Double)]) {
+        guard let duration = flyers.map(\.seconds).max() else { return nil }
         (self.way, self.length, self.isLoop, self.flyers, self.duration) = (way, length, isLoop, flyers, duration)
-        strip = ElevationStrip(
-            zip(first.times, first.meters).compactMap { time, meters in height(Self.lap(meters, length, isLoop)).map { (time, $0) } }, over: duration
-        )
+        strip = ElevationStrip(heights, over: duration)
     }
 
     // MARK: At a moment
@@ -110,7 +110,9 @@ public struct Flyover: Sendable {
 
     private func behind(_ flyer: Flyer, _ front: Flyer, at time: Double) -> Double? {
         // Someone who is done stays as far behind as they were.
-        let time = min(time, flyer.seconds), then = front.time(at: flyer.come(at: time))
+        let time = min(time, flyer.seconds), come = flyer.come(at: time), then = front.time(at: come)
+        // Two who come from the two ends meet in the middle, and nobody is behind.
+        guard flyer.direction(at: come) * front.direction(at: come) >= 0 else { return nil }
         var apart = abs(flyer.meters(at: time) - front.meters(at: then))
         if isLoop {
             apart = apart.truncatingRemainder(dividingBy: length)
@@ -144,6 +146,7 @@ extension Flyover.Flyer {
     fileprivate init?(_ person: SharedOuting.Person, isMe: Bool, _ parts: [[(meters: Double, time: Double)]], length: Double, isLoop: Bool) {
         var times: [Double] = [], meters: [Double] = [], come: [Double] = [], before = 0.0
         for part in parts where part.count > 1 {
+            guard zip(part, part.dropFirst()).allSatisfy({ $0.time <= $1.time }) else { return nil }
             var far = [part[0].meters]
             for step in part.dropFirst() {
                 let last = far[far.count - 1]
@@ -155,13 +158,16 @@ extension Flyover.Flyer {
                 let moved = (step.meters - last).truncatingRemainder(dividingBy: length)
                 far.append(last + (moved > length / 2 ? moved - length : moved < -length / 2 ? moved + length : moved))
             }
-            times += part.map(\.time)
+            // What is left out takes no time, whatever the file says. Nobody knows
+            // where they were then.
+            let began = times.last ?? 0
+            times += part.map { began + $0.time - part[0].time }
             meters += far
             come += Self.come(far).map { $0 + before }
             before = come[come.count - 1]
         }
-        guard let first = times.first, let last = times.last, last - first >= 1, zip(times, times.dropFirst()).allSatisfy({ $0 <= $1 }) else { return nil }
-        self.init(person: person, isMe: isMe, seconds: last - first, times: times.map { $0 - first }, meters: meters, come: come)
+        guard let seconds = times.last, seconds >= 1 else { return nil }
+        self.init(person: person, isMe: isMe, seconds: seconds, times: times, meters: meters, come: come)
     }
 
     /// Meters that GPS moves someone who only waits, or walks around at the top.
@@ -186,6 +192,13 @@ extension Flyover.Flyer {
             }
             return before + furthest
         }
+    }
+
+    /// 1 towards the far end of the way, -1 back, and 0 where they turned around.
+    /// Not everybody does that at the same tree.
+    fileprivate func direction(at far: Double) -> Double {
+        let reach = 100.0, moved = meters(at: time(at: far + reach)) - meters(at: time(at: max(0, far - reach)))
+        return abs(moved) < reach * 0.9 ? 0 : moved > 0 ? 1 : -1
     }
 
     fileprivate func meters(at time: Double) -> Double { Self.value(of: meters, where: times, reach: time) }
