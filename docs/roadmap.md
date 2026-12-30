@@ -25,7 +25,8 @@
 - [x] The weather at a trail by day and hour, with storm warnings
 - [x] A page about hiking: a search, past hikes with the names of their trails, favorites and what is nearby
 - [x] Add a hike in the app, by tapping paths or from a recording, and send it to a friend or to everyone
-- [ ] More states than Montana and New Hampshire
+- [x] Colorado, with its well-known hikes over several trails
+- [ ] More states than Montana, New Hampshire and Colorado
 - [ ] Follow a trail, with the distance and climb left and an alert for a wrong turn
 - [ ] Plan a route, and import or export one as GPX
 

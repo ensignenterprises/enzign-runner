@@ -9,8 +9,10 @@ import tempfile
 import time
 import unittest
 import unittest.mock
+import urllib.error
 
 import build
+import draw
 import hikes
 import publish
 import trails
@@ -189,6 +191,9 @@ class Measuring(unittest.TestCase):
         self.assertLess(entry["heights"][0], entry["heights"][-1])
         self.assertEqual(entry["level"], 2)
         self.assertEqual(trails.described(("w1", "Slope Trail", {"alpine_hiking"}, line, []), Slope(), areas)["level"], 3)
+        # Not too long for the list, and with enough heights to show its mountains.
+        far = trails.described(("w1", "Long Trail", set(), [place(0, 0), place(200_000, 0)], []), Slope(), areas)
+        self.assertEqual((far["meters"], len(far["heights"])), (200_000, 200))
         self.assertIsNone(trails.described(("w1", "Short", set(), [place(0, 0), place(100, 0)], []), Slope(), areas))
 
     def test_a_park_that_crosses_the_state_line_is_closed(self):
@@ -224,11 +229,11 @@ class Hikes(unittest.TestCase):
     def entries(self):
         return self.build()[:2]
 
-    def build(self, mapped=()):
+    def build(self, mapped=(), scales=None):
         class Flat:
             def at(self, place):
                 return 100
-        return hikes.entries(self.folder, "us/x", self.paths, self.links, Flat(), trails.Areas({}, {}, []), mapped)
+        return hikes.entries(self.folder, "us/x", self.paths, self.links, Flat(), trails.Areas({}, {}, []), mapped, scales)
 
     def test_follows_mapped_paths_and_not_the_points_given(self):
         # Up to 40 m off, as a recording would be.
@@ -306,6 +311,116 @@ class Hikes(unittest.TestCase):
 
     def test_the_hikes_in_the_repo_are_fine(self):
         self.assertEqual(hikes.main(), 0)
+
+
+    def test_a_scramble_is_never_easy(self):
+        ways = {1: way(10, (0, 0, 1), (1000, 0, 2), sac_scale="alpine_hiking"), 2: way(20, (1000, 0, 2), (2000, 0, 3))}
+        self.paths = self.links = trails.network(ways)
+        for line, level in [([(0, 0), (1500, 0)], 3), ([(1000, 0), (2000, 0)], 1)]:
+            self.write(line)
+            self.assertEqual(self.build(scales=trails.scales(ways))[0][0]["level"], level)
+
+
+class Drawing(unittest.TestCase):
+    """A square with a lake, a road along its south side, and a summit off it."""
+
+    def setUp(self):
+        ways = {
+            1: way(10, (0, 0, 1), (1000, 0, 2), name="South Trail"), 2: way(20, (1000, 0, 2), (1000, 1000, 3), name="East Trail"),
+            3: way(30, (1000, 1000, 3), (0, 1000, 4), name="North Trail"), 4: way(40, (0, 1000, 4), (0, 0, 1), name="West Trail"),
+            5: way(50, (1000, 1000, 3), (1500, 1500), (2000, 1600), name="Summit Trail", sac_scale="alpine_hiking"),
+            6: way(60, (-900, -10), (0, -10), (1000, -10), highway="residential", name="South Street"), 7: way(70, (0, 0, 1), (0, -10, 61)),
+        }
+        self.atlas = draw.Atlas(ways, {})
+        spot = lambda *at: [place(*at)]
+        self.places = [("trailhead", "Square", spot(5, 5)), ("lake", "Round Lake", spot(1100, 1000) + spot(1020, 1000)),
+                       ("lake", "Round Lake", spot(90_000, 0)), ("peak", "Big Peak", spot(2010, 1600)), ("peak", "Far Peak", spot(2000, 2000)),
+                       ("trail", "North Trail", spot(500, 1000)), ("trail", "West Trail", spot(0, 500))]
+
+    def draw(self, *stops, **more):
+        class Flat:
+            def at(self, place):
+                return 100
+        spots = draw.chosen(self.places, stops)
+        return draw.drawn(self.atlas, {"name": "Big Hike", "stops": stops} | more, spots, Flat(), trails.Areas({}, {}, []))
+
+    def test_combines_trails_and_finds_them_again(self):
+        feature, entry, along, warnings = self.draw("Square", "trail: West Trail", "lake: Round Lake", "Big Peak", miles=2.0)
+        self.assertEqual(([name for name, _ in along], warnings), (["West Trail", "North Trail", "Summit Trail"], []))
+        self.assertAlmostEqual(entry["meters"], 2000 + 707 + 510, delta=5)
+        self.assertEqual(entry["level"], 3)
+        # What build.py makes of the file.
+        with tempfile.TemporaryDirectory() as folder:
+            file = pathlib.Path(folder) / "big-hike.geojson"
+            file.write_text(draw.written(feature))
+            (again,), problems, _ = hikes.entries(file.parent, "us/x", self.atlas.paths, self.atlas.links, unittest.mock.Mock(at=lambda _: 100),
+                                                  trails.Areas({}, {}, []))
+        self.assertEqual((problems, again["line"]), ([], entry["line"]))
+
+    def test_a_loop_comes_back_to_its_start(self):
+        _, entry, along, _ = self.draw("Square", "trail: West Trail", "Round Lake", "Square")
+        self.assertTrue(entry["loop"])
+        self.assertAlmostEqual(entry["meters"], 4000, delta=5)
+
+    def test_never_goes_to_a_summit_without_a_path(self):
+        with self.assertRaisesRegex(ValueError, "no mapped path comes close to Far Peak"):
+            self.draw("Square", "Far Peak")
+
+    def test_says_what_looks_wrong(self):
+        self.assertIn("instead of 5", self.draw("Square", "Round Lake", miles=5)[3][0])
+        self.assertEqual(self.draw("trail: West Trail", "Square", "trail: West Trail", name="Out and Back")[3], [])
+        self.assertIn("the list already has it as 'Summit Trail'", self.draw("Round Lake", "Big Peak")[3])
+        with self.assertRaisesRegex(ValueError, "nothing is called 'Nowhere'"):
+            self.draw("Square", "Nowhere")
+        with self.assertRaisesRegex(ValueError, "is none of"):
+            self.draw("Square", "hill: Big Peak")
+
+    def test_reads_places_with_all_their_names(self):
+        lines = ["n1 v1 Tnatural=peak,name=Big%20%Peak,alt_name=Old%20%Peak;Bigger x1.0 y2.0", "n2 v1 Tshop=yes,name=Shop x1.0 y2.0",
+                 "n3 v1 Tmountain_pass=yes,name=High%20%Pass x1.0 y2.0", "w5 v1 T Nn1x1.0y2.0,n2x1.5y2.0", "r7 v1 Tnatural=water,name=Lake Mw5@outer"]
+        self.assertEqual(sorted((kind, name, len(outline)) for kind, name, outline in draw.read_places(lines)),
+                         [("lake", "Lake", 2), ("pass", "High Pass", 1), ("peak", "Big Peak", 1), ("peak", "Bigger", 1), ("peak", "Old Peak", 1)])
+
+    def test_finds_where_a_trail_starts(self):
+        lines = ["w1 v1 Thighway=path,name=Creek%20%Trail Nn1x0.0y0.0,n2x0.01y0.0", "w2 v1 Thighway=path,name=Creek%20%Trail Nn2x0.01y0.0,n3x0.02y0.0",
+                 "w3 v1 Thighway=service Nn8x0.0y0.0005,n9x-0.01y0.0005", "w4 v1 Thighway=track Nn6x0.01y0.0,n7x0.01y0.01"]
+        found = list(draw.read_trails(lambda: lines))
+        self.assertEqual([one for one in found if one[0] == "start"], [("start", "Creek Trail", [(0.0, 0.0)])])
+        self.assertEqual([name for kind, name, _ in found if kind == "trail"], ["Creek Trail"])
+
+
+class Downloading(unittest.TestCase):
+    def setUp(self):
+        for name in ("time.sleep", "build.addresses"):
+            patch = unittest.mock.patch(name)
+            patch.start()
+            self.addCleanup(patch.stop)
+        self.errors = io.StringIO()
+        self.enterContext(contextlib.redirect_stderr(self.errors))
+
+    def test_tries_again_when_the_host_is_away(self):
+        work = unittest.mock.Mock(side_effect=[urllib.error.URLError("refused"), urllib.error.HTTPError("", 503, "busy", {}, None), "file"])
+        self.assertEqual(build.patiently(work, "https://x.org/a"), "file")
+        self.assertEqual(self.errors.getvalue().count("Trying again"), 2)
+
+    def test_gives_up_in_the_end_and_at_once_when_it_is_not_there(self):
+        away = unittest.mock.Mock(side_effect=urllib.error.URLError("refused"))
+        with self.assertRaises(urllib.error.URLError):
+            build.patiently(away, "https://x.org/a")
+        self.assertEqual(away.call_count, len(build.WAITS) + 1)
+        gone = unittest.mock.Mock(side_effect=urllib.error.HTTPError("", 404, "gone", {}, None))
+        with self.assertRaises(urllib.error.HTTPError):
+            build.patiently(gone, "https://x.org/a")
+        self.assertEqual(gone.call_count, 1)
+
+    def test_a_download_that_was_cut_off_is_not_kept(self):
+        def answer(size):
+            response = unittest.mock.MagicMock(headers={"Content-Length": "4"})
+            response.__enter__.return_value = response
+            response.read.side_effect = [b"abcd"[:size], b""]
+            return response
+        with tempfile.TemporaryDirectory() as folder, unittest.mock.patch("build.ask", side_effect=[answer(2), answer(4)]):
+            self.assertEqual(build.fetch("https://x.org/a", pathlib.Path(folder) / "a").read_bytes(), b"abcd")
 
 
 class Publishing(unittest.TestCase):

@@ -27,8 +27,6 @@ SNOWMOBILE_NAME = re.compile(r"^(snowmobile|corridor \d|(primary|secondary) \d|s
 SKI_NAME = re.compile(r"\b(ski|skiing|xc|x-c|nordic|snowshoe)\b", re.I)
 
 SHORTEST = 400
-# Weeks on foot. The map still shows them; as one download they make no sense.
-LONGEST = 60_000
 # Paths that end this close to each other were meant to meet.
 GAP = 15
 # How far a trail may go on along other public ways, such as across a road or
@@ -41,8 +39,9 @@ COMMON_NAME = re.compile(r"^(the )?(red|orange|yellow|green|blue|purple|white|bl
                          r"( (dot|diamond|blaze[ds]?|loop|nature))*( (trail|path|loop|connector|spur|cutoff))?$")
 # Between two heights along a trail.
 STEP = 20
-# Heights saved with each trail, for its elevation chart.
-SAMPLES = 64
+# Heights saved with each trail, for its elevation chart. Long ones have one for
+# each kilometer, or a range of mountains would look like a single hill.
+SAMPLES, MOST_SAMPLES = 64, 512
 
 
 # --- Reading OpenStreetMap -------------------------------------------------
@@ -271,12 +270,15 @@ class Graph:
         away, _ = self.search(start)
         return sorted(among, key=lambda node: -away.get(node, 0))[:12]
 
-    def search(self, start, limit=math.inf):
+    def search(self, start, limit=math.inf, goal=None):
+        """How far everything is, up to `limit` or until `goal` is reached."""
         away, came, open_ = {start: 0}, {}, [(0, start)]
         while open_:
             distance, node = heapq.heappop(open_)
             if distance > away[node]:
                 continue
+            if node == goal:
+                break
             for number in self.at[node]:
                 a, b, _, size = self.edges[number]
                 other = b if a == node else a
@@ -570,7 +572,7 @@ def found_trails(ways, relations, links):
         inside = {i for i, role in listed if i in ways and is_open(ways[i][0])
                   and role not in ("alternative", "alternate", "excursion", "approach", "connection")}
         # Most of it is in another state.
-        if len(inside) * 2 < len(listed) or sum(length([n[1:] for n in ways[i][1]]) for i in inside) > LONGEST:
+        if len(inside) * 2 < len(listed):
             continue
         groups[plain(name)] |= inside
         names[plain(name)][name] += len(inside)
@@ -600,12 +602,18 @@ def found_trails(ways, relations, links):
     return [trail for _, trail in out.values()]
 
 
+def scales(ways):
+    """How hard the ways with a hiking scale are, by the two ends of each piece."""
+    return {frozenset((a[0], b[0])): tags["sac_scale"] for tags, nodes in ways.values() if "sac_scale" in tags
+            for a, b in zip(nodes, nodes[1:])}
+
+
 def described(trail, heights, areas, turns=True):
-    """What the app shows about a trail. None when it is too short or long.
+    """What the app shows about a trail. None when it is too short.
     `turns` lets it begin at the lower end."""
     key, name, scales, line, sides = trail
     distance = length(line)
-    if not SHORTEST <= distance <= LONGEST:
+    if distance < SHORTEST:
         return None
     is_loop = meters(line[0], line[-1]) < 30 and distance > 500
     entry = {"id": key, "name": name, "where": areas.name(line), "meters": round(distance), "loop": is_loop}
@@ -616,8 +624,8 @@ def described(trail, heights, areas, turns=True):
         if turns and not is_loop and ground[0] > ground[-1]:
             line, ground = line[::-1], ground[::-1]
         up, down = climb(ground)
-        samples = [ground[round(i * (len(ground) - 1) / (SAMPLES - 1))] for i in range(SAMPLES)] \
-            if len(ground) > SAMPLES else ground
+        count = min(MOST_SAMPLES, max(SAMPLES, round(distance / 1000)))
+        samples = [ground[round(i * (len(ground) - 1) / (count - 1))] for i in range(count)] if len(ground) > count else ground
         # There and back, unless it comes back by itself.
         entry |= {
             "up": round(up), "down": round(down), "heights": [round(value) for value in samples],
