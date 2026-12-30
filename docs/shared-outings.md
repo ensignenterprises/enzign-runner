@@ -37,7 +37,8 @@ never cover more than what shows.
 
 This counts for pictures and texts too. The app remembers it before anything leaves
 the phone, under every id that the run has or had, and only forgets it when the
-share sheet says that nothing was sent.
+share sheet says that nothing was sent. Android doesn't say that, so there a run counts
+as sent once its share sheet opens.
 
 Something is left. A friend who gets the same way on one day without a map and on
 another day with one can compare the two, if they guess that it was the same way.
@@ -53,7 +54,8 @@ picture from before the app remembered what was sent.
 | Flyover, which needs the map | off | on |
 | Heart rate | off | off |
 
-The Android app doesn't send a map or a flyover yet. It shows the maps it gets.
+The Android app doesn't know trails or heart rate yet, so its hikes go without a map,
+and nothing it sends has a heart rate. It shows the maps it gets, and no flyover.
 
 ## The file
 

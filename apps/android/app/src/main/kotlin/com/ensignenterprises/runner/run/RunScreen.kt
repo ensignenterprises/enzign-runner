@@ -78,7 +78,7 @@ private sealed interface Loaded {
 
 /** One finished run: its map, its numbers and its hills. */
 @Composable
-fun RunScreen(id: UUID, shelf: RecordingShelf, onBack: () -> Unit, onDeleted: () -> Unit) {
+fun RunScreen(id: UUID, shelf: RecordingShelf, onBack: () -> Unit, onSend: () -> Unit, onDeleted: () -> Unit) {
     val format = remember { currentFormat() }
     val scope = rememberCoroutineScope()
     val loaded by produceState<Loaded?>(null, id) {
@@ -96,14 +96,17 @@ fun RunScreen(id: UUID, shelf: RecordingShelf, onBack: () -> Unit, onDeleted: ()
         }
         Row(Modifier.fillMaxWidth().statusBarsPadding().padding(12.dp), Arrangement.SpaceBetween) {
             RoundButton(R.drawable.ic_arrow_left, "Back", onClick = onBack)
-            DiscardButton("Delete", 48.dp) {
-                scope.launch {
-                    try {
-                        withContext(Dispatchers.IO) { shelf.remove(id) }
-                    } catch (_: IOException) {
-                        // It is still in the list, which says enough.
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (loaded is Loaded.Run) RoundButton(R.drawable.ic_send, "Send to a friend", onClick = onSend)
+                DiscardButton("Delete", 48.dp) {
+                    scope.launch {
+                        try {
+                            withContext(Dispatchers.IO) { shelf.remove(id) }
+                        } catch (_: IOException) {
+                            // It is still in the list, which says enough.
+                        }
+                        onDeleted()
                     }
-                    onDeleted()
                 }
             }
         }

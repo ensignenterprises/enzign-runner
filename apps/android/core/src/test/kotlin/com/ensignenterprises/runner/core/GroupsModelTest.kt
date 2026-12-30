@@ -321,6 +321,84 @@ class GroupsModelTest {
         assertEquals(1, maya.view.sent.size, "Nobody has the run, so its numbers aren't decided")
     }
 
+    private suspend fun Phone.chooses(choice: ShareChoice) = groups.change(group.id) { it.copy(choice = GroupState.Choice(run = choice, hike = choice)) }
+
+    @Test
+    fun `a map goes to who should see it, without the start and finish`() = runTest {
+        val (host, maya) = two()
+        maya.chooses(ShareChoice().withFlyover(true))
+        val run = maya.run()
+        maya.run(activity = Activity.HIKE)
+        maya.groups.syncAll()
+        host.groups.syncAll()
+        val (hikes, runs) = host.outings.partition { it.activity == Activity.HIKE }
+        // This phone doesn't know trails, and a recording of a hike is never sent.
+        assertFalse(hikes.single().hasMap)
+        val got = runs.single()
+        assertTrue(got.hasMap && got.hasFlyover)
+        assertTrue(assertNotNull(got.meters) < run.distance - 400)
+        assertTrue(got.map.flatten().all { it.latitude > 30 + 200 / 111_195.0 })
+        // Taken back to only the time. The numbers stay those of the map.
+        maya.chooses(ShareChoice())
+        maya.restart()
+        maya.groups.syncAll()
+        host.groups.syncAll()
+        val less = host.outings.first { it.activity == Activity.RUN }
+        assertFalse(less.hasMap)
+        assertEquals(got.meters, less.meters)
+        // The same key after a restart.
+        maya.chooses(ShareChoice(map = true))
+        maya.groups.syncAll()
+        host.groups.syncAll()
+        assertEquals(got.map, host.outings.first { it.activity == Activity.RUN }.map)
+    }
+
+    /** Its whole distance is out there, and would tell how much a map hides. */
+    @Test
+    fun `a run that was sent without a map never gets one`() = runTest {
+        val (host, maya) = two()
+        val run = maya.run()
+        maya.groups.syncAll()
+        maya.chooses(ShareChoice(map = true))
+        maya.groups.syncAll()
+        host.groups.syncAll()
+        assertFalse(host.outings.single().hasMap)
+        val parcel = assertNotNull(maya.groups.parcel(run, ShareChoice(map = true)))
+        assertTrue(parcel.isMapLocked && !parcel.outing.hasMap)
+        assertEquals(host.outings.single().meters, parcel.outing.meters)
+    }
+
+    @Test
+    fun `a run goes to a friend as a file`() = runTest {
+        val rae = Phone("Rae", this)
+        val theo = Phone("Theo", this)
+        val run = rae.run()
+        val choice = ShareChoice(map = true)
+        // Looking at it decides nothing.
+        val whole = assertNotNull(rae.groups.parcel(run, ShareChoice()))
+        assertFalse(whole.outing.hasMap)
+        val parcel = assertNotNull(rae.groups.parcel(run, choice))
+        assertTrue(parcel.outing.hasMap && parcel.canShowMap && !parcel.isMapLocked && parcel.hidden > 400)
+        assertNull(rae.groups.file(parcel, "  ", choice), "Nobody knows who it is from")
+        val file = assertNotNull(rae.groups.file(parcel, "Rae", choice))
+        assertEquals("Rae", rae.view.name)
+        assertEquals(choice, rae.groups.lastChoice(Activity.RUN))
+        // An older page is still open, with the numbers of the whole run.
+        assertNull(rae.groups.file(whole, "Rae", ShareChoice()))
+
+        assertEquals(null to GroupsModel.FileProblem.OWN, rae.groups.open(file))
+        assertEquals(null to GroupsModel.FileProblem.UNREADABLE, theo.groups.open("{}"))
+        val key = assertNotNull(theo.groups.open(file).first)
+        // Twice is once, also after a restart.
+        theo.groups.open(file)
+        theo.restart()
+        assertTrue(theo.groups.load())
+        assertEquals(listOf(key), theo.view.friends.map { it.key })
+        assertTrue(theo.view.friends.single().hasMap)
+        theo.groups.removeFriends(key)
+        assertTrue(theo.view.friends.isEmpty())
+    }
+
     @Test
     fun `a lost answer does no harm`() = runTest {
         val (host, maya) = two()

@@ -218,6 +218,12 @@ data class GroupState(
 
     fun choice(member: UUID) = ownChoices[member] ?: choice
 
+    /**
+     * Whether anybody gets a map of this activity. All get the numbers of that map then,
+     * because two versions would tell what is hidden.
+     */
+    fun showsMap(activity: Activity) = others.any { choice(it.id)[activity]?.map == true }
+
     /** Null takes the group's again. */
     fun choosing(choice: Choice?, member: UUID) = copy(ownChoices = if (choice == null) ownChoices - member else ownChoices + (member to choice))
 

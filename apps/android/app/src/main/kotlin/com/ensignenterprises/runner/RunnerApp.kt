@@ -2,6 +2,7 @@ package com.ensignenterprises.runner
 
 import android.app.Application
 import android.content.Context
+import com.ensignenterprises.runner.core.friends.SharedOuting
 import com.ensignenterprises.runner.core.groups.GroupsModel
 import com.ensignenterprises.runner.core.recording.RecordModel
 import com.ensignenterprises.runner.core.recording.RecordingShelf
@@ -26,6 +27,9 @@ class RunnerApp : Application() {
 
     /** An invite that was opened, until its page shows. */
     val invite = MutableStateFlow<String?>(null)
+
+    /** A run or hike from a friend that was opened, until its page shows. */
+    val opened = MutableStateFlow<SharedOuting.Key?>(null)
 }
 
 val Context.runner get() = applicationContext as RunnerApp

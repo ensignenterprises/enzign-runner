@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
@@ -34,6 +35,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -89,14 +92,27 @@ private fun Sharing(group: GroupState, change: ((GroupState) -> GroupState) -> U
             }
         }
     }
-    for ((activity, name) in listOf(Activity.HIKE to "Hikes", Activity.RUN to "Runs")) {
-        ShareRow(activity.icon, name, choice[activity] != null) { isOn ->
-            change { state ->
-                val old = person?.let(state::choice) ?: state.choice
-                val new = old.with(activity, if (isOn) old[activity] ?: ShareChoice() else null)
-                if (person == null) state.copy(choice = new) else state.choosing(new, person)
+    fun choose(activity: Activity, edit: (ShareChoice?) -> ShareChoice?) = change { state ->
+        val old = person?.let(state::choice) ?: state.choice
+        val new = old.with(activity, edit(old[activity]))
+        if (person == null) state.copy(choice = new) else state.choosing(new, person)
+    }
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.weight(1f))
+        for (activity in ACTIVITIES) {
+            Column(Modifier.width(72.dp).clearAndSetSemantics {}, horizontalAlignment = Alignment.CenterHorizontally) {
+                Glyph(activity.icon, color = Warm.muted)
+                Text(activity.many, color = Warm.muted, fontSize = 13.sp)
             }
         }
+    }
+    Line(R.drawable.ic_clock, "Time", choice, { true }, { it != null }) { activity, isOn -> choose(activity) { if (isOn) it ?: ShareChoice() else null } }
+    // A hike shows its trail and never the recording, and this app doesn't know trails yet.
+    Line(R.drawable.ic_map, "Map", choice, { it == Activity.RUN }, { it?.map == true }) { activity, isOn ->
+        choose(activity) { (it ?: ShareChoice()).withMap(isOn) }
+    }
+    Line(R.drawable.ic_play, "Flyover", choice, { it == Activity.RUN }, { it?.flyover == true }) { activity, isOn ->
+        choose(activity) { (it ?: ShareChoice()).withFlyover(isOn) }
     }
     if (person != null && person in group.ownChoices) {
         TextButton(onClick = { change { it.choosing(null, person) } }) {
@@ -106,8 +122,7 @@ private fun Sharing(group: GroupState, change: ((GroupState) -> GroupState) -> U
             }
         }
     }
-    Note(R.drawable.ic_clock, "Sent", "Time, distance, climb, bests")
-    Note(R.drawable.ic_eye_off, "Map", "Never sent")
+    Note(R.drawable.ic_eye_off, "Start and finish", "Always hidden on a map")
     SharedOuting.date(group.since)?.let { Note(R.drawable.ic_calendar, "Since", it.label()) }
 }
 
@@ -130,24 +145,52 @@ private fun Receiver(name: String, isOn: Boolean, isOwn: Boolean, onClick: () ->
     }
 }
 
+private val ACTIVITIES = listOf(Activity.HIKE, Activity.RUN)
+private val Activity.many get() = if (this == Activity.HIKE) "Hikes" else "Runs"
+
+/** One thing to share, with a switch for hikes and one for runs. */
 @Composable
-private fun ShareRow(@DrawableRes icon: Int, name: String, isOn: Boolean, onChange: (Boolean) -> Unit) {
+private fun Line(
+    @DrawableRes icon: Int, name: String, choice: GroupState.Choice, has: (Activity) -> Boolean, isOn: (ShareChoice?) -> Boolean,
+    onChange: (Activity, Boolean) -> Unit,
+) = Row(Modifier.fillMaxWidth().heightIn(min = 56.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.weight(1f).clearAndSetSemantics {}, Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
+        Glyph(icon, color = Warm.muted)
+        Text(name, fontSize = 20.sp)
+    }
+    for (activity in ACTIVITIES) {
+        Box(Modifier.width(72.dp), Alignment.Center) {
+            if (has(activity)) {
+                Switch(
+                    isOn(choice[activity]), { onChange(activity, it) }, Modifier.semantics { contentDescription = "$name, ${activity.many.lowercase()}" }, colors = switchColors(),
+                )
+            } else {
+                Text("–", Modifier.semantics { contentDescription = "$name, ${activity.many.lowercase()}, not yet" }, Warm.muted)
+            }
+        }
+    }
+}
+
+@Composable
+private fun switchColors() = SwitchDefaults.colors(
+    checkedTrackColor = Warm.lineStrong, checkedThumbColor = Warm.ink, uncheckedTrackColor = Warm.paper, uncheckedThumbColor = Warm.lineStrong,
+    uncheckedBorderColor = Warm.lineStrong,
+)
+
+@Composable
+fun ShareRow(@DrawableRes icon: Int, name: String, isOn: Boolean, onChange: (Boolean) -> Unit) {
     Row(
         Modifier.fillMaxWidth().toggleable(isOn, role = Role.Switch, onValueChange = onChange).heightIn(min = 56.dp),
         Arrangement.spacedBy(12.dp), Alignment.CenterVertically,
     ) {
         Glyph(icon, color = Warm.muted)
         Text(name, Modifier.weight(1f), fontSize = 20.sp)
-        val colors = SwitchDefaults.colors(
-            checkedTrackColor = Warm.lineStrong, checkedThumbColor = Warm.ink, uncheckedTrackColor = Warm.paper, uncheckedThumbColor = Warm.lineStrong,
-            uncheckedBorderColor = Warm.lineStrong,
-        )
-        Switch(isOn, onCheckedChange = null, colors = colors)
+        Switch(isOn, onCheckedChange = null, colors = switchColors())
     }
 }
 
 @Composable
-private fun Note(@DrawableRes icon: Int, name: String, value: String) {
+fun Note(@DrawableRes icon: Int, name: String, value: String) {
     Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).semantics(mergeDescendants = true) {}, Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
         Glyph(icon, color = Warm.muted)
         Text(name, Modifier.weight(1f), Warm.muted)

@@ -1,6 +1,7 @@
 package com.ensignenterprises.runner.groups
 
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavBackStackEntry
 import androidx.navigation.NavGraphBuilder
@@ -9,7 +10,9 @@ import androidx.navigation.compose.composable
 import com.ensignenterprises.runner.core.friends.SharedOuting
 import com.ensignenterprises.runner.core.groups.GroupsModel
 import com.ensignenterprises.runner.core.recording.Activity
+import com.ensignenterprises.runner.friends.FriendsScreen
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.launch
 import java.util.UUID
 
 private fun NavBackStackEntry.id(name: String) = UUID.fromString(arguments?.getString(name))
@@ -40,6 +43,23 @@ fun NavGraphBuilder.groupPages(pages: NavHostController, groups: GroupsModel, in
     }
     composable("outing/{id}/{person}/{outing}") { entry ->
         val view by groups.view.collectAsStateWithLifecycle()
-        OutingScreen(entry.id("id"), SharedOuting.Key(entry.id("person"), entry.id("outing")), view, back)
+        val key = SharedOuting.Key(entry.id("person"), entry.id("outing"))
+        // The same one can have come from another group with more or less in it.
+        OutingScreen(view.group(entry.id("id"))?.outings?.firstOrNull { it.key == key }, view.isLoaded, back)
+    }
+    composable("friends") {
+        val view by groups.view.collectAsStateWithLifecycle()
+        FriendsScreen(view, back) { open("friend/${it.by.id}/${it.id}") }
+    }
+    composable("friend/{person}/{outing}") { entry ->
+        val view by groups.view.collectAsStateWithLifecycle()
+        val key = SharedOuting.Key(entry.id("person"), entry.id("outing"))
+        val scope = rememberCoroutineScope()
+        OutingScreen(view.friends.firstOrNull { it.key == key }, view.isLoaded, back) {
+            scope.launch {
+                groups.removeFriends(key)
+                back()
+            }
+        }
     }
 }

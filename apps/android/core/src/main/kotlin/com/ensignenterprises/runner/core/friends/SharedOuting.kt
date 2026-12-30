@@ -3,9 +3,14 @@ package com.ensignenterprises.runner.core.friends
 import com.ensignenterprises.runner.core.analysis.BestEffort
 import com.ensignenterprises.runner.core.analysis.RunAnalysis
 import com.ensignenterprises.runner.core.analysis.bestEfforts
+import com.ensignenterprises.runner.core.analysis.Stretch
 import com.ensignenterprises.runner.core.map.Place
+import com.ensignenterprises.runner.core.map.RouteTrack
+import com.ensignenterprises.runner.core.map.pieces
+import com.ensignenterprises.runner.core.map.simplified
 import com.ensignenterprises.runner.core.recording.Activity
 import com.ensignenterprises.runner.core.recording.RunRecording
+import com.ensignenterprises.runner.core.sharing.PrivacyKey
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import java.time.DateTimeException
@@ -18,7 +23,17 @@ import kotlin.math.floor
 
 /** What to show of a run or hike besides its time. The owner chooses. */
 @Serializable
-data class ShareChoice(val map: Boolean = false, val flyover: Boolean = false, val heartRate: Boolean = false)
+data class ShareChoice(
+    /** The route of a run, or the trail of a hike. */
+    val map: Boolean = false,
+    /** Where they were at each moment. Needs the map. */
+    val flyover: Boolean = false,
+    val heartRate: Boolean = false,
+) {
+    fun withMap(isOn: Boolean) = copy(map = isOn, flyover = isOn && flyover)
+
+    fun withFlyover(isOn: Boolean) = copy(map = map || isOn, flyover = isOn)
+}
 
 /** Shows who a text is from. `docs/shared-outings.md` has the format. */
 data class Seal(
@@ -31,8 +46,8 @@ data class Seal(
 /**
  * A run or hike that its owner sent to someone.
  *
- * With a map, every number is only about the part that the map shows. This app
- * only sends outings without one for now, and reads both.
+ * With a map, every number is only about the part that the map shows. The length of
+ * the rest would tell how far it is from the end of the line to someone's door.
  */
 @Serializable
 data class SharedOuting(
@@ -108,6 +123,7 @@ data class SharedOuting(
     /** What the map shows: the trail, or else the route. */
     val map: List<List<Place>> get() = trail?.let { listOf(it.places) } ?: route
     val hasMap get() = trail != null || lines != null
+    val hasFlyover get() = walks?.isNotEmpty() == true || lines?.any { it.times != null } == true
 
     /** The same with less in it, for someone else. Its numbers never change. */
     fun showing(choice: ShareChoice, by: Person = this.by) = copy(
@@ -171,20 +187,48 @@ data class SharedOuting(
         const val LARGEST = 1 shl 20
 
         /**
-         * All there is to say about a run or hike without a map. Null when nothing
-         * can be said about it, such as without any time.
+         * All there is to say about a run or hike. With a key it has a map and a flyover,
+         * and only the numbers of what they show. A map is left out when there is none to
+         * show: without a route, or for a hike, whose trail this app doesn't know yet.
+         * Null when nothing can be said, such as without any time.
          */
-        fun make(recording: RunRecording, run: RunAnalysis, by: Person, id: UUID, zone: ZoneId = ZoneId.systemDefault()): SharedOuting? {
-            val total = run.total
-            if (total.time < 1) return null
+        fun make(
+            recording: RunRecording, run: RunAnalysis, by: Person, id: UUID, mapKey: PrivacyKey? = null, zone: ZoneId = ZoneId.systemDefault(),
+        ): SharedOuting? {
+            if (run.total.time < 1) return null
+            val track = mapKey?.takeIf { run.activity == Activity.RUN && run.tracks.canPlaceDistance }?.let { RouteTrack.of(recording, run, it) }
+            val shown = track?.lines?.filter { it.last().distance > it.first().distance }?.ifEmpty { null }
+            val parts = shown?.map { run.tracks.stretch(it.first().distance, it.last().distance) } ?: listOf(run.total)
+            fun sum(of: (Stretch) -> Double) = parts.fold(0.0) { sum, part -> sum + of(part) }
+            val seconds = sum { it.time }
+            if (seconds < 1) return null
+            val meters = if (shown == null) run.knownDistance else sum { it.distance }
+            val beats = parts.filter { it.averageHeartRate != null && it.time > 0 }
+            val beating = beats.fold(0.0) { sum, part -> sum + part.time }
             return SharedOuting(
                 version = VERSION, id = id, by = by, activity = run.activity, day = day(recording.startedAt, zone),
-                meters = run.knownDistance?.let(::rounded), seconds = rounded(total.time), movingSeconds = rounded(total.movingTime),
-                climb = total.gain?.let(::rounded), heartRate = total.averageHeartRate?.let(::rounded),
+                meters = meters?.let(::rounded), seconds = rounded(seconds), movingSeconds = rounded(sum { it.movingTime }),
+                climb = if (parts.all { it.gain != null }) rounded(sum { it.gain ?: 0.0 }) else null,
+                heartRate = if (beating > 0) rounded(beats.fold(0.0) { sum, part -> sum + (part.averageHeartRate ?: 0.0) * part.time } / beating) else null,
                 // A longer one would tell that there was more than what shows.
-                bests = run.bestEfforts().filter { it.distance <= (run.knownDistance ?: 0.0) }
+                bests = run.bestEfforts().filter { it.distance <= (meters ?: 0.0) }
                     .map { Best(it.distance, rounded(it.time * 10) / 10, isRace = false) },
+                lines = shown?.let { lines(it, run) },
             )
+        }
+
+        /** Fewer places, but at least one every 50 m, so a flyover keeps its pace. */
+        private fun lines(shown: List<List<Place>>, run: RunAnalysis): List<Line> {
+            var before = 0.0
+            return shown.map { line ->
+                val kept = pieces(line, 50.0).map { simplified(it) }.flatMapIndexed { index, piece -> if (index == 0) piece else piece.drop(1) }
+                val start = line.first().time
+                Line(
+                    line = Polyline.packed(kept),
+                    times = Polyline.packedNumbers(kept.map { Polyline.nearest(before + it.time - start) }),
+                    heights = run.tracks.elevation?.let { heights -> Polyline.packedNumbers(kept.map { Polyline.nearest(heights.altitude(it.distance)) }) },
+                ).also { before += line.last().time - start }
+            }
         }
 
         /** Not Kotlin's own, which rounds a half to the even number. */

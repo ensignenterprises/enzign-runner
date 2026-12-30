@@ -5,11 +5,15 @@ import com.ensignenterprises.runner.core.friends.LockingKey
 import com.ensignenterprises.runner.core.friends.PhoneKeys
 import com.ensignenterprises.runner.core.friends.SavedFile
 import com.ensignenterprises.runner.core.friends.SentBook
+import com.ensignenterprises.runner.core.friends.ShareChoice
 import com.ensignenterprises.runner.core.friends.SharedOuting
 import com.ensignenterprises.runner.core.friends.SigningKey
 import com.ensignenterprises.runner.core.friends.cleaned
+import com.ensignenterprises.runner.core.recording.Activity
 import com.ensignenterprises.runner.core.recording.RecordingShelf
+import com.ensignenterprises.runner.core.recording.RunRecording
 import com.ensignenterprises.runner.core.recording.SavedRun
+import com.ensignenterprises.runner.core.sharing.PrivacyKey
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.async
@@ -56,8 +60,12 @@ data class GroupsView(
     val problems: Map<UUID, GroupProblem> = emptyMap(),
     /** What others have of the owner's, with the numbers they have. */
     val sent: Collection<SharedOuting> = emptyList(),
+    /** What friends sent as a file, the newest day first. */
+    val friends: List<SharedOuting> = emptyList(),
 ) {
     fun group(id: UUID) = groups.firstOrNull { it.id == id }
+
+    internal fun showing(book: SentBook) = copy(name = book.name, sent = book.shown, friends = book.friends)
 }
 
 /**
@@ -112,6 +120,9 @@ class GroupsModel(
     }
 
     private var keys: PhoneKeys? = null
+
+    /** Without it, no map leaves the phone. */
+    private var mapKey: PrivacyKey? = null
     private var book = SentBook()
     private val bookFile = SavedFile(File(folder, "sent.json"), SentBook.serializer())
     private val loading = Mutex()
@@ -120,7 +131,7 @@ class GroupsModel(
     /** Only one at a time changes the key of a way to a group. */
     private val tunnels = Mutex()
 
-    private class Loaded(val keys: PhoneKeys, val book: SentBook, val groups: List<GroupState>, val clients: Map<UUID, GroupClient>, val goodbyes: Set<UUID>, val damaged: Set<UUID>)
+    private class Loaded(val keys: PhoneKeys, val mapKey: PrivacyKey, val book: SentBook, val groups: List<GroupState>, val clients: Map<UUID, GroupClient>, val goodbyes: Set<UUID>, val damaged: Set<UUID>)
 
     /** Again later when it didn't work, such as when the phone's key store is busy. */
     suspend fun load(): Boolean = loading.withLock {
@@ -144,7 +155,8 @@ class GroupsModel(
             }
         }
         keys = loaded.keys
-        _view.update { it.copy(isLoaded = true, isLocked = false, name = book.name, sent = book.shown) }
+        mapKey = loaded.mapKey
+        _view.update { it.copy(isLoaded = true, isLocked = false).showing(book) }
         true
     }
 
@@ -156,6 +168,8 @@ class GroupsModel(
         val signing = secret("signing", isNew, { SigningKey.of(it) }) { SigningKey().let { it to it.saved } }
         val locking = secret("locking", isNew, { LockingKey.of(it) }) { LockingKey().let { it to it.saved } }
         val keys = PhoneKeys(signing, locking)
+        // Missing in phones from before maps were sent. Then none with another one is out there.
+        val mapKey = secret("map", true, { PrivacyKey.of(it) }) { PrivacyKey().let { it to it.saved } }
         val book = when (val saved = bookFile.read()) {
             is SavedFile.Content.Value -> saved.value
             SavedFile.Content.Missing -> SentBook()
@@ -171,7 +185,7 @@ class GroupsModel(
         val (left, current) = groups.partition { it.leftOn != null }
         // Each opens another one when it is needed.
         for (state in left) clients[state.id]?.close()
-        return Loaded(keys, book, groups, clients.filterKeys { id -> current.any { it.id == id } }, left.map { it.id }.filterTo(mutableSetOf()) { it in clients }, found.damaged)
+        return Loaded(keys, mapKey, book, groups, clients.filterKeys { id -> current.any { it.id == id } }, left.map { it.id }.filterTo(mutableSetOf()) { it in clients }, found.damaged)
     }
 
     private fun <T> secret(name: String, isNew: Boolean, of: (ByteArray) -> T?, make: () -> Pair<T, ByteArray>): T {
@@ -221,7 +235,7 @@ class GroupsModel(
         if (new != book) {
             withContext(files) { bookFile.write(new) }
             book = new
-            _view.update { it.copy(name = new.name, sent = new.shown) }
+            _view.update { it.showing(new) }
         }
     }
 
@@ -385,6 +399,8 @@ class GroupsModel(
      */
     private suspend fun mine(group: GroupState): GroupState.Mine? {
         val me = keys?.me ?: return null
+        // One group with a map is enough, because all get the same numbers.
+        val withMap = Activity.entries.filter { kind -> view.value.groups.any { it.isIn && it.showsMap(kind) } }
         val runs = withContext(files) { shelf.all() } ?: return GroupState.Mine(emptyList(), book.outings)
         var isAll = true
         val given = mutableListOf<Pair<SavedRun, SharedOuting>>()
@@ -398,7 +414,7 @@ class GroupsModel(
             val original = known?.outing ?: withContext(files) {
                 val recording = shelf.item(UUID.fromString(run.id))?.recorder?.recording()
                 if (recording == null) isAll = false
-                recording?.let { SharedOuting.make(it, RunAnalysis(it), SharedOuting.Person(me, book.name), SentBook.newID()) }
+                recording?.let { made(it, run.activity in withMap, me) }
             }
             if (original != null) given += run to original
         }
@@ -409,6 +425,90 @@ class GroupsModel(
             return null
         }
         return GroupState.Mine(given.mapNotNull { (run) -> book.original(run) }, if (isAll) null else book.outings)
+    }
+
+    /** Everything there is to say about a run. Everybody gets a part of it. */
+    private fun made(recording: RunRecording, withMap: Boolean, me: UUID, run: RunAnalysis = RunAnalysis(recording)) =
+        SharedOuting.make(recording, run, SharedOuting.Person(me, book.name), SentBook.newID(), mapKey.takeIf { withMap })
+
+    // Friends
+
+    /** A run as it can go to a friend. It isn't sent yet. */
+    class Parcel internal constructor(
+        internal val run: SavedRun,
+        /** What this is a part of. */
+        internal val original: SharedOuting,
+        val outing: SharedOuting,
+        /** Meters of the run that the numbers leave out, around its start and finish. */
+        val hidden: Double,
+        /** Whether there is a map to choose. */
+        val canShowMap: Boolean,
+        /** Somebody has the whole numbers, which would tell what a map leaves out. */
+        val isMapLocked: Boolean,
+    )
+
+    /** Null when the run can't be read, or the app lost what it sent of it before. */
+    suspend fun parcel(run: SavedRun, choice: ShareChoice): Parcel? {
+        if (!load()) return null
+        val me = keys?.me ?: return null
+        if (book.isForgotten(run)) return null
+        val known = book.original(run)?.outing
+        return withContext(files) {
+            val recording = shelf.item(UUID.fromString(run.id))?.recorder?.recording() ?: return@withContext null
+            val analysis = RunAnalysis(recording)
+            val mapped = if (known == null) made(recording, true, me, analysis) else known
+            val original = known ?: if (choice.map) mapped else made(recording, false, me, analysis)
+            if (original == null) return@withContext null
+            val whole = analysis.knownDistance ?: 0.0
+            Parcel(
+                run, original, original.showing(choice, SharedOuting.Person(me, book.name)), hidden = (whole - (original.meters ?: whole)).coerceAtLeast(0.0),
+                canShowMap = mapped?.hasMap == true, isMapLocked = known?.hasMap == false,
+            )
+        }
+    }
+
+    /** What the owner chose the last time they sent something to a friend. */
+    fun lastChoice(activity: Activity) = book.choice(activity)
+
+    /**
+     * The file to send, signed by the owner. From here on the run keeps its numbers for
+     * good: Android doesn't say whether the file went out. Null when that can't be saved,
+     * or when a group got other numbers in the meantime.
+     */
+    suspend fun file(parcel: Parcel, called: String, choice: ShareChoice): String? {
+        val keys = keys ?: return null
+        val name = cleaned(called.replace('\n', ' ')) ?: return null
+        try {
+            remember { it.copy(name = name).choosing(choice, parcel.run.activity).give(parcel.run, parcel.original) }
+        } catch (_: IOException) {
+            return null
+        }
+        if (book.original(parcel.run)?.outing != parcel.original) return null
+        return withContext(files) { parcel.original.showing(choice, SharedOuting.Person(keys.me, name)).file(keys.signing) }
+    }
+
+    enum class FileProblem { UNREADABLE, OWN, STORAGE }
+
+    /** Adds what a friend sent, and says which one it is, or what is wrong. */
+    suspend fun open(file: String): Pair<SharedOuting.Key?, FileProblem?> {
+        val me = (if (load()) keys?.me else null) ?: return null to FileProblem.STORAGE
+        val outing = withContext(files) { SharedOuting.read(file) } ?: return null to FileProblem.UNREADABLE
+        if (outing.by.id == me) return null to FileProblem.OWN
+        var isRight = false
+        try {
+            remember { book -> book.adding(outing, me).also { isRight = it != null } ?: book }
+        } catch (_: IOException) {
+            return null to FileProblem.STORAGE
+        }
+        return if (isRight) outing.key to null else null to FileProblem.UNREADABLE
+    }
+
+    suspend fun removeFriends(key: SharedOuting.Key) {
+        try {
+            remember { it.removing(key) }
+        } catch (_: IOException) {
+            // It is still in the list, which says enough.
+        }
     }
 
     /** Does something for the host or a member, and looks at the group again. */

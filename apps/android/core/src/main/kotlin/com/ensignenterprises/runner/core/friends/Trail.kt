@@ -1,15 +1,15 @@
 package com.ensignenterprises.runner.core.friends
 
 import com.ensignenterprises.runner.core.map.Place
+import com.ensignenterprises.runner.core.map.meters
+import com.ensignenterprises.runner.core.map.metersToLine
+import com.ensignenterprises.runner.core.map.offset
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
-import kotlin.math.PI
 import kotlin.math.abs
-import kotlin.math.cos
 import kotlin.math.floor
 import kotlin.math.hypot
 import kotlin.math.max
-import kotlin.math.min
 
 /**
  * A trail from OpenStreetMap, as someone's hike comes with it. Its length and
@@ -99,6 +99,39 @@ internal object Polyline {
         return places
     }
 
+    fun packed(line: List<Place>): String = buildString {
+        var latitude = 0L
+        var longitude = 0L
+        for (place in line) {
+            val north = nearest(place.latitude * 1e5)
+            val east = nearest(place.longitude * 1e5)
+            add(north - latitude)
+            add(east - longitude)
+            latitude = north
+            longitude = east
+        }
+    }
+
+    fun packedNumbers(numbers: List<Long>): String = buildString {
+        var last = 0L
+        for (number in numbers) {
+            add(number - last)
+            last = number
+        }
+    }
+
+    /** A half goes away from zero, as on the iPhone. */
+    fun nearest(value: Double): Long = (if (value < 0) -floor(0.5 - value) else floor(value + 0.5)).toLong()
+
+    private fun StringBuilder.add(change: Long) {
+        var bits = if (change < 0) (change shl 1).inv() else change shl 1
+        while (bits >= 32) {
+            append(((32 or (bits and 31).toInt()) + 63).toChar())
+            bits = bits shr 5
+        }
+        append((bits.toInt() + 63).toChar())
+    }
+
     /** Whole numbers, each as the change from the one before. Empty when the text is damaged. */
     fun numbers(text: String): List<Long> {
         val numbers = mutableListOf<Long>()
@@ -122,18 +155,6 @@ internal object Polyline {
     }
 }
 
-private const val METERS_PER_DEGREE = 111_195.0
-
-/** Meters east and north, for places a few kilometers apart at most. */
-private fun Place.offset(to: Place): Pair<Double, Double> {
-    // The short way around, also across the date line.
-    val degrees = to.longitude - longitude
-    val across = degrees - 360 * floor((degrees + 180) / 360)
-    return across * cos((latitude + to.latitude) / 2 * PI / 180) * METERS_PER_DEGREE to (to.latitude - latitude) * METERS_PER_DEGREE
-}
-
-internal fun Place.meters(to: Place): Double = offset(to).let { hypot(it.first, it.second) }
-
 /** Whether some part of a line is at most so many meters away. */
 private fun Place.isNear(line: List<Place>, limit: Double): Boolean {
     for (index in line.indices) {
@@ -144,10 +165,7 @@ private fun Place.isNear(line: List<Place>, limit: Double): Boolean {
         val b = line.getOrNull(index + 1) ?: return false
         // Too far away to matter, which saves most of the work.
         if (away - (b.distance - a.distance) > limit) continue
-        val along = a.offset(b)
-        val length = along.first * along.first + along.second * along.second
-        val share = if (length > 0) min(1.0, max(0.0, (along.first * here.first + along.second * here.second) / length)) else 0.0
-        if (hypot(here.first - share * along.first, here.second - share * along.second) <= limit) return true
+        if (metersToLine(a, b) <= limit) return true
     }
     return false
 }

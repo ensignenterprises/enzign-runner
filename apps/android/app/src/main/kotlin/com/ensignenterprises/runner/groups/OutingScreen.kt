@@ -17,7 +17,10 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.semantics
@@ -26,7 +29,6 @@ import com.ensignenterprises.runner.R
 import com.ensignenterprises.runner.core.analysis.BestEffort
 import com.ensignenterprises.runner.core.format.RunFormat
 import com.ensignenterprises.runner.core.friends.SharedOuting
-import com.ensignenterprises.runner.core.groups.GroupsView
 import com.ensignenterprises.runner.ui.Figure
 import com.ensignenterprises.runner.ui.Problem
 import com.ensignenterprises.runner.ui.RoundButton
@@ -34,12 +36,14 @@ import com.ensignenterprises.runner.ui.RunMap
 import com.ensignenterprises.runner.ui.Warm
 import com.ensignenterprises.runner.ui.currentFormat
 import com.ensignenterprises.runner.ui.label
-import java.util.UUID
 
-/** A run or hike that someone in a group shared. It goes when its sender takes it back. */
+/**
+ * A run or hike that someone shared. What came through a group goes when its sender takes
+ * it back, and only what came as a file can be removed here.
+ */
 @Composable
-fun OutingScreen(id: UUID, key: SharedOuting.Key, view: GroupsView, onBack: () -> Unit) {
-    val outing = view.group(id)?.outings?.firstOrNull { it.key == key }
+fun OutingScreen(outing: SharedOuting?, isLoaded: Boolean, onBack: () -> Unit, onRemove: (() -> Unit)? = null) {
+    var isAsking by remember { mutableStateOf(false) }
     val format = remember { currentFormat() }
     Box(Modifier.fillMaxSize()) {
         if (outing != null) {
@@ -52,10 +56,14 @@ fun OutingScreen(id: UUID, key: SharedOuting.Key, view: GroupsView, onBack: () -
                 }
                 Details(outing, format)
             }
-        } else if (view.isLoaded) {
+        } else if (isLoaded) {
             Problem(R.drawable.ic_users, "Not there anymore")
         }
-        Box(Modifier.statusBarsPadding().padding(12.dp)) { RoundButton(R.drawable.ic_arrow_left, "Back", onClick = onBack) }
+        Row(Modifier.fillMaxWidth().statusBarsPadding().padding(12.dp), Arrangement.SpaceBetween) {
+            RoundButton(R.drawable.ic_arrow_left, "Back", onClick = onBack)
+            if (outing != null && onRemove != null) RoundButton(R.drawable.ic_trash_2, "Remove") { isAsking = true }
+        }
+        if (outing != null && onRemove != null && isAsking) Ask("Remove what ${outing.by.name} sent?", "Remove", { isAsking = false }, onRemove)
     }
 }
 

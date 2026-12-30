@@ -1,7 +1,10 @@
 package com.ensignenterprises.runner
 
+import android.content.ContentResolver
 import android.content.Intent
+import android.net.Uri
 import android.os.Bundle
+import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
@@ -15,22 +18,29 @@ import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
+import androidx.core.content.IntentCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
+import com.ensignenterprises.runner.core.groups.GroupsModel
 import com.ensignenterprises.runner.core.recording.Activity
 import com.ensignenterprises.runner.core.recording.RecordState
 import com.ensignenterprises.runner.core.recording.SavedRun
+import com.ensignenterprises.runner.friends.SendScreen
+import com.ensignenterprises.runner.friends.readShared
+import com.ensignenterprises.runner.friends.text
 import com.ensignenterprises.runner.groups.groupPages
 import com.ensignenterprises.runner.record.RecordScreen
 import com.ensignenterprises.runner.run.RunScreen
 import com.ensignenterprises.runner.ui.RunnerTheme
 import com.ensignenterprises.runner.ui.Warm
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.util.UUID
 
@@ -52,7 +62,20 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun open(intent: Intent) {
-        if (intent.action == Intent.ACTION_VIEW) runner.invite.value = intent.dataString
+        val link = when (intent.action) {
+            Intent.ACTION_VIEW -> intent.data
+            Intent.ACTION_SEND -> IntentCompat.getParcelableExtra(intent, Intent.EXTRA_STREAM, Uri::class.java)
+            else -> null
+        } ?: return
+        if (link.scheme == "enzign-runner") runner.invite.value = link.toString()
+        // Only from other apps. A path could be to this app's own files.
+        if (link.scheme == ContentResolver.SCHEME_CONTENT) lifecycleScope.launch { add(link) }
+    }
+
+    private suspend fun add(file: Uri) {
+        val (key, problem) = readShared(file)?.let { runner.groups.open(it) } ?: (null to GroupsModel.FileProblem.UNREADABLE)
+        if (key != null) runner.opened.value = key
+        if (problem != null) Toast.makeText(this, problem.text, Toast.LENGTH_LONG).show()
     }
 
     override fun onResume() {
@@ -89,21 +112,32 @@ private fun Screens() {
             HomeScreen(
                 runs, groups, onStart = app.record::open, onOpen = { pages.navigate("run/$it") { launchSingleTop = true } },
                 onGroup = { id, activity -> pages.navigate("group/$id/$activity") { launchSingleTop = true } },
-                onJoin = { pages.navigate("join") { launchSingleTop = true } },
+                onJoin = { pages.navigate("join") { launchSingleTop = true } }, onFriends = { pages.navigate("friends") { launchSingleTop = true } },
             )
         }
         groupPages(pages, app.groups, app.invite)
         composable("run/{id}") { entry ->
             val id = UUID.fromString(entry.arguments?.getString("id"))
-            RunScreen(id, app.shelf, onBack = { pages.popBackStack("home", inclusive = false) }) {
+            RunScreen(id, app.shelf, onBack = { pages.popBackStack("home", inclusive = false) }, onSend = { pages.navigate("send/$id") { launchSingleTop = true } }) {
                 changes += 1
                 pages.popBackStack("home", inclusive = false)
             }
+        }
+        composable("send/{id}") { entry ->
+            // Null for a moment after the app was closed, while the list is read.
+            val all = runs ?: return@composable
+            SendScreen(all.firstOrNull { it.id == entry.arguments?.getString("id") }, app.groups, groups) { pages.popBackStack() }
         }
     }
     val invite by app.invite.collectAsStateWithLifecycle()
     LaunchedEffect(invite) {
         if (invite != null) pages.navigate("join") { popUpTo("home") }
+    }
+    val opened by app.opened.collectAsStateWithLifecycle()
+    LaunchedEffect(opened) {
+        val key = opened ?: return@LaunchedEffect
+        pages.navigate("friend/${key.person}/${key.outing}") { popUpTo("home") }
+        app.opened.value = null
     }
     val joined by app.groups.joined.collectAsStateWithLifecycle()
     LaunchedEffect(joined) {
