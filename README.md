@@ -7,9 +7,8 @@ heart rate and calories for each. Sharing a run takes one tap, and the person
 you send it to doesn't need the app.
 
 **Status:** the iPhone app is being tested on TestFlight and isn't in the App Store
-yet. The Android app is in progress. It records runs and hikes, but there is nothing to
-install yet. An Apple Watch
-app is planned. See [the roadmap](docs/roadmap.md).
+yet. The Android app is in progress, in Google Play's internal testing. It records runs
+and hikes and shares them with a group. An Apple Watch app is planned. See [the roadmap](docs/roadmap.md).
 
 ## Privacy
 
@@ -49,7 +48,7 @@ tools/swift.sh test --package-path apps/ios/RunnerKit
 ```
 
 This uses Swift if you have it, or Docker if you don't. The Android app needs
-Java 21 and the Android SDK:
+Java 21, Go 1.27 and the Android SDK with its NDK:
 
 ```sh
 cd apps/android && ./gradlew :core:test :app:assembleDebug

@@ -42,18 +42,25 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.ensignenterprises.runner.core.format.RunFormat
+import com.ensignenterprises.runner.core.groups.GroupsView
 import com.ensignenterprises.runner.core.recording.Activity
 import com.ensignenterprises.runner.core.recording.SavedRun
+import com.ensignenterprises.runner.groups.GroupRow
+import com.ensignenterprises.runner.groups.JoinRow
 import com.ensignenterprises.runner.ui.Glyph
 import com.ensignenterprises.runner.ui.GoldButton
 import com.ensignenterprises.runner.ui.Warm
 import com.ensignenterprises.runner.ui.currentFormat
 import com.ensignenterprises.runner.ui.icon
 import com.ensignenterprises.runner.ui.label
+import java.util.UUID
 
 /** Past runs or hikes, and the button that starts another. */
 @Composable
-fun HomeScreen(runs: List<SavedRun>?, onStart: (Activity) -> Unit, onOpen: (String) -> Unit) {
+fun HomeScreen(
+    runs: List<SavedRun>?, groups: GroupsView, onStart: (Activity) -> Unit, onOpen: (String) -> Unit, onGroup: (UUID, Activity) -> Unit,
+    onJoin: () -> Unit,
+) {
     var activity by rememberSaveable { mutableStateOf(Activity.RUN) }
     val format = remember { currentFormat() }
     val shown = runs?.filter { it.activity == activity }
@@ -67,7 +74,15 @@ fun HomeScreen(runs: List<SavedRun>?, onStart: (Activity) -> Unit, onOpen: (Stri
                 start = edges.calculateStartPadding(direction) + 8.dp, end = edges.calculateEndPadding(direction) + 8.dp,
                 top = edges.calculateTopPadding() + 8.dp, bottom = edges.calculateBottomPadding() + 104.dp,
             ),
-        ) { items(shown.orEmpty(), key = { it.id }) { run -> RunRow(run, format) { onOpen(run.id) } } }
+        ) {
+            if (groups.isLoaded) {
+                items(groups.groups, key = { it.id }) { group ->
+                    GroupRow(group, activity, groups) { onGroup(group.id, activity) }
+                }
+                if (groups.groups.isEmpty()) item(key = "join") { JoinRow(onJoin) }
+            }
+            items(shown.orEmpty(), key = { it.id }) { run -> RunRow(run, format) { onOpen(run.id) } }
+        }
         Row(
             Modifier.align(Alignment.BottomCenter).padding(bottom = edges.calculateBottomPadding() + 12.dp),
             Arrangement.spacedBy(12.dp), Alignment.CenterVertically,

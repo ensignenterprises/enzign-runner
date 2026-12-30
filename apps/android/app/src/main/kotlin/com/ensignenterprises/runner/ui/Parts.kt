@@ -184,7 +184,7 @@ fun DiscardButton(name: String = "Discard", size: Dp = 56.dp, onDiscard: () -> U
     )
 }
 
-class Choice(@param:DrawableRes val icon: Int, val name: String)
+class Choice(@param:DrawableRes val icon: Int?, val name: String)
 
 /** Two or more choices, one of them on. */
 @Composable
@@ -199,7 +199,7 @@ fun Choices(choices: List<Choice>, selected: Int, modifier: Modifier = Modifier,
                 horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Glyph(choice.icon, size = 18.dp, color = if (isOn) Warm.ink else Warm.muted)
+                choice.icon?.let { Glyph(it, size = 18.dp, color = if (isOn) Warm.ink else Warm.muted) }
                 Text(choice.name, color = if (isOn) Warm.ink else Warm.muted, maxLines = 1)
             }
         }

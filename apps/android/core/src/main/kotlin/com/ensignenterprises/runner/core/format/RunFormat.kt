@@ -24,6 +24,22 @@ class RunFormat(val units: Units) {
     /** Without the unit, for tables and big figures. */
     fun distanceNumber(meters: Double): String = String.format(Locale.ROOT, "%.2f", meters / units.length)
 
+    /** A sum of many, such as "61.4 mi". */
+    fun total(meters: Double): String {
+        val amount = meters / units.length
+        return "${if (amount < 99.95) String.format(Locale.ROOT, "%.1f", amount) else grouped(amount)} ${units.symbol}"
+    }
+
+    /**
+     * The name of a record distance, such as "400 m", "5 km" or "26.2 mi". Races up to
+     * 10 km have the same name everywhere.
+     */
+    fun recordDistance(meters: Double): String {
+        if (meters < 1000) return "${whole(meters)} m"
+        val named = if (meters == Units.MILES.length || units == Units.MILES && meters > 10_000) Units.MILES else Units.KILOMETERS
+        return "${String.format(Locale.ROOT, "%.1f", meters / named.length).removeSuffix(".0")} ${named.symbol}"
+    }
+
     /** Minutes per mile or kilometer. Null when standing still. */
     fun pace(metersPerSecond: Double) = paceNumber(metersPerSecond)?.let { "$it /${units.symbol}" }
 

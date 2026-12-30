@@ -20,6 +20,12 @@ internal class Tracks(recording: RunRecording, bodyMass: Double?) {
 
     /** False when only the total distance is known. */
     val canPlaceDistance: Boolean
+
+    /** How much the measured distance was stretched. 1 is not at all. */
+    val distanceStretch: Double
+
+    /** Where in running time each pause was, and how long it took. */
+    val pauses: List<Pair<Double, Double>> = clock.pauses.map { clock.active(it.start) to it.length }
     val elevation: Elevation?
     val energySource: RunAnalysis.EnergySource?
 
@@ -34,6 +40,7 @@ internal class Tracks(recording: RunRecording, bodyMass: Double?) {
         val track = DistanceTrack(recording, route, clock)
         distance = track.curve
         canPlaceDistance = track.isMeasured
+        distanceStretch = track.stretch
         stops = if (recording.activity == Activity.HIKE && track.isMeasured) {
             stops().flatMap { Coverage.cut(track.unknown, it) }.filter { it.length >= SHORTEST_STOP }
         } else {

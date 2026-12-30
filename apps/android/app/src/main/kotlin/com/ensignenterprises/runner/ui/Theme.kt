@@ -19,6 +19,7 @@ import com.ensignenterprises.runner.core.analysis.Terrain
 import com.ensignenterprises.runner.core.format.RunFormat
 import com.ensignenterprises.runner.core.recording.Activity
 import java.time.Instant
+import java.time.LocalDate
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
@@ -60,11 +61,10 @@ fun currentFormat(): RunFormat {
     return RunFormat(if (system == LocaleData.MeasurementSystem.SI) RunFormat.Units.KILOMETERS else RunFormat.Units.MILES)
 }
 
-fun Instant.label(): String {
-    val date = atZone(ZoneId.systemDefault())
-    val isThisYear = date.year == Instant.now().atZone(ZoneId.systemDefault()).year
-    return date.format(DateTimeFormatter.ofPattern(if (isThisYear) "EEE, MMM d" else "MMM d, yyyy", Locale.ENGLISH))
-}
+fun Instant.label(): String = atZone(ZoneId.systemDefault()).toLocalDate().label()
+
+fun LocalDate.label(): String =
+    format(DateTimeFormatter.ofPattern(if (year == LocalDate.now().year) "EEE, MMM d" else "MMM d, yyyy", Locale.ENGLISH))
 
 val Activity.icon get() = if (this == Activity.HIKE) R.drawable.ic_footprints else R.drawable.ic_route
 

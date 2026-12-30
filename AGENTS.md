@@ -38,8 +38,8 @@ for what's next.
 | `apps/ios/UITests` | Walks through the app and saves screenshots, which CI keeps as `screens`. |
 | `apps/ios/App/Drawing` | Drawing a hike and sharing it. Only the line along mapped paths may leave the phone, never the recording it came from. |
 | `apps/ios/App/Trails/TrailMap.json` | The look of the offline map, in MapLibre's style format. Colors such as `@paper` come from the theme. |
-| `apps/android/core` | The Android app's logic in Kotlin. No Android classes, so it tests without a phone. It follows `RunnerCore`. |
-| `apps/android/app` | The Android app (Jetpack Compose): sensors, the recording service and the screens. Android must never back runs up to Google Drive. |
+| `apps/android/core` | The Android app's logic in Kotlin. No Android classes, so it tests without a phone. It follows `RunnerCore`, and has the cryptography of `RunnerSeal` too. |
+| `apps/android/app` | The Android app (Jetpack Compose): sensors, the recording service, groups and the screens. Its build makes the tunnel out of `server/phone`. Android must never back runs up to Google Drive. |
 | `server/phone/` | The apps' end of a group's tunnel. `tools/build-tunnel.sh` makes a library out of it. |
 | `server/` | The server of a [group](docs/groups.md), in Go, which a member runs. It must never be able to read a result. |
 | `testdata/` | Made-up runs and what the analysis says about them. [Both apps must agree](testdata/README.md). |
@@ -71,7 +71,7 @@ change to the analysis goes in both apps, or `testdata` fails.
 `go test ./...` in `server` tests the group server, with Go 1.27 (`mise x go@1.27.5`).
 
 `./gradlew :app:lintRelease :app:assemblePreview` checks the Android app and builds one
-to test on a phone, signed with this computer's debug key.
+to test on a phone, signed with this computer's debug key. Both need Go 1.27 and the NDK.
 
 CI skips the iPhone job when only files listed in the `changes` job of `ci.yml`
 changed. Add a path there only if the iPhone app can't use it.
