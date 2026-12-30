@@ -90,3 +90,8 @@ jobs:
             [ "$size" = "$bytes" ] || { echo "::error::$name has $size bytes, not $bytes"; exit 1; }
             echo "$name is there"
           done
+      # For the next time that the host of the map data turns GitHub's computers away.
+      - name: Keep a copy of the map data
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: tools/trails/publish.py --copies

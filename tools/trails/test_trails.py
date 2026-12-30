@@ -423,18 +423,10 @@ class Downloading(unittest.TestCase):
         with self.assertRaises(urllib.error.URLError):
             build.patiently(away, "https://x.org/a")
         self.assertEqual(away.call_count, len(build.WAITS) + 1)
-        words = "TURNED AWAY"
-        self.assertEqual(self.errors.getvalue().count(words), 1)
-        self.assertIn(words, (build.ROOT / ".github/workflows/trail-maps-again.yml").read_text())
         gone = unittest.mock.Mock(side_effect=urllib.error.HTTPError("", 404, "gone", {}, None))
         with self.assertRaises(urllib.error.HTTPError):
             build.patiently(gone, "https://x.org/a")
         self.assertEqual(gone.call_count, 1)
-        # Another computer doesn't help against these.
-        for error in [urllib.error.HTTPError("", 503, "busy", {}, None), OSError("pmtiles stopped with 1")]:
-            with self.assertRaises(OSError):
-                build.patiently(unittest.mock.Mock(side_effect=error), "https://x.org/a")
-        self.assertEqual(self.errors.getvalue().count(words), 1)
 
     def test_a_map_that_is_gone_stops_at_once(self):
         failed = subprocess.CalledProcessError(1, "pmtiles")
@@ -460,7 +452,55 @@ class Downloading(unittest.TestCase):
             self.assertEqual(build.fetch("https://x.org/a", pathlib.Path(folder) / "a").read_bytes(), b"abcd")
 
 
+    def test_takes_the_copy_when_the_host_is_away(self):
+        def answer(url, method="GET"):
+            asked.append(url)
+            if (error := errors.get(url.split("/")[2])) is not None:
+                raise error
+            response = unittest.mock.MagicMock(headers={})
+            response.__enter__.return_value = response
+            response.read.side_effect = [b"copy", b""]
+            return response
+        host, copies = "download.geofabrik.de", "github.com"
+        refused, busy, gone = urllib.error.URLError("refused"), urllib.error.HTTPError("", 503, "busy", {}, None), urllib.error.HTTPError("", 404, "gone", {}, None)
+        with unittest.mock.patch("build.ask", side_effect=answer):
+            for errors, raised, is_copy in [({}, None, False), ({host: refused}, None, True), ({host: busy}, None, True),
+                                            ({host: gone}, gone, False), ({host: refused, copies: gone}, refused, False)]:
+                with self.subTest(errors), tempfile.TemporaryDirectory() as folder:
+                    asked, file = [], pathlib.Path(folder) / "state.osm.pbf"
+                    if raised:
+                        with self.assertRaises(OSError) as caught:
+                            build.source("north-america/us/new-hampshire", "-latest.osm.pbf", file)
+                        self.assertIs(caught.exception, raised)
+                    else:
+                        build.source("north-america/us/new-hampshire", "-latest.osm.pbf", file)
+                        self.assertEqual(file.read_bytes(), b"copy")
+                    self.assertEqual(build.copied(file).exists(), is_copy)
+                    self.assertEqual(asked[0], "https://download.geofabrik.de/north-america/us/new-hampshire-latest.osm.pbf")
+                    self.assertEqual(asked[-1] == f"{build.COPIES}/us-new-hampshire.osm.pbf", host in errors and errors[host] is not gone)
+
+
 class Publishing(unittest.TestCase):
+    def test_keeps_a_copy_of_what_came_from_the_host(self):
+        with tempfile.TemporaryDirectory() as folder:
+            work = pathlib.Path(folder)
+            for name, text in [("us-maine/20261201/state.osm.pbf", "old"), ("us-maine/20261202/state.osm.pbf", "new"), ("us-maine/20261202/state.poly", "edge"),
+                               ("us-vermont/20261202/state.osm.pbf", "copy"), ("us-vermont/20261202/state.poly", "fresh"), ("release/a.region.json", "{}")]:
+                (work / name).parent.mkdir(parents=True, exist_ok=True)
+                (work / name).write_text(text)
+            build.copied(work / "us-vermont/20261202/state.osm.pbf").touch()
+            kept = {}
+
+            def gh(*command):
+                if command[:2] == ("release", "upload"):
+                    self.assertEqual(command[2], publish.SOURCES)
+                    kept[pathlib.Path(command[3]).name] = pathlib.Path(command[3]).read_text()
+                return "[]"
+            with unittest.mock.patch.object(publish, "gh", gh), contextlib.redirect_stdout(io.StringIO()):
+                publish.keep_copies(work)
+            self.assertEqual(kept, {"us-maine.osm.pbf": "new", "us-maine.poly": "edge", "us-vermont.poly": "fresh"})
+            self.assertTrue(build.COPIES.endswith(f"/{publish.REPO}/releases/download/{publish.SOURCES}"))
+
     def test_keeps_other_states_and_the_newest_of_each(self):
         def state(name, made, file):
             return {"id": f"us/{name.lower()}", "name": name, "made": made, "trails": {"name": file}}

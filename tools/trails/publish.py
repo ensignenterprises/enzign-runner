@@ -4,6 +4,9 @@ release "trail-maps". States that are there already stay. Needs gh. The
 trail-maps workflow runs it when a hike or these tools change.
 
     tools/trails/publish.py
+
+Afterwards, --copies keeps what they were made from in the release
+"trail-sources", for when the host of the map data is away.
 """
 import argparse
 import json
@@ -13,12 +16,14 @@ import sys
 import tempfile
 import time
 
-REPO, TAG = "ensignenterprises/enzign-runner", "trail-maps"
+REPO, TAG, SOURCES = "ensignenterprises/enzign-runner", "trail-maps", "trail-sources"
 # The app reads the first. The second is the new one until everything is there.
 CATALOG, NEXT = "catalog.json", "next-catalog.json"
 NOTES = ("Trails and maps that the app downloads. Made by tools/trails from OpenStreetMap data, © OpenStreetMap contributors, "
          "under the Open Database License (https://www.openstreetmap.org/copyright). Heights: USGS 3DEP and others, "
          "through Terrain Tiles.")
+SOURCE_NOTES = ("What the trail maps were last made from, for when download.geofabrik.de is away. OpenStreetMap data cut out by Geofabrik, "
+                "© OpenStreetMap contributors, under the Open Database License (https://www.openstreetmap.org/copyright).")
 
 
 def merged(there, here):
@@ -109,10 +114,34 @@ def publish(release, here, version, fewer=False):
     return states
 
 
+def make_release(tag, title, notes):
+    if tag not in [one["tagName"] for one in json.loads(gh("release", "list", "--limit", "200", "--json", "tagName", "--repo", REPO))]:
+        gh("release", "create", tag, "--latest=false", "--title", title, "--notes", notes, "--repo", REPO)
+
+
+def keep_copies(work):
+    """Puts the newest files of each state in their own release, as build.source
+    looks for them."""
+    import build
+    make_release(SOURCES, "Trail sources", SOURCE_NOTES)
+    for state in sorted(work.iterdir()):
+        for name in ("state.osm.pbf", "state.poly"):
+            files = sorted(state.glob(f"*/{name}"))
+            if not files or build.copied(files[-1]).exists():
+                continue
+            with tempfile.TemporaryDirectory() as folder:
+                # GitHub takes the name of the file.
+                file = pathlib.Path(folder) / f"{state.name}{name.removeprefix('state')}"
+                file.symlink_to(files[-1].resolve())
+                print(f"Keeping {file.name}")
+                gh("release", "upload", SOURCES, str(file), "--clobber", "--repo", REPO)
+
+
 def main():
     options = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     options.add_argument("--fewer", action="store_true", help="publish even if many trails are gone")
     options.add_argument("--states", action="store_true", help="only finish a publishing that was cut off, and list the states for build.py")
+    options.add_argument("--copies", action="store_true", help="only keep a copy of the map data that build.py downloaded")
     options = options.parse_args()
     if options.states:
         for state in published()[1]:
@@ -120,12 +149,13 @@ def main():
         return
     # Only here, so that a mistake in the other tools can't stop the repair above.
     import build
+    if options.copies:
+        return keep_copies(build.WORK)
     release = build.WORK / "release"
     here = [json.loads(file.read_text()) for file in sorted(release.glob("*.region.json"))]
     if not here:
         sys.exit("Run tools/trails/build.py first.")
-    if TAG not in [one["tagName"] for one in json.loads(gh("release", "list", "--limit", "200", "--json", "tagName", "--repo", REPO))]:
-        gh("release", "create", TAG, "--latest=false", "--title", "Trail maps", "--notes", NOTES, "--repo", REPO)
+    make_release(TAG, "Trail maps", NOTES)
     states = publish(release, here, build.VERSION, options.fewer)
     print(f"Published {', '.join(state['name'] for state in states)}.")
 
