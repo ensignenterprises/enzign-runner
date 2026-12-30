@@ -1,0 +1,15 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Stillwater River from Woodbine to Lake Abundance",
+    "notes": "Two to three days. The two ends are hours apart by car, and the road to Lake Abundance is rough."
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-109.90307, 45.35065],
+      [-109.93533, 45.32909],
+      [-110.01243, 45.0917]
+    ]
+  }
+}

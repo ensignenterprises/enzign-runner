@@ -1,0 +1,13 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Emerald Lake"
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-110.9206, 45.45795],
+      [-110.9274, 45.4148]
+    ]
+  }
+}

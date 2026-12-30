@@ -1,0 +1,13 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Crow Lake"
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-109.63295, 45.20018],
+      [-109.56957, 45.18093]
+    ]
+  }
+}

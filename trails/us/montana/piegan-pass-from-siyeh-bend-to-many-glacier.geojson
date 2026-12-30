@@ -1,0 +1,15 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Piegan Pass from Siyeh Bend to Many Glacier",
+    "notes": "The two ends are far apart by road."
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-113.66747, 48.70152],
+      [-113.6883, 48.72068],
+      [-113.65601, 48.79494]
+    ]
+  }
+}

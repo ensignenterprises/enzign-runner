@@ -1,0 +1,13 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Teacup Lake"
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-112.94328, 45.62604],
+      [-112.99833, 45.5681]
+    ]
+  }
+}

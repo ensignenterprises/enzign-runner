@@ -1,0 +1,13 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Dean Falls on the Spotted Bear River"
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-113.30855, 47.93537],
+      [-113.2119, 47.87752]
+    ]
+  }
+}

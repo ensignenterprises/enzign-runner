@@ -1,0 +1,14 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Scenic Point",
+    "notes": "Open and very windy above the trees."
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-113.36156, 48.48513],
+      [-113.32221, 48.48501]
+    ]
+  }
+}

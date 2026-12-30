@@ -1,0 +1,17 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Kintla Lake to Bowman Lake over Boulder Pass and Brown Pass",
+    "notes": "Boulder Pass is often under snow until late July. Camping needs a permit. Both ends are on long gravel roads."
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-114.34571, 48.9357],
+      [-114.20376, 48.97728],
+      [-114.08984, 48.96071],
+      [-114.03564, 48.95079],
+      [-114.20172, 48.83008]
+    ]
+  }
+}

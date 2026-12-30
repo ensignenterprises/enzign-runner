@@ -1,0 +1,13 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Head of Bowman Lake"
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-114.20172, 48.83008],
+      [-114.12058, 48.90419]
+    ]
+  }
+}

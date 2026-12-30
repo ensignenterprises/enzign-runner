@@ -1,0 +1,14 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Elizabeth Lake from Chief Mountain",
+    "notes": "Drops to the Belly River first, so the way back is the climb."
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-113.65968, 48.99591],
+      [-113.72458, 48.89141]
+    ]
+  }
+}

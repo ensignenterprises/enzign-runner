@@ -1,0 +1,14 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Mount Sentinel by the M"
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-113.98041, 46.86212],
+      [-113.98008, 46.86212],
+      [-113.96328, 46.8522]
+    ]
+  }
+}

@@ -1,0 +1,15 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Bluebird Lake and Wolverine Lakes in the Ten Lakes"
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-114.90098, 48.94401],
+      [-114.93129, 48.94522],
+      [-114.91876, 48.96648],
+      [-114.88172, 48.97021]
+    ]
+  }
+}

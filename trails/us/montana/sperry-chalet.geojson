@@ -1,0 +1,13 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Sperry Chalet"
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-113.87557, 48.61679],
+      [-113.78573, 48.60516]
+    ]
+  }
+}

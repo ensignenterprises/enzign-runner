@@ -1,0 +1,15 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Big Salmon Lake from Holland Lake"
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-113.60246, 47.45203],
+      [-113.53096, 47.46103],
+      [-113.51259, 47.44323],
+      [-113.42147, 47.58822]
+    ]
+  }
+}

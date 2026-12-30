@@ -1,0 +1,13 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Whale Lake"
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-114.67435, 48.82882],
+      [-114.70716, 48.80755]
+    ]
+  }
+}

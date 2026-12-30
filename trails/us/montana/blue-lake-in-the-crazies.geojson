@@ -1,0 +1,13 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Blue Lake in the Crazies"
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-110.23917, 46.04264],
+      [-110.29149, 46.03367]
+    ]
+  }
+}

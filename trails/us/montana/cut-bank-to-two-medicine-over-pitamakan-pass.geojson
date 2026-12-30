@@ -1,0 +1,22 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Cut Bank to Two Medicine over Pitamakan Pass",
+    "notes": "The two ends are far apart by road."
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-113.38368, 48.60247],
+      [-113.456, 48.54347],
+      [-113.46245, 48.51726],
+      [-113.45696, 48.517],
+      [-113.45376, 48.51644],
+      [-113.45851, 48.51608],
+      [-113.45515, 48.51389],
+      [-113.45333, 48.51321],
+      [-113.45733, 48.51231],
+      [-113.36554, 48.49209]
+    ]
+  }
+}

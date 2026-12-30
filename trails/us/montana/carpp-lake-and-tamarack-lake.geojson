@@ -1,0 +1,14 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Carpp Lake and Tamarack Lake"
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-113.43685, 46.03068],
+      [-113.45376, 46.01485],
+      [-113.47209, 45.99342]
+    ]
+  }
+}

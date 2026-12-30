@@ -1,0 +1,14 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Cedar Lakes"
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-115.66532, 48.40945],
+      [-115.73929, 48.37954],
+      [-115.74561, 48.3749]
+    ]
+  }
+}

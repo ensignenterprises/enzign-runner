@@ -1,0 +1,13 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Hilgard Basin from Potomageton Park"
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-111.36031, 44.92721],
+      [-111.44704, 44.95923]
+    ]
+  }
+}

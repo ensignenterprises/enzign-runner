@@ -1,0 +1,13 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Thompson Lake in the Absarokas"
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-110.557, 45.23006],
+      [-110.55521, 45.17219]
+    ]
+  }
+}

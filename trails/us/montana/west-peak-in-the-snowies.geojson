@@ -1,0 +1,13 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "West Peak in the Snowies"
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-109.51167, 46.79172],
+      [-109.53687, 46.77906]
+    ]
+  }
+}

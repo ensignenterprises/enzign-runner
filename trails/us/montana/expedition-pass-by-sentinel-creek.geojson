@@ -1,0 +1,13 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Expedition Pass by Sentinel Creek"
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-111.36031, 44.92721],
+      [-111.4622, 44.96524]
+    ]
+  }
+}

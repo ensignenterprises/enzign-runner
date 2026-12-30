@@ -1,0 +1,13 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Thornton Lake"
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-112.91056, 46.2734],
+      [-113.03467, 46.26077]
+    ]
+  }
+}

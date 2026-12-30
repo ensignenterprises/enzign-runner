@@ -1,0 +1,13 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Goat Lake on Tin Cup Creek"
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-114.22409, 46.01307],
+      [-114.35458, 45.98216]
+    ]
+  }
+}

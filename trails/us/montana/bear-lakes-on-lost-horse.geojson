@@ -1,0 +1,14 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Bear Lakes on Lost Horse"
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-114.49261, 46.11575],
+      [-114.48258, 46.10827],
+      [-114.47263, 46.0983]
+    ]
+  }
+}

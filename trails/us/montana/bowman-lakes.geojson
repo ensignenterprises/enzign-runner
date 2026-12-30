@@ -1,0 +1,15 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Bowman Lakes"
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-112.88719, 46.27984],
+      [-113.02234, 46.31186],
+      [-113.02599, 46.31428],
+      [-113.02407, 46.31707]
+    ]
+  }
+}

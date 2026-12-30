@@ -1,0 +1,13 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Moose Lake in the Crazies"
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-110.42042, 46.01434],
+      [-110.38715, 46.06888]
+    ]
+  }
+}

@@ -1,0 +1,13 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Signal Rock"
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-113.76329, 46.15053],
+      [-113.78072, 46.14439]
+    ]
+  }
+}

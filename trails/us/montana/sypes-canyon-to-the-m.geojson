@@ -1,0 +1,14 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Sypes Canyon to the M"
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-111.00792, 45.74526],
+      [-110.97839, 45.72229],
+      [-110.97708, 45.70996]
+    ]
+  }
+}

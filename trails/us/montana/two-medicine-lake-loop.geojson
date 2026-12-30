@@ -1,0 +1,16 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Two Medicine Lake Loop"
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-113.36554, 48.49209],
+      [-113.42809, 48.47816],
+      [-113.39775, 48.46732],
+      [-113.36949, 48.4833],
+      [-113.36554, 48.49209]
+    ]
+  }
+}

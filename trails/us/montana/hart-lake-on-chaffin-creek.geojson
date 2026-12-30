@@ -1,0 +1,13 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Hart Lake on Chaffin Creek"
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-114.21376, 45.95526],
+      [-114.31997, 45.94837]
+    ]
+  }
+}

@@ -1,0 +1,13 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Bluebird Lake"
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-114.90098, 48.94401],
+      [-114.93129, 48.94522]
+    ]
+  }
+}

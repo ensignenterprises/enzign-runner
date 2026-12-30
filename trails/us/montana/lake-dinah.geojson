@@ -1,0 +1,13 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Lake Dinah"
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-113.70278, 47.24351],
+      [-113.71484, 47.25682]
+    ]
+  }
+}

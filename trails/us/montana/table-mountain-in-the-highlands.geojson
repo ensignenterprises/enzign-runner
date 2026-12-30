@@ -1,0 +1,13 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Table Mountain in the Highlands"
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-112.44234, 45.71195],
+      [-112.46217, 45.74238]
+    ]
+  }
+}

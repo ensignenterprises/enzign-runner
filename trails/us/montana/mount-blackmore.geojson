@@ -1,0 +1,13 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Mount Blackmore"
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-110.9801, 45.48497],
+      [-111.00363, 45.44458]
+    ]
+  }
+}

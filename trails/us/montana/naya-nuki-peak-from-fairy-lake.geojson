@@ -1,0 +1,13 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Naya Nuki Peak from Fairy Lake"
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-110.96056, 45.90679],
+      [-110.96297, 45.89134]
+    ]
+  }
+}

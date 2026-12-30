@@ -1,0 +1,13 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Cedar Lake in the Missions"
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-113.92372, 47.68778],
+      [-113.94893, 47.66044]
+    ]
+  }
+}

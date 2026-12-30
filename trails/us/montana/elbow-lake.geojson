@@ -1,0 +1,14 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Elbow Lake",
+    "notes": "A long climb of over 3,500 ft to the lake under Mount Cowen."
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-110.53647, 45.31693],
+      [-110.48496, 45.37297]
+    ]
+  }
+}

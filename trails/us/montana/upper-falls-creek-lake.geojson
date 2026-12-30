@@ -1,0 +1,13 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Upper Falls Creek Lake"
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-111.48969, 45.35867],
+      [-111.45559, 45.38976]
+    ]
+  }
+}

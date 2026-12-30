@@ -1,0 +1,15 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Ramshorn Peak from Tom Miner Basin",
+    "notes": "Grizzly bears are common in the basin."
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-111.06354, 45.12952],
+      [-111.10476, 45.13416],
+      [-111.09292, 45.15531]
+    ]
+  }
+}

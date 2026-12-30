@@ -1,0 +1,14 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Columbia Mountain",
+    "notes": "Climbs over 4,000 ft, with little water."
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-114.11579, 48.38157],
+      [-114.09803, 48.34671]
+    ]
+  }
+}

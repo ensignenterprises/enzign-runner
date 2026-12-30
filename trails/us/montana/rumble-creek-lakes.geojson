@@ -1,0 +1,15 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Rumble Creek Lakes",
+    "notes": "Very steep, on an unmarked path."
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-113.64098, 47.52348],
+      [-113.60019, 47.52769],
+      [-113.58995, 47.52851]
+    ]
+  }
+}

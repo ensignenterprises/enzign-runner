@@ -1,0 +1,16 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Triple Divide Pass from Cut Bank to Saint Mary",
+    "notes": "The two ends are far apart by road. Camping on the way needs a permit."
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-113.38368, 48.60247],
+      [-113.51361, 48.57429],
+      [-113.51026, 48.6459],
+      [-113.43771, 48.73838]
+    ]
+  }
+}

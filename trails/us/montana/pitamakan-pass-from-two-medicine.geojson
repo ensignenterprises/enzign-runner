@@ -1,0 +1,13 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Pitamakan Pass from Two Medicine"
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-113.36554, 48.49209],
+      [-113.46245, 48.51726]
+    ]
+  }
+}

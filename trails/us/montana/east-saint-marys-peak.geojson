@@ -1,0 +1,14 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "East Saint Marys Peak",
+    "notes": "Very steep and rocky. On the Flathead Reservation, where visitors need a tribal permit."
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-113.938, 47.26774],
+      [-113.91182, 47.30235]
+    ]
+  }
+}

@@ -1,0 +1,13 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Poia Lake"
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-113.63393, 48.80553],
+      [-113.60676, 48.8498]
+    ]
+  }
+}

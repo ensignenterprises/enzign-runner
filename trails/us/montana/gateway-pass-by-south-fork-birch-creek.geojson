@@ -1,0 +1,13 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Gateway Pass by South Fork Birch Creek"
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-112.90315, 48.16088],
+      [-112.9452, 48.05343]
+    ]
+  }
+}

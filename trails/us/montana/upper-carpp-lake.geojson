@@ -1,0 +1,13 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Upper Carpp Lake"
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-113.43685, 46.03068],
+      [-113.45534, 45.99731]
+    ]
+  }
+}

@@ -1,0 +1,13 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Mystic Lake by New World Gulch"
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-110.92421, 45.60901],
+      [-110.91891, 45.55462]
+    ]
+  }
+}

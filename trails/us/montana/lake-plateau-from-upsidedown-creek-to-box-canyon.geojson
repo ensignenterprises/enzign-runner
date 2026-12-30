@@ -1,0 +1,17 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Lake Plateau from Upsidedown Creek to Box Canyon",
+    "notes": "Four days or so. Snow stays on the plateau into July."
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-110.24023, 45.29524],
+      [-110.1288, 45.27644],
+      [-110.07779, 45.27862],
+      [-110.11312, 45.21225],
+      [-110.24912, 45.27362]
+    ]
+  }
+}

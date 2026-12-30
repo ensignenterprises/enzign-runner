@@ -1,0 +1,13 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Gunsight Lake"
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-113.65224, 48.67743],
+      [-113.7092, 48.62744]
+    ]
+  }
+}

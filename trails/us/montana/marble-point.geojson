@@ -1,0 +1,13 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Marble Point"
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-111.26707, 45.0627],
+      [-111.23619, 45.0769]
+    ]
+  }
+}

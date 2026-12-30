@@ -1,0 +1,17 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Sky Rim from Daly Creek to Black Butte",
+    "notes": "In the northwest corner of Yellowstone, along its border. No water on the ridge, and steep and narrow below Big Horn Peak. Grizzly bears are common."
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-111.13952, 45.04851],
+      [-111.12835, 45.10026],
+      [-111.06312, 45.07093],
+      [-111.04993, 45.06688],
+      [-111.11403, 45.03496]
+    ]
+  }
+}

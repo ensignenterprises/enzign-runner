@@ -1,0 +1,13 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Morning Star Lake"
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-113.38368, 48.60247],
+      [-113.456, 48.54347]
+    ]
+  }
+}

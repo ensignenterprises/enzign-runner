@@ -1,0 +1,13 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Granite Lake in the Cabinets"
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-115.62568, 48.29554],
+      [-115.68914, 48.25311]
+    ]
+  }
+}

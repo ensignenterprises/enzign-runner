@@ -1,0 +1,13 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Lagoon Lake in the Missions"
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-113.79313, 47.38162],
+      [-113.84672, 47.36241]
+    ]
+  }
+}

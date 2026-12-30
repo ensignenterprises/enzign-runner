@@ -1,0 +1,13 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Blackfoot Lake in the Jewel Basin"
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-113.9481, 48.16104],
+      [-113.9198, 48.18195]
+    ]
+  }
+}

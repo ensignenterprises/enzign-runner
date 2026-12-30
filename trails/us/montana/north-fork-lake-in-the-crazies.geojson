@@ -1,0 +1,13 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "North Fork Lake in the Crazies"
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-110.43032, 46.14181],
+      [-110.38029, 46.11228]
+    ]
+  }
+}

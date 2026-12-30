@@ -1,0 +1,13 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Peterson Lake on Sweeney Creek"
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-114.14851, 46.62236],
+      [-114.23539, 46.636]
+    ]
+  }
+}

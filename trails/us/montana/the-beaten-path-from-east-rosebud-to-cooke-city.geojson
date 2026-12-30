@@ -1,0 +1,20 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "The Beaten Path from East Rosebud to Cooke City",
+    "notes": "Across the whole range in two to four days. Snow stays on the high plateau into July. The two ends are hours apart by car."
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-109.63534, 45.19712],
+      [-109.65833, 45.16527],
+      [-109.68637, 45.14708],
+      [-109.6874, 45.13964],
+      [-109.75683, 45.1117],
+      [-109.78275, 45.09743],
+      [-109.78832, 45.06106],
+      [-109.86837, 45.01773]
+    ]
+  }
+}

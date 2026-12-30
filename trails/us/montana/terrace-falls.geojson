@@ -1,0 +1,14 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Terrace Falls",
+    "notes": "On the Flathead Reservation, where visitors need a tribal permit."
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-114.00177, 47.5201],
+      [-113.94867, 47.51967]
+    ]
+  }
+}

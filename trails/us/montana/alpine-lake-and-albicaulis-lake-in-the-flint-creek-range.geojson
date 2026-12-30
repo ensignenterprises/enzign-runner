@@ -1,0 +1,14 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Alpine Lake and Albicaulis Lake in the Flint Creek Range"
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-113.03656, 46.30018],
+      [-113.05922, 46.33133],
+      [-113.05251, 46.33589]
+    ]
+  }
+}

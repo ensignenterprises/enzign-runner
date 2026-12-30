@@ -1,0 +1,13 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Minor Lake"
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-115.63584, 48.35595],
+      [-115.72604, 48.34742]
+    ]
+  }
+}

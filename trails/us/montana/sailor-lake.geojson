@@ -1,0 +1,13 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Sailor Lake"
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-112.06437, 45.60865],
+      [-112.09293, 45.60245]
+    ]
+  }
+}

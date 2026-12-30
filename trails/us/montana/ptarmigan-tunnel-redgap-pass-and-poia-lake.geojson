@@ -1,0 +1,18 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Ptarmigan Tunnel, Redgap Pass and Poia Lake",
+    "notes": "Only while the doors of Ptarmigan Tunnel are open, usually from about mid-July to late September. Two to three days, with a permit for the camps. The ends are about 3 mi apart on the Many Glacier road."
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-113.67931, 48.79974],
+      [-113.70773, 48.84962],
+      [-113.72516, 48.89187],
+      [-113.68873, 48.86306],
+      [-113.6122, 48.85434],
+      [-113.63393, 48.80553]
+    ]
+  }
+}

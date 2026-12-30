@@ -1,0 +1,13 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Piegan Pass from Siyeh Bend"
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-113.66747, 48.70152],
+      [-113.6883, 48.72068]
+    ]
+  }
+}

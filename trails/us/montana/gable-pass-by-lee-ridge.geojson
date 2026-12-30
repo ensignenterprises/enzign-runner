@@ -1,0 +1,13 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Gable Pass by Lee Ridge"
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-113.65205, 48.98982],
+      [-113.63544, 48.91566]
+    ]
+  }
+}

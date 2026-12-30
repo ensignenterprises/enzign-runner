@@ -1,0 +1,14 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Grinnell Glacier Overlook from Logan Pass",
+    "notes": "The last stretch above the Highline is short and very steep."
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-113.71813, 48.6966],
+      [-113.74352, 48.76229]
+    ]
+  }
+}

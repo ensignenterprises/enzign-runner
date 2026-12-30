@@ -1,0 +1,13 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Bobcat Lakes"
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-113.17151, 45.60468],
+      [-113.21874, 45.62145]
+    ]
+  }
+}

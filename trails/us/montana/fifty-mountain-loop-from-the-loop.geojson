@@ -1,0 +1,19 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Fifty Mountain Loop from the Loop",
+    "notes": "Two to three days, with a permit for the camps. Steep snow at Ahern Drift can stop you into July or later."
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-113.78082, 48.74566],
+      [-113.84247, 48.78635],
+      [-113.86139, 48.85266],
+      [-113.80118, 48.8238],
+      [-113.778, 48.77167],
+      [-113.8004, 48.75493],
+      [-113.78082, 48.74566]
+    ]
+  }
+}

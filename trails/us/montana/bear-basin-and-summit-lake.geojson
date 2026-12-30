@@ -1,0 +1,13 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Bear Basin and Summit Lake"
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-111.33409, 45.28471],
+      [-111.38085, 45.36049]
+    ]
+  }
+}

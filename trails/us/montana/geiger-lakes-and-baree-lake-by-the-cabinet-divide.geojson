@@ -1,0 +1,16 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Geiger Lakes and Baree Lake by the Cabinet Divide"
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-115.50434, 48.02662],
+      [-115.53291, 48.01673],
+      [-115.54139, 47.98705],
+      [-115.53991, 47.96177],
+      [-115.49157, 47.95197]
+    ]
+  }
+}

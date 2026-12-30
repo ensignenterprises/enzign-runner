@@ -1,0 +1,18 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Grinnell Glacier",
+    "notes": "A steep snowfield can close the upper part into July. A boat across the two lakes makes it shorter."
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-113.65751, 48.79547],
+      [-113.66189, 48.7927],
+      [-113.6631, 48.78948],
+      [-113.6731, 48.78644],
+      [-113.6941, 48.77581],
+      [-113.7286, 48.75961]
+    ]
+  }
+}

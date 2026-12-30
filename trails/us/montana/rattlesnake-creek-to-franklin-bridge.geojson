@@ -1,0 +1,13 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Rattlesnake Creek to Franklin Bridge"
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-113.96156, 46.92497],
+      [-113.83659, 46.98043]
+    ]
+  }
+}

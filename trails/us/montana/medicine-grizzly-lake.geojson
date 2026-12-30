@@ -1,0 +1,14 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Medicine Grizzly Lake",
+    "notes": "The park sometimes closes it for bears."
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-113.38368, 48.60247],
+      [-113.4896, 48.56845]
+    ]
+  }
+}

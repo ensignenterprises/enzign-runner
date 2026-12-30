@@ -1,0 +1,14 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Ripple Lake and Hidden Lake"
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-113.52828, 45.99839],
+      [-113.52875, 45.93676],
+      [-113.55643, 45.93162]
+    ]
+  }
+}

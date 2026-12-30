@@ -1,0 +1,15 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Highline Trail from Logan Pass to the Loop",
+    "notes": "Along the Garden Wall to Granite Park, then down to the Loop. Some ledges near the start have a cable and a long drop. Snow often keeps it closed into July."
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-113.71813, 48.6966],
+      [-113.71796, 48.72851],
+      [-113.8004, 48.75493]
+    ]
+  }
+}

@@ -1,0 +1,13 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Deer Lake in the Spanish Peaks"
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-111.20394, 45.29891],
+      [-111.27541, 45.32758]
+    ]
+  }
+}

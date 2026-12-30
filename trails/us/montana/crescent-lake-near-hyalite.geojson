@@ -1,0 +1,13 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Crescent Lake near Hyalite"
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-110.97927, 45.48468],
+      [-110.96391, 45.47509]
+    ]
+  }
+}

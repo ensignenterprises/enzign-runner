@@ -1,0 +1,20 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Chinese Wall Loop from Benchmark",
+    "notes": "A week or more in the wilderness, far from any road. Snow stays under the wall into July, and grizzly bears are common."
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-112.88867, 47.50299],
+      [-113.08067, 47.64728],
+      [-113.16111, 47.72861],
+      [-113.1613, 47.73088],
+      [-113.0716, 47.7275],
+      [-112.9386, 47.77917],
+      [-112.97762, 47.71288],
+      [-112.88867, 47.50299]
+    ]
+  }
+}

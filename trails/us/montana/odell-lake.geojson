@@ -1,0 +1,13 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Odell Lake"
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-113.17169, 45.54713],
+      [-113.23416, 45.57364]
+    ]
+  }
+}

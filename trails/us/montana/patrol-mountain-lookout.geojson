@@ -1,0 +1,13 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Patrol Mountain Lookout"
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-112.88533, 47.48765],
+      [-112.89269, 47.45021]
+    ]
+  }
+}

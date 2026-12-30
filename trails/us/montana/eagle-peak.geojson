@@ -1,0 +1,13 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Eagle Peak"
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-115.37897, 47.26196],
+      [-115.38272, 47.28256]
+    ]
+  }
+}

@@ -1,0 +1,13 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Cosley Lake from Chief Mountain"
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-113.65968, 48.99591],
+      [-113.74553, 48.92744]
+    ]
+  }
+}

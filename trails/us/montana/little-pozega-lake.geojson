@@ -1,0 +1,13 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Little Pozega Lake"
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-113.03656, 46.30018],
+      [-113.07213, 46.27855]
+    ]
+  }
+}

@@ -1,0 +1,13 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Lena Lake in the Big Hole"
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-113.67775, 45.29632],
+      [-113.72013, 45.34819]
+    ]
+  }
+}

@@ -1,0 +1,13 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Big Baldy Mountain"
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-110.6214, 46.91251],
+      [-110.60639, 46.96882]
+    ]
+  }
+}

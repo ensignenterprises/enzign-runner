@@ -1,0 +1,13 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Rainbow Lake on the East Rosebud"
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-109.63534, 45.19712],
+      [-109.6874, 45.13964]
+    ]
+  }
+}

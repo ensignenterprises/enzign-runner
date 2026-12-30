@@ -1,0 +1,15 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Arrow Lake",
+    "notes": "Over Howe Ridge, so there is a long climb both ways."
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-113.88829, 48.63761],
+      [-113.91576, 48.67097],
+      [-113.88769, 48.703]
+    ]
+  }
+}

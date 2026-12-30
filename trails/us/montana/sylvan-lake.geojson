@@ -1,0 +1,13 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Sylvan Lake"
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-109.63295, 45.20018],
+      [-109.58754, 45.19096]
+    ]
+  }
+}

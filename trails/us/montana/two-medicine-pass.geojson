@@ -1,0 +1,15 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Two Medicine Pass"
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-113.36949, 48.4833],
+      [-113.4247, 48.43542],
+      [-113.4401, 48.43604],
+      [-113.41973, 48.42626]
+    ]
+  }
+}

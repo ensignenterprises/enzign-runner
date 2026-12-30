@@ -1,0 +1,13 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Blackmore Lake"
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-110.9801, 45.48497],
+      [-110.98414, 45.46959]
+    ]
+  }
+}

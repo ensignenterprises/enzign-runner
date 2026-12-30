@@ -1,0 +1,14 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Castle Lake and Horse Creek Pass"
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-110.6, 45.11284],
+      [-110.61133, 45.14269],
+      [-110.5583, 45.13563]
+    ]
+  }
+}

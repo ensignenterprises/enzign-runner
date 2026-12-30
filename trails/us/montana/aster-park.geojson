@@ -1,0 +1,13 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Aster Park"
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-113.36949, 48.4833],
+      [-113.37776, 48.46664]
+    ]
+  }
+}

@@ -1,0 +1,13 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Casey Peak"
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-111.85245, 46.46209],
+      [-111.81945, 46.42892]
+    ]
+  }
+}

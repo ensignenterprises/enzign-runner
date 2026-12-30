@@ -1,0 +1,13 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Keyser Brown Lake"
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-109.41137, 45.07902],
+      [-109.52865, 45.0881]
+    ]
+  }
+}

@@ -1,0 +1,13 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Blue Lakes on the Spotted Bear River"
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-113.30855, 47.93537],
+      [-113.28218, 47.92051]
+    ]
+  }
+}

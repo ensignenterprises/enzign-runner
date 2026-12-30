@@ -1,0 +1,13 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Goat Mountain Lakes"
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-113.0361, 46.40252],
+      [-113.0555, 46.37869]
+    ]
+  }
+}

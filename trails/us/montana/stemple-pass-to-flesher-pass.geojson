@@ -1,0 +1,13 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Stemple Pass to Flesher Pass"
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-112.49513, 46.89374],
+      [-112.35788, 46.97505]
+    ]
+  }
+}

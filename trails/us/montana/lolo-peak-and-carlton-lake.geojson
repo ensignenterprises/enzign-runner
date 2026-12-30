@@ -1,0 +1,15 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Lolo Peak and Carlton Lake",
+    "notes": "The last part from the lake is a steep walk over rock without much of a trail."
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-114.19216, 46.71704],
+      [-114.2136, 46.68024],
+      [-114.24431, 46.67477]
+    ]
+  }
+}

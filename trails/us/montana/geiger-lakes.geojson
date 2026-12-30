@@ -1,0 +1,13 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Geiger Lakes"
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-115.50434, 48.02662],
+      [-115.53291, 48.01673]
+    ]
+  }
+}

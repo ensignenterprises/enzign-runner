@@ -1,0 +1,14 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Sky Top Lakes"
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-109.91103, 45.04644],
+      [-109.89271, 45.06562],
+      [-109.81657, 45.12921]
+    ]
+  }
+}

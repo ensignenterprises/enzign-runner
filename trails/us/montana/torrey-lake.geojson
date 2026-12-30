@@ -1,0 +1,13 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Torrey Lake"
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-113.08003, 45.53542],
+      [-112.97112, 45.46946]
+    ]
+  }
+}

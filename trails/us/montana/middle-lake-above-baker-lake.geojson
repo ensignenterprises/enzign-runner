@@ -1,0 +1,14 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Middle Lake above Baker Lake"
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-114.242, 45.89502],
+      [-114.26184, 45.89188],
+      [-114.27478, 45.89172]
+    ]
+  }
+}

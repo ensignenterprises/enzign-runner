@@ -1,0 +1,13 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Piper Lake"
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-113.84861, 47.63868],
+      [-113.92564, 47.63049]
+    ]
+  }
+}

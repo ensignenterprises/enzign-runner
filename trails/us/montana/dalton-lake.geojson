@@ -1,0 +1,14 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Dalton Lake"
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-114.97833, 46.98352],
+      [-114.9697, 46.95284],
+      [-114.95694, 46.93828]
+    ]
+  }
+}

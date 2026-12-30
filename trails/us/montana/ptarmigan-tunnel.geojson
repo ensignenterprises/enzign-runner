@@ -1,0 +1,15 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Ptarmigan Tunnel",
+    "notes": "The doors of the tunnel are usually open from about mid-July to late September."
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-113.67931, 48.79974],
+      [-113.71105, 48.84304],
+      [-113.70773, 48.84962]
+    ]
+  }
+}

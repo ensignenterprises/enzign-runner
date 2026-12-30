@@ -1,0 +1,13 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Mount Henry in the Yaak"
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-115.50597, 48.90844],
+      [-115.51897, 48.8835]
+    ]
+  }
+}

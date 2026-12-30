@@ -1,0 +1,18 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Pacific Northwest Trail through Glacier",
+    "notes": "From Chief Mountain to Bowman Lake. The camps need a permit. Snow stays on the passes well into July, and the two ends are hours apart by car."
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-113.65968, 48.99591],
+      [-113.74553, 48.92744],
+      [-113.86513, 48.88173],
+      [-113.88834, 48.95934],
+      [-114.03564, 48.95079],
+      [-114.20172, 48.83008]
+    ]
+  }
+}

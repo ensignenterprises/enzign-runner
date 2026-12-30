@@ -1,0 +1,14 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Duffy Lake"
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-114.14851, 46.62236],
+      [-114.23539, 46.636],
+      [-114.25615, 46.64162]
+    ]
+  }
+}

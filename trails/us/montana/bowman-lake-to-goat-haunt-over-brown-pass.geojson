@@ -1,0 +1,16 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Bowman Lake to Goat Haunt over Brown Pass",
+    "notes": "Goat Haunt has no road. Leave by the boat to Waterton in Canada, if it runs, or on foot, and carry a passport."
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-114.20172, 48.83008],
+      [-114.03564, 48.95079],
+      [-114.00522, 48.94047],
+      [-113.88834, 48.95934]
+    ]
+  }
+}

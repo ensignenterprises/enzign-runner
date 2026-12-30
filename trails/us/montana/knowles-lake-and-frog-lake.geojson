@@ -1,0 +1,14 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Knowles Lake and Frog Lake"
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-115.26351, 47.70343],
+      [-115.28164, 47.6907],
+      [-115.28107, 47.69334]
+    ]
+  }
+}

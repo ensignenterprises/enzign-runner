@@ -1,0 +1,14 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Pyramid Pass and Pyramid Lake"
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-113.42533, 47.26019],
+      [-113.38064, 47.26696],
+      [-113.37638, 47.2638]
+    ]
+  }
+}

@@ -1,0 +1,14 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Hub Lake and Hazel Lake"
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-115.33881, 47.28687],
+      [-115.36453, 47.27372],
+      [-115.37442, 47.27582]
+    ]
+  }
+}

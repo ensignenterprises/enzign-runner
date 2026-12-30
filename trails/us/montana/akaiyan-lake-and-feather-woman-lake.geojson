@@ -1,0 +1,14 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Akaiyan Lake and Feather Woman Lake"
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-113.87557, 48.61679],
+      [-113.78068, 48.61759],
+      [-113.77883, 48.62023]
+    ]
+  }
+}

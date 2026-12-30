@@ -1,0 +1,13 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Capri Lake"
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-114.07737, 45.72107],
+      [-114.0902, 45.7305]
+    ]
+  }
+}

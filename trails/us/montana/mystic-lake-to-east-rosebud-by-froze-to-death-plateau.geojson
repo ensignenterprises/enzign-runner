@@ -1,0 +1,20 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Mystic Lake to East Rosebud by Froze-to-Death Plateau",
+    "notes": "High, open and stony, with no shelter from storms. The two ends are far apart by road."
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-109.72995, 45.24562],
+      [-109.73292, 45.24568],
+      [-109.7342, 45.24351],
+      [-109.73634, 45.23967],
+      [-109.74542, 45.23382],
+      [-109.75932, 45.22549],
+      [-109.71608, 45.21267],
+      [-109.64295, 45.20828]
+    ]
+  }
+}

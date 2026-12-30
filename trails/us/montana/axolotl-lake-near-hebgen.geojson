@@ -1,0 +1,13 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Axolotl Lake near Hebgen"
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-111.35808, 44.92338],
+      [-111.33802, 44.9127]
+    ]
+  }
+}

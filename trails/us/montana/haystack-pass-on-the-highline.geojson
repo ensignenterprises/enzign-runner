@@ -1,0 +1,14 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Haystack Pass on the Highline",
+    "notes": "Some ledges near the start have a cable and a long drop. Snow often keeps the trail closed into July."
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-113.71813, 48.6966],
+      [-113.72609, 48.73679]
+    ]
+  }
+}

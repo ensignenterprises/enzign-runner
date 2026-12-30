@@ -1,0 +1,13 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Hemlock Lake"
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-113.78233, 47.42725],
+      [-113.83155, 47.43797]
+    ]
+  }
+}

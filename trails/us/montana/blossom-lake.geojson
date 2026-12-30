@@ -1,0 +1,14 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Blossom Lake"
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-115.71661, 47.57682],
+      [-115.74134, 47.55464],
+      [-115.74626, 47.54799]
+    ]
+  }
+}

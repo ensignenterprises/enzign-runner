@@ -1,0 +1,14 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Continental Divide Trail from Goldstone Pass to Lemhi Pass",
+    "notes": "On the open Divide with little water. The two ends are far apart by road."
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-113.56708, 45.14303],
+      [-113.44494, 44.97462]
+    ]
+  }
+}

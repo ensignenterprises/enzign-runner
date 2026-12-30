@@ -1,0 +1,13 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Faith Lake by the Chain-of-Lakes Trail"
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-113.73434, 45.95652],
+      [-113.74863, 46.01511]
+    ]
+  }
+}

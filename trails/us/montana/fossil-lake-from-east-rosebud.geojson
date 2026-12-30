@@ -1,0 +1,15 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Fossil Lake from East Rosebud",
+    "notes": "Snow stays on the high plateau into July."
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-109.63534, 45.19712],
+      [-109.6874, 45.13964],
+      [-109.78275, 45.09743]
+    ]
+  }
+}

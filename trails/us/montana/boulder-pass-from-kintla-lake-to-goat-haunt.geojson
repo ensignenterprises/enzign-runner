@@ -1,0 +1,18 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Boulder Pass from Kintla Lake to Goat Haunt",
+    "notes": "Boulder Pass is often under snow until late July. Goat Haunt has no road. Camping needs a permit."
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-114.34571, 48.9357],
+      [-114.20376, 48.97728],
+      [-114.08984, 48.96071],
+      [-114.03564, 48.95079],
+      [-114.00522, 48.94047],
+      [-113.88834, 48.95934]
+    ]
+  }
+}

@@ -1,0 +1,13 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Redrock Falls"
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-113.67864, 48.79766],
+      [-113.71092, 48.79518]
+    ]
+  }
+}

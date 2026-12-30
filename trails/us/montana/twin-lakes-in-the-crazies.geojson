@@ -1,0 +1,13 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Twin Lakes in the Crazies"
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-110.23917, 46.04264],
+      [-110.31353, 46.04369]
+    ]
+  }
+}

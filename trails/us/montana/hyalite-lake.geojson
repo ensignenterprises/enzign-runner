@@ -1,0 +1,14 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Hyalite Lake",
+    "notes": "Past Grotto Falls and many smaller ones."
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-110.96232, 45.44745],
+      [-110.95244, 45.39173]
+    ]
+  }
+}

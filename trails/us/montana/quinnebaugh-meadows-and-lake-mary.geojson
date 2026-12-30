@@ -1,0 +1,13 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Quinnebaugh Meadows and Lake Mary"
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-109.49592, 45.16865],
+      [-109.56355, 45.15239]
+    ]
+  }
+}

@@ -1,0 +1,13 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Glen Lake"
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-114.25252, 46.43571],
+      [-114.28587, 46.45297]
+    ]
+  }
+}

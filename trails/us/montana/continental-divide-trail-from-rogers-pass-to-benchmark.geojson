@@ -1,0 +1,22 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Continental Divide Trail from Rogers Pass to Benchmark",
+    "notes": "Through the Scapegoat Wilderness, with a long dry start on the open Divide. The two ends are far apart by road."
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-112.37084, 47.07635],
+      [-112.42887, 47.14272],
+      [-112.75515, 47.3517],
+      [-112.8449, 47.41229],
+      [-112.87001, 47.45821],
+      [-112.88373, 47.48158],
+      [-112.88489, 47.49302],
+      [-112.88874, 47.49758],
+      [-112.88856, 47.50011],
+      [-112.88867, 47.50299]
+    ]
+  }
+}

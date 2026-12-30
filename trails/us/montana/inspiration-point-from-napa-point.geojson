@@ -1,0 +1,13 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Inspiration Point from Napa Point"
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-113.73361, 47.78632],
+      [-113.65284, 47.77649]
+    ]
+  }
+}

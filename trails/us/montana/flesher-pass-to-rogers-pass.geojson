@@ -1,0 +1,13 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Flesher Pass to Rogers Pass"
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-112.35789, 46.97553],
+      [-112.37084, 47.07635]
+    ]
+  }
+}

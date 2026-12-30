@@ -1,0 +1,13 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Sunlight Lake"
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-110.40663, 46.16183],
+      [-110.39137, 46.11181]
+    ]
+  }
+}

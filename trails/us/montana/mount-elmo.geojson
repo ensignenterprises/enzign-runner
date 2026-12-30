@@ -1,0 +1,13 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Mount Elmo"
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-110.42449, 46.27507],
+      [-110.44882, 46.27703]
+    ]
+  }
+}

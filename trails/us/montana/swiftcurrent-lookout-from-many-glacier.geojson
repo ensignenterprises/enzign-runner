@@ -1,0 +1,14 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Swiftcurrent Lookout from Many Glacier"
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-113.67864, 48.79766],
+      [-113.76433, 48.77834],
+      [-113.76679, 48.7856]
+    ]
+  }
+}

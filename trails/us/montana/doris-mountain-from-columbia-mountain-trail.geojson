@@ -1,0 +1,13 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Doris Mountain from Columbia Mountain Trail"
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-114.11579, 48.38157],
+      [-114.07753, 48.3037]
+    ]
+  }
+}

@@ -1,0 +1,14 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Lake Isabel from Walton",
+    "notes": "Camping needs a permit."
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-113.58958, 48.28327],
+      [-113.49238, 48.42435]
+    ]
+  }
+}

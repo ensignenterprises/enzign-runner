@@ -1,0 +1,23 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Dawson Pass and Pitamakan Pass Loop",
+    "notes": "A long stretch on the Continental Divide is narrow, stony and very windy, and has no shelter from storms."
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-113.36554, 48.49209],
+      [-113.44586, 48.48016],
+      [-113.47191, 48.48721],
+      [-113.46245, 48.51726],
+      [-113.45696, 48.517],
+      [-113.45376, 48.51644],
+      [-113.45851, 48.51608],
+      [-113.45515, 48.51389],
+      [-113.45333, 48.51321],
+      [-113.45733, 48.51231],
+      [-113.36554, 48.49209]
+    ]
+  }
+}

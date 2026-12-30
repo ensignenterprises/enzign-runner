@@ -1,0 +1,14 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Siamese Lakes",
+    "notes": "Many people take two days."
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-114.80392, 46.90857],
+      [-114.90873, 46.85549]
+    ]
+  }
+}

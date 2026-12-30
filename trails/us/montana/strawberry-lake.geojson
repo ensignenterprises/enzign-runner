@@ -1,0 +1,13 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Strawberry Lake"
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-113.99286, 48.18715],
+      [-113.9795, 48.20676]
+    ]
+  }
+}

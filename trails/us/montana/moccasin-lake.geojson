@@ -1,0 +1,13 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Moccasin Lake"
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-110.07404, 45.50831],
+      [-110.00805, 45.49267]
+    ]
+  }
+}

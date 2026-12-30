@@ -1,0 +1,15 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Continental Divide Trail from Lemhi Pass to Bannock Pass",
+    "notes": "On the open Divide with little water. The two ends are far apart by road."
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-113.44494, 44.97462],
+      [-113.42814, 44.85223],
+      [-113.27201, 44.81485]
+    ]
+  }
+}

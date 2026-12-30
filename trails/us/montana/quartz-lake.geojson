@@ -1,0 +1,13 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Quartz Lake"
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-114.20023, 48.82904],
+      [-114.13691, 48.82339]
+    ]
+  }
+}

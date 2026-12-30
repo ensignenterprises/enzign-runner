@@ -1,0 +1,13 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Sky Pilot"
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-114.25272, 46.37974],
+      [-114.36845, 46.43652]
+    ]
+  }
+}

@@ -1,0 +1,13 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Dudley Lake"
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-111.26696, 45.28253],
+      [-111.31054, 45.32282]
+    ]
+  }
+}

@@ -1,0 +1,14 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Kidney Lake above Camas Lake"
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-114.2553, 46.13226],
+      [-114.27887, 46.15583],
+      [-114.28329, 46.15187]
+    ]
+  }
+}

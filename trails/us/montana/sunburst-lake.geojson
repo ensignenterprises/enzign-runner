@@ -1,0 +1,13 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Sunburst Lake"
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-113.4873, 47.80156],
+      [-113.60267, 47.73697]
+    ]
+  }
+}

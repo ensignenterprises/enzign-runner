@@ -1,0 +1,13 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "High Lake on Blodgett Creek"
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-114.24355, 46.26894],
+      [-114.36156, 46.25641]
+    ]
+  }
+}

@@ -1,0 +1,14 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Saint Mary Falls and Virginia Falls"
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-113.60862, 48.67436],
+      [-113.61502, 48.66791],
+      [-113.61331, 48.66068]
+    ]
+  }
+}

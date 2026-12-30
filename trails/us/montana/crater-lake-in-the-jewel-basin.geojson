@@ -1,0 +1,14 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Crater Lake in the Jewel Basin"
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-113.9481, 48.16104],
+      [-113.91978, 48.14122],
+      [-113.89991, 48.1197]
+    ]
+  }
+}

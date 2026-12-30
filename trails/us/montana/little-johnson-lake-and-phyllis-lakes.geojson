@@ -1,0 +1,14 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Little Johnson Lake and Phyllis Lakes"
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-113.52842, 45.99746],
+      [-113.54615, 45.95489],
+      [-113.52283, 45.94862]
+    ]
+  }
+}

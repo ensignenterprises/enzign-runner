@@ -1,0 +1,14 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Dawson Pass from Two Medicine",
+    "notes": "Often very windy at the top."
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-113.36554, 48.49209],
+      [-113.47191, 48.48721]
+    ]
+  }
+}

@@ -1,0 +1,13 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Lamoose Lake"
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-114.02088, 48.20485],
+      [-114.0252, 48.23577]
+    ]
+  }
+}

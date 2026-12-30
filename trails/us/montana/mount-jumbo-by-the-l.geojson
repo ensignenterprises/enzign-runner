@@ -1,0 +1,14 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Mount Jumbo by the L"
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-113.97617, 46.87026],
+      [-113.96879, 46.87273],
+      [-113.9565, 46.87901]
+    ]
+  }
+}

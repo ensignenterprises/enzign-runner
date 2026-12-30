@@ -1,0 +1,16 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Rogers Pass to Lewis and Clark Pass",
+    "notes": "Along the bare Continental Divide, with no water and often very windy. The two ends are far apart by road."
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-112.37084, 47.07635],
+      [-112.42535, 47.12691],
+      [-112.42887, 47.14272],
+      [-112.4574, 47.13843]
+    ]
+  }
+}

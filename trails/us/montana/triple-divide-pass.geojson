@@ -1,0 +1,14 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Triple Divide Pass",
+    "notes": "From here water runs to three oceans."
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-113.38368, 48.60247],
+      [-113.51361, 48.57429]
+    ]
+  }
+}

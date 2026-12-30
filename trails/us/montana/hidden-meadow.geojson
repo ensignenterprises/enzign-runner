@@ -1,0 +1,13 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Hidden Meadow"
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-114.24942, 48.7489],
+      [-114.23318, 48.75395]
+    ]
+  }
+}

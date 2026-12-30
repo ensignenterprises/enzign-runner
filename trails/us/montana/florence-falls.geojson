@@ -1,0 +1,13 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Florence Falls"
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-113.65224, 48.67743],
+      [-113.69226, 48.6506]
+    ]
+  }
+}

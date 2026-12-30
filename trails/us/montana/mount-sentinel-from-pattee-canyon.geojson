@@ -1,0 +1,13 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Mount Sentinel from Pattee Canyon"
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-113.93846, 46.82545],
+      [-113.96328, 46.8522]
+    ]
+  }
+}

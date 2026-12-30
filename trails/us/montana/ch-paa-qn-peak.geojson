@@ -1,0 +1,14 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Ch-paa-qn Peak",
+    "notes": "The top is over boulders."
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-114.31058, 47.13684],
+      [-114.35591, 47.15788]
+    ]
+  }
+}
