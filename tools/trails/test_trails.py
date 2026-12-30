@@ -316,7 +316,8 @@ class Hikes(unittest.TestCase):
     def test_a_scramble_is_never_easy(self):
         ways = {1: way(10, (0, 0, 1), (1000, 0, 2), sac_scale="alpine_hiking"), 2: way(20, (1000, 0, 2), (2000, 0, 3))}
         self.paths = self.links = trails.network(ways)
-        for line, level in [([(0, 0), (1500, 0)], 3), ([(1000, 0), (2000, 0)], 1)]:
+        # Also between two points of the map, where the hike has none of its own.
+        for line, level in [([(0, 0), (1500, 0)], 3), ([(120, 0), (900, 0)], 3), ([(1000, 0), (2000, 0)], 1)]:
             self.write(line)
             self.assertEqual(self.build(scales=trails.scales(ways))[0][0]["level"], level)
 
@@ -335,7 +336,8 @@ class Drawing(unittest.TestCase):
         spot = lambda *at: [place(*at)]
         self.places = [("trailhead", "Square", spot(5, 5)), ("lake", "Round Lake", spot(1100, 1000) + spot(1020, 1000)),
                        ("lake", "Round Lake", spot(90_000, 0)), ("peak", "Big Peak", spot(2010, 1600)), ("peak", "Far Peak", spot(2000, 2000)),
-                       ("trail", "North Trail", spot(500, 1000)), ("trail", "West Trail", spot(0, 500))]
+                       ("trail", "North Trail", spot(500, 1000)), ("trail", "West Trail", spot(0, 500)),
+                       ("trail", "East Trail", spot(1000, 500))]
 
     def draw(self, *stops, **more):
         class Flat:
@@ -361,6 +363,12 @@ class Drawing(unittest.TestCase):
         _, entry, along, _ = self.draw("Square", "trail: West Trail", "Round Lake", "Square")
         self.assertTrue(entry["loop"])
         self.assertAlmostEqual(entry["meters"], 4000, delta=5)
+
+    def test_goes_the_way_of_its_stops_when_another_is_as_long(self):
+        for stop, name in [("trail: West Trail", "West Trail"), ("trail: East Trail", "East Trail")]:
+            feature, _, along, _ = self.draw("Square", stop, "Round Lake")
+            self.assertIn(name, [name for name, _ in along])
+            self.assertEqual(len(feature["geometry"]["coordinates"]), 3)
 
     def test_never_goes_to_a_summit_without_a_path(self):
         with self.assertRaisesRegex(ValueError, "no mapped path comes close to Far Peak"):
@@ -412,6 +420,20 @@ class Downloading(unittest.TestCase):
         with self.assertRaises(urllib.error.HTTPError):
             build.patiently(gone, "https://x.org/a")
         self.assertEqual(gone.call_count, 1)
+
+    def test_a_map_that_is_gone_stops_at_once(self):
+        failed = subprocess.CalledProcessError(1, "pmtiles")
+        with unittest.mock.patch("build.run", side_effect=failed) as run, unittest.mock.patch("build.ask") as ask:
+            ask.side_effect = urllib.error.HTTPError("", 404, "gone", {}, None)
+            with self.assertRaises(urllib.error.HTTPError):
+                build.cut_map("https://x.org/a", pathlib.Path())
+            self.assertEqual(run.call_count, 1)
+            ask.side_effect, run.side_effect = None, [failed, None]
+            build.cut_map("https://x.org/a", pathlib.Path())
+            # Busy is not the same as not there.
+            ask.side_effect = urllib.error.HTTPError("", 503, "busy", {}, None)
+            with self.assertRaises(urllib.error.HTTPError):
+                build.newest_world()
 
     def test_a_download_that_was_cut_off_is_not_kept(self):
         def answer(size):

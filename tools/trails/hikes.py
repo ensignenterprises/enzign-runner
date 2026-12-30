@@ -80,11 +80,11 @@ def matched(line, links, near):
     return nodes
 
 
-def pieces(nodes):
-    """The pieces of mapped ways that a hike goes along, in order. Stops that
-    were only put in between have numbers below zero."""
-    real = [node for node in nodes if node >= 0]
-    return [frozenset(ends) for ends in zip(real, real[1:]) if ends[0] != ends[1]]
+def pieces(nodes, numbers):
+    """For each step of a hike, the two mapped points of the way it is between.
+    `numbers` are the stops that `cut_everywhere` put in between."""
+    inside = {stop: frozenset(ends) for (*ends, _), stop in numbers.items()}
+    return [inside.get(a) or inside.get(b) or frozenset((a, b)) for a, b in zip(nodes, nodes[1:])]
 
 
 class Near:
@@ -166,7 +166,7 @@ def entries(folder, region, paths, links, heights, areas, mapped=(), scales=None
         try:
             nodes = matched(hike["line"], fine, near)
             line = [fine.places[node] for node in nodes]
-            hard = {scales[piece] for piece in pieces(nodes) if piece in scales} if scales else set()
+            hard = {scales[piece] for piece in pieces(nodes, numbers) if piece in scales} if scales else set()
             entry = trails.described((f"{region}/{file.stem}", hike["name"], hard, line, []), heights, areas, turns=False)
             if entry is None:
                 raise ValueError("is too short")

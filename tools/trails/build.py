@@ -122,8 +122,9 @@ def newest_world():
         try:
             patiently(lambda: ask(url, "HEAD"), url).close()
             return url
-        except urllib.error.HTTPError:
-            continue
+        except urllib.error.HTTPError as error:
+            if error.code not in (403, 404):
+                raise
     sys.exit("No world map from the last week.")
 
 
@@ -132,6 +133,8 @@ def cut_map(world, work):
         try:
             run("pmtiles", "extract", world, "/d/map.pmtiles", "--region=/d/state.geojson", f"--maxzoom={MAX_ZOOM}", folder=work)
         except subprocess.CalledProcessError as error:
+            # Says so itself when the map is gone, and then waiting is no use.
+            ask(world, "HEAD").close()
             raise OSError(f"pmtiles stopped with {error.returncode}") from None
     patiently(cut, world)
 
@@ -155,21 +158,28 @@ def state_file(path, work):
     return fetch(f"https://download.geofabrik.de/{path}-latest.osm.pbf", work / "state.osm.pbf")
 
 
-def filter_ways(work):
-    """Puts the ways and routes that people can walk along into paths.opl."""
-    run("osmium", "tags-filter", "--overwrite", "-o", "/d/paths.osm.pbf", "/d/state.osm.pbf",
-        "w/highway=" + ",".join(sorted(trails.WALKABLE | trails.ROADS)), "r/route=hiking,foot,walking", folder=work)
-    run("osmium", "add-locations-to-ways", "--overwrite", "-o", "/d/new-paths.opl", "/d/paths.osm.pbf", folder=work)
-    (work / "new-paths.opl").rename(work / "paths.opl")
+def pick(work, name, *filters, points=False):
+    """Puts a part of a downloaded state into <name>.opl, with the places of its
+    ways. Under another name at first, so that two runs don't get in each other's way."""
+    own = f"{name}-{os.getpid()}"
+    run("osmium", "tags-filter", "--overwrite", "-o", f"/d/{own}.osm.pbf", "/d/state.osm.pbf", *filters, folder=work)
+    run("osmium", "add-locations-to-ways", *(["-n"] if points else []), "--overwrite", "-o", f"/d/{own}.opl", f"/d/{own}.osm.pbf", folder=work)
+    (work / f"{own}.osm.pbf").unlink()
+    (work / f"{own}.opl").replace(work / f"{name}.opl")
+
+
+def pick_ways(work):
+    """The ways and routes that people can walk along."""
+    pick(work, "paths", "w/highway=" + ",".join(sorted(trails.WALKABLE | trails.ROADS)), "r/route=hiking,foot,walking")
+
+
+def pick_areas(work):
+    """The parks and towns."""
+    pick(work, "areas", "wr/leisure=park,nature_reserve", "wr/boundary=protected_area,national_park", "wr/landuse=recreation_ground",
+         "n/place=city,town,village", points=True)
 
 
 def read_areas(work):
-    """The parks and towns of a downloaded state."""
-    run("osmium", "tags-filter", "--overwrite", "-o", "/d/areas.osm.pbf", "/d/state.osm.pbf",
-        "wr/leisure=park,nature_reserve", "wr/boundary=protected_area,national_park", "wr/landuse=recreation_ground",
-        "n/place=city,town,village", folder=work)
-    run("osmium", "add-locations-to-ways", "-n", "--overwrite", "-o", "/d/new-areas.opl", "/d/areas.osm.pbf", folder=work)
-    (work / "new-areas.opl").rename(work / "areas.opl")
     return trails.Areas(*trails.read_opl(read_lines(work / "areas.opl")), trails.read_towns(read_lines(work / "areas.opl")))
 
 
@@ -197,7 +207,8 @@ def main():
     rings = outline(fetch(f"https://download.geofabrik.de/{path}.poly", work / "state.poly").read_text())
 
     print("Reading OpenStreetMap")
-    filter_ways(work)
+    pick_ways(work)
+    pick_areas(work)
     (ways, relations), areas = trails.read_opl(read_lines(work / "paths.opl")), read_areas(work)
 
     print("Measuring trails", flush=True)

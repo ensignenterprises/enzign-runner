@@ -193,7 +193,8 @@ def corners(line):
 
 
 def route(atlas, stops, spots):
-    """The stops of the network along a hike, the network, and its paths' own."""
+    """The stops of the network along a hike, those that were asked for, the
+    network, its paths' own, and the numbers of the stops in between."""
     middle = [outline[0] for _, _, outline in spots]
     numbers = {}
     near = hikes.Near(trails.cut_everywhere(hikes.around(atlas.paths, [middle]), numbers))
@@ -236,7 +237,7 @@ def route(atlas, stops, spots):
         if a not in away:
             raise ValueError(f"no mapped path leads to {text}")
         nodes += liked.way_back(a, came)[1:]
-    return nodes, fine, near
+    return nodes, ends, fine, near, numbers
 
 
 def connected(network, node):
@@ -251,46 +252,52 @@ def connected(network, node):
     return there
 
 
-def turns(nodes, links, near):
-    """The few places of a way that `hikes.matched` needs to find it again."""
+def turns(nodes, ends, links, near):
+    """The few places of a way that `hikes.matched` needs to find it again, with
+    all that were asked for."""
     so_far = [0.0]
     for a, b in itertools.pairwise(nodes):
         so_far.append(so_far[-1] + trails.meters(links.places[a], links.places[b]))
-    keep, open_ = {0, len(nodes) - 1}, [(0, len(nodes) - 1)]
+    keep = [0]
+    for end in ends[1:]:
+        keep.append(nodes.index(end, keep[-1] + 1))
+    open_ = list(itertools.pairwise(keep))
     while open_:
         first, last = open_.pop()
         a, b = nodes[first], nodes[last]
-        away, _ = links.search(b, max(300, 3 * trails.meters(links.places[a], links.places[b])))
-        if abs(away.get(a, math.inf) - (so_far[last] - so_far[first])) < 1:
+        away, came = links.search(b, max(300, 3 * trails.meters(links.places[a], links.places[b])))
+        # Another way can be just as long.
+        if a in away and links.way_back(a, came) == nodes[first:last + 1]:
             continue
         # Only at a mapped point of a path, which is found again exactly.
         inside = [index for index in range(first + 1, last) if nodes[index] >= 0 and nodes[index] in near.network.at]
         if inside:
             middle = min(inside, key=lambda index: abs(so_far[index] - (so_far[first] + so_far[last]) / 2))
-            keep.add(middle)
+            keep.append(middle)
             open_ += [(first, middle), (middle, last)]
-    return [[round(value, 5) for value in links.places[nodes[index]]] for index in sorted(keep)]
+    return [[round(value, 5) for value in links.places[nodes[index]]] for index in sorted(set(keep))]
 
 
 def drawn(atlas, hike, spots, heights, areas):
     """The GeoJSON of a hike, what the app will show, and what to know about it."""
-    nodes, links, near = route(atlas, hike["stops"], spots)
-    points = turns(nodes, links, near)
+    nodes, ends, links, near, numbers = route(atlas, hike["stops"], spots)
+    points = turns(nodes, ends, links, near)
     # The way that build.py will find, which counts.
     again = hikes.matched([tuple(point) for point in points], links, near)
     line = [links.places[node] for node in again]
-    meant = trails.length([links.places[node] for node in nodes])
-    if abs(trails.length(line) - meant) > max(50, 0.005 * meant):
-        raise ValueError(f"comes out {trails.length(line):.0f} m long instead of {meant:.0f} m. Add a stop where it goes wrong")
-    pieces = hikes.pieces(again)
+    meant, found = corners([links.places[node] for node in nodes]), corners(line)
+    other = sum(size for piece, size in (meant | found).items() if (piece in meant) != (piece in found))
+    if other > max(80, 0.005 * trails.length(line)):
+        raise ValueError(f"comes out {other:.0f} m different from the way it was meant. Add a stop where it goes wrong")
+    pieces = hikes.pieces(again, numbers)
     hard = {atlas.scales[piece] for piece in pieces if piece in atlas.scales}
     entry = trails.described((slug(hike["name"]), hike["name"], hard, line, []), heights, areas, turns=False)
     if entry is None:
         raise ValueError(f"is shorter than {trails.SHORTEST} m")
 
     along, warnings = [], []
-    for piece in pieces:
-        size = trails.meters(*(links.places[node] for node in piece))
+    for piece, a, b in zip(pieces, again, again[1:]):
+        size = trails.meters(links.places[a], links.places[b])
         name = atlas.names.get(piece, "a path without a name")
         if along and along[-1][0] == name:
             along[-1][1] += size
@@ -358,12 +365,11 @@ def main():
     work = newest(region.replace("/", "-"))
     build.state_file(path, work)
     if not made(work / "paths.opl", work):
-        build.filter_ways(work)
+        build.pick_ways(work)
+    if not made(work / "areas.opl", work):
+        build.pick_areas(work)
     if not made(work / "places.opl", work):
-        build.run("osmium", "tags-filter", "--overwrite", "-o", "/d/places.osm.pbf", "/d/state.osm.pbf", "n/mountain_pass=yes",
-                  *(f"nwr/{key}={','.join(sorted(values))}" for (key, values), _ in KINDS.values()), folder=work)
-        build.run("osmium", "add-locations-to-ways", "--overwrite", "-o", "/d/new-places.opl", "/d/places.osm.pbf", folder=work)
-        (work / "new-places.opl").rename(work / "places.opl")
+        build.pick(work, "places", "n/mountain_pass=yes", *(f"nwr/{key}={','.join(sorted(values))}" for (key, values), _ in KINDS.values()))
     places = [*read_places(build.read_lines(work / "places.opl")), *read_trails(lambda: build.read_lines(work / "paths.opl"))]
 
     if options.find:
