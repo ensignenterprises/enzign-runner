@@ -75,6 +75,9 @@ private actor SampleGroupServer {
         case ("PUT", "group"):
             name = (try JSONSerialization.jsonObject(with: body) as? [String: String])?["name"] ?? name
             return (204, Data())
+        case ("PUT", "card"):
+            if let card = try JSONSerialization.jsonObject(with: body) as? [String: Any] { me?.card = card }
+            return (204, Data())
         case ("GET", "boxes"):
             let after = path.split(separator: "=").last.flatMap { Int($0) } ?? 0
             return try json(["boxes": boxes.filter { $0["number"] as? Int ?? 0 > after }, "more": false])

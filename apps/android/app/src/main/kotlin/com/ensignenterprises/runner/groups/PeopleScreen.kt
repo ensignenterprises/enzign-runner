@@ -4,6 +4,7 @@ import android.content.Intent
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -26,8 +27,12 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -76,8 +81,10 @@ fun PeopleScreen(id: UUID, groups: GroupsModel, view: GroupsView, onBack: () -> 
 @Composable
 private fun ColumnScope.People(group: GroupState, groups: GroupsModel, view: GroupsView, onLeft: () -> Unit) {
     val scope = rememberCoroutineScope()
+    val app = LocalContext.current.runner
     var isLeaving by remember { mutableStateOf(false) }
     var isRenaming by remember { mutableStateOf(false) }
+    var isRenamingMe by remember { mutableStateOf(false) }
     var removing by remember { mutableStateOf<GroupState.Member?>(null) }
 
     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -95,8 +102,9 @@ private fun ColumnScope.People(group: GroupState, groups: GroupsModel, view: Gro
     SectionWord(R.drawable.ic_users, "${group.members.size}")
     for (member in group.members) {
         val isMe = member.id == group.me
-        PersonRow(member.name, isMe, member.isNew) {
+        PersonRow(if (isMe) group.myName else member.name, isMe, member.isNew) {
             if (member.isHost) Figure(R.drawable.ic_server, "Role", "Host")
+            if (isMe) RoundButton(R.drawable.ic_pencil, "Change your name") { isRenamingMe = true }
             if (group.isHost && !isMe) RoundButton(R.drawable.ic_x, "Remove ${member.name}") { removing = member }
         }
     }
@@ -117,7 +125,11 @@ private fun ColumnScope.People(group: GroupState, groups: GroupsModel, view: Gro
         }
     }
     removing?.let { member -> Ask("Remove ${member.name}?", "Remove", onNo = { removing = null }) { scope.launch { groups.remove(member.id, group.id) } } }
-    if (isRenaming) Rename(group.name, onDone = { isRenaming = false }) { scope.launch { groups.rename(group.id, it) } }
+    if (isRenamingMe) {
+        // Outlives this page, or going back right away could lose it.
+        Rename(group.myName, "Your name", "In all your groups, and on what you send to friends", onDone = { isRenamingMe = false }) { name -> app.scope.launch { groups.callMe(name) } }
+    }
+    if (isRenaming) Rename(group.name, "Name of the group", onDone = { isRenaming = false }) { scope.launch { groups.rename(group.id, it) } }
 }
 
 /** Makes a link that works once, and hands it to the app it is sent with. */
@@ -146,23 +158,34 @@ private fun Invite(modifier: Modifier, make: suspend () -> String?) {
 private fun PersonRow(name: String, isMe: Boolean = false, isNew: Boolean = false, actions: @Composable () -> Unit) {
     Row(Modifier.fillMaxWidth().heightIn(min = 56.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
         Avatar(name, isMe)
-        Text(if (isMe) "You" else name, Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Row(Modifier.weight(1f), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
+            Text(name, Modifier.weight(1f, fill = false), maxLines = 1, overflow = TextOverflow.Ellipsis)
+            if (isMe) Text("You", color = Warm.muted, fontSize = 13.sp)
+        }
         if (isNew) Text("New", color = Warm.muted, fontSize = 13.sp)
         actions()
     }
 }
 
 @Composable
-private fun Rename(old: String, onDone: () -> Unit, onName: (String) -> Unit) {
-    var name by remember { mutableStateOf(old) }
+private fun Rename(old: String, title: String, note: String? = null, onDone: () -> Unit, onName: (String) -> Unit) {
+    // All of it is chosen, so typing takes its place.
+    var name by remember { mutableStateOf(TextFieldValue(old, TextRange(0, old.length))) }
+    val focus = remember { FocusRequester() }
+    LaunchedEffect(Unit) { focus.requestFocus() }
     AlertDialog(
         onDismissRequest = onDone,
-        title = { Text("Name of the group", style = Warm.serif.copy(fontSize = 22.sp, lineHeight = 28.sp)) },
-        text = { OutlinedTextField(name, { name = it }, singleLine = true) },
+        title = { Text(title, style = Warm.serif.copy(fontSize = 22.sp, lineHeight = 28.sp)) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                OutlinedTextField(name, { name = it }, Modifier.focusRequester(focus), singleLine = true)
+                note?.let { Text(it, color = Warm.muted) }
+            }
+        },
         confirmButton = {
             TextButton(onClick = {
                 onDone()
-                onName(name)
+                onName(name.text)
             }) { Text("OK") }
         },
         dismissButton = { TextButton(onClick = onDone) { Text("Cancel") } },

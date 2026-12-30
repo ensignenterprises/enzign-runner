@@ -138,6 +138,23 @@ public struct GroupClient: Sendable {
         do { return try await store.change(edit) } catch { throw error is GroupKeeper.Retired ? .removed : .storage }
     }
 
+    /// Asks who is in the group, and first tells it what the owner is called now, if
+    /// that is new. Someone who waits can only do that once they are in.
+    @discardableResult public func look(_ store: some GroupStore) async throws(GroupProblem) -> [Waiting] {
+        let waiting = try await refresh(store)
+        let (isIn, name, old) = try await change(store) { ($0.isIn, $0.newName, $0.member($0.me)?.name) }
+        guard isIn, let name else { return waiting }
+        if name != old {
+            do { try await setName(name) } catch {
+                // The server will never take it, and asking again would hold up the rest.
+                if error == .broken { try await change(store) { $0.knows(name) } }
+                throw error
+            }
+        }
+        try await change(store) { $0.knows(name) }
+        return name == old ? waiting : try await refresh(store)
+    }
+
     /// Whether this phone is in a certain group, or waits for it. An invite only
     /// says so, and the server at the group's own address knows.
     public func isKnown(in id: UUID) async throws(GroupProblem) -> Bool {
@@ -291,7 +308,7 @@ public struct GroupClient: Sendable {
 
     /// Everything: who is there, what came, and what is to go.
     @discardableResult public func sync(_ mine: GroupState.Mine, with store: some GroupStore) async throws(GroupProblem) -> [Waiting] {
-        let waiting = try await refresh(store)
+        let waiting = try await look(store)
         guard try await change(store, { $0.isIn }) else { return waiting }
         try await receive(store)
         try await send(mine, from: store)

@@ -357,6 +357,44 @@ private struct Phone {
         #expect(await host.store.state.members.count == 2)
     }
 
+    /// They mistyped it. Results they sent before have the new name, too.
+    @Test func someoneTakesAnotherName() async throws {
+        let server = FakeServer(), (rae, maya) = try await two(server)
+        let mine = GroupState.Mine([try maya.run()])
+        try await maya.client.sync(mine, with: maya.store)
+        try await rae.client.sync([], with: rae.store)
+        _ = try await rae.store.change { $0.markSeen() }
+        // The group is off. The new name shows on this phone already.
+        await server.set { $0.isOff = true }
+        _ = try await maya.store.change { $0.call(me: "Mia") }
+        await #expect(throws: GroupProblem.unreachable) { try await maya.client.look(maya.store) }
+        #expect(await maya.store.state.myName == "Mia")
+        await server.set { $0.isOff = false }
+        try await maya.client.look(maya.store)
+        let known = await maya.store.state
+        #expect(known.newName == nil && known.member(maya.keys.me)?.name == "Mia")
+        try await rae.client.sync([], with: rae.store)
+        let seen = await rae.store.state
+        #expect(seen.outings.map(\.by.name) == ["Mia"] && seen.others.allSatisfy { !$0.isNew })
+        // Only once.
+        await server.set { $0.log = [] }
+        try await maya.client.sync(mine, with: maya.store)
+        #expect(await server.log.allSatisfy { !$0.hasPrefix("PUT") })
+    }
+
+    /// Someone who waits isn't allowed to, so it goes out once they are in.
+    @Test func aNewNameWaitsForTheHost() async throws {
+        let server = FakeServer(), rae = try await Phone("Rae", server), maya = try await Phone("Mya", server)
+        try await rae.client.refresh(rae.store)
+        _ = try await maya.store.change { $0.call(me: "Maya") }
+        try await maya.client.look(maya.store)
+        #expect(await maya.store.state.newName == "Maya")
+        try await rae.client.approve(maya.keys.me)
+        try await maya.client.look(maya.store)
+        try await rae.client.refresh(rae.store)
+        #expect(await rae.store.state.others.map(\.name) == ["Maya"])
+    }
+
     @Test func aGroupStaysInItsFile() async throws {
         let folder = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: folder) }

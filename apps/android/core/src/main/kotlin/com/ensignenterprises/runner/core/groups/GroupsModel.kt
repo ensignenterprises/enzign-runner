@@ -373,7 +373,7 @@ class GroupsModel(
                 val group = open[id] ?: return
                 val client = group.client ?: return tell(id, GroupProblem.REMOVED)
                 val problem = try {
-                    val waiting = client.refresh(group.keeper)
+                    val waiting = client.look(group.keeper)
                     if (open[id]?.number == group.number) list(id, waiting)
                     if (group.keeper.state.isIn) {
                         withContext(files) { client.receive(group.keeper) }
@@ -521,7 +521,7 @@ class GroupsModel(
         val client = group.client ?: return@launch tell(id, GroupProblem.REMOVED)
         val problem = try {
             action(client)
-            val waiting = client.refresh(group.keeper)
+            val waiting = client.look(group.keeper)
             if (open[id]?.number == group.number) list(id, waiting)
             null
         } catch (problem: GroupException) {
@@ -537,6 +537,23 @@ class GroupsModel(
     suspend fun rename(id: UUID, name: String) {
         val new = cleaned(name.replace('\n', ' ')) ?: return
         act(id) { it.rename(new) }
+    }
+
+    /**
+     * The owner has another name now, in every group and for friends. A group that doesn't
+     * answer hears it later. False when the phone can't save it, or it is no name.
+     */
+    suspend fun callMe(called: String): Boolean {
+        val name = cleaned(called.replace('\n', ' ')) ?: return false
+        try {
+            remember { it.copy(name = name) }
+        } catch (_: IOException) {
+            return false
+        }
+        val ids = open.keys.toList()
+        for (id in ids) change(id) { it.copy(newName = name) }
+        ids.map { scope.launch { look(it) } }.joinAll()
+        return true
     }
 
     /** Only who is there and who waits, for a page that shows that. */

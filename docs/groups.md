@@ -68,6 +68,9 @@ An envelope with the text under `card`:
 | `name` | 1 to 40 letters, without control characters or spaces around it |
 | `box` | Their public key for locking. Not the one for signing |
 
+Someone who changes their name sends a new card with the same id and `box` to every group
+they are in. A phone does that at its next look at the group, and once it is let in.
+
 The server can't change a card, because it can't sign one. A phone keeps the `box`
 key it saw first for a member, and tells its owner when it changes.
 

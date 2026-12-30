@@ -36,6 +36,13 @@ final class GroupTests: XCTestCase {
         waitUntil("Sam still waits") { !letIn.exists }
         XCTAssertTrue(app.staticTexts["Sam"].waitForExistence(timeout: 10), "Sam isn't in")
         save("143-group-people")
+        app.buttons["Change your name"].tap()
+        let field = app.alerts.textFields.firstMatch
+        XCTAssertTrue(field.waitForExistence(timeout: 10), "Nobody can change their name")
+        field.tap()
+        field.typeText("lyn")
+        app.alerts.buttons["OK"].tap()
+        XCTAssertTrue(app.staticTexts["Raelyn"].waitForExistence(timeout: 10), "The new name doesn't show")
         back(in: app)
 
         app.buttons["What I share"].tap()

@@ -154,6 +154,7 @@ private class FakeServer {
                 boxes += Box(count, caller, to, outing, query, body)
                 json(204)
             }
+            "PUT" to "card" -> json(204).also { people[caller] = Person(Json.parseToJsonElement(body.decodeToString()), tunnel, people.getValue(caller).since) }
             "POST" to "members" -> if (caller == host) json(204).also { isIn += UUID.fromString(way[1]) } else json(403)
             "POST" to "invites" -> json(value = JsonObject(mapOf("link" to JsonPrimitive("enzign-runner://join?addr=a&code=CODE"))))
             else -> json(400)
@@ -400,6 +401,50 @@ class GroupsModelTest {
         assertTrue(theo.view.friends.single().hasMap)
         theo.groups.removeFriends(key)
         assertTrue(theo.view.friends.isEmpty())
+    }
+
+    /** They mistyped it. Results they sent before have the new name, too. */
+    @Test
+    fun `someone takes another name`() = runTest {
+        val (host, maya) = two()
+        val run = maya.run()
+        maya.groups.syncAll()
+        host.groups.syncAll()
+        // The group is off. The new name shows on this phone already, also after a restart.
+        server.isOff = true
+        assertTrue(maya.groups.callMe(" Mia\n"))
+        assertFalse(maya.groups.callMe("  "))
+        maya.restart()
+        maya.groups.syncAll()
+        assertEquals("Mia", maya.group.myName)
+        assertEquals("Mia", maya.view.name)
+        server.isOff = false
+        maya.groups.syncAll()
+        assertNull(maya.group.newName)
+        host.groups.syncAll()
+        assertEquals("Mia", host.outings.single().by.name)
+        assertEquals("Mia", host.group.others.single().name)
+        assertEquals("Mia", assertNotNull(maya.groups.parcel(run, ShareChoice())).outing.by.name)
+        // Only once.
+        server.log.clear()
+        maya.groups.syncAll()
+        assertTrue(server.log.none { it.startsWith("PUT") })
+    }
+
+    /** Someone who waits isn't allowed to, so it goes out once they are in. */
+    @Test
+    fun `a new name waits for the host`() = runTest {
+        val host = Phone("Rae", this)
+        val maya = Phone("Mya", this)
+        val id = host.join()
+        maya.join()
+        assertTrue(maya.groups.callMe("Maya"))
+        assertEquals("Maya", maya.group.newName)
+        host.groups.syncAll()
+        host.groups.approve(host.view.waiting.getValue(id).single().id, id)
+        maya.groups.syncAll()
+        host.groups.syncAll()
+        assertEquals("Maya", host.group.others.single().name)
     }
 
     @Test

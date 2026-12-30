@@ -180,7 +180,7 @@ final class GroupsModel {
             guard let group = open[id] else { return }
             var problem: GroupProblem?
             do throws(GroupProblem) {
-                list(try await group.client.refresh(group.keeper), of: group, id)
+                list(try await group.client.look(group.keeper), of: group, id)
                 if await group.keeper.state.isIn {
                     try await group.client.receive(group.keeper)
                     if let mine = await mine(await group.keeper.state) { try await group.client.send(mine, from: group.keeper) }
@@ -206,7 +206,7 @@ final class GroupsModel {
         var problem: GroupProblem?
         do throws(GroupProblem) {
             try await action(group.client)
-            list(try await group.client.refresh(group.keeper), of: group, id)
+            list(try await group.client.look(group.keeper), of: group, id)
         } catch { problem = error }
         if open[id]?.number == group.number { problems[id] = problem }
     }
@@ -214,6 +214,17 @@ final class GroupsModel {
     func approve(_ person: UUID, in id: UUID) async { await act(id) { client async throws(GroupProblem) in try await client.approve(person) } }
     func remove(_ person: UUID, from id: UUID) async { await act(id) { client async throws(GroupProblem) in try await client.remove(person) } }
     func rename(_ id: UUID, to name: String) async { await act(id) { client async throws(GroupProblem) in try await client.rename(name) } }
+
+    /// Only who is there and who waits, for a page that shows that.
+    func look(_ id: UUID) async { await act(id) { _ async throws(GroupProblem) in } }
+
+    /// The owner has another name now, in every group. One that doesn't answer hears
+    /// it later.
+    func call(me name: String) async {
+        let ids = Array(open.keys)
+        for id in ids { await change(id) { $0.call(me: name) } }
+        for work in ids.map({ id in Task { await look(id) } }) { await work.value }
+    }
 
     /// A link for one more person, or nil when it didn't work.
     func invite(to id: UUID) async -> String? {

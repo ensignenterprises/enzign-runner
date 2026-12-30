@@ -52,6 +52,8 @@ data class GroupState(
      * back is still here then.
      */
     val leftOn: String? = null,
+    /** What the owner is called from now on, until the group knows it. */
+    val newName: String? = null,
     /** The server didn't know this phone anymore. */
     private val wasRemoved: Boolean = false,
     val isIn: Boolean = false,
@@ -149,6 +151,12 @@ data class GroupState(
 
     val others get() = members.filter { it.id != me }
 
+    /** The owner's name here. A new one shows at once. */
+    val myName get() = newName ?: member(me)?.name.orEmpty()
+
+    /** The group has it. The owner can have chosen another one meanwhile. */
+    internal fun knowing(name: String) = if (newName == name) copy(newName = null) else this
+
     /** What the members sent, the newest day first. */
     val outings: List<SharedOuting>
         get() {
@@ -200,7 +208,7 @@ data class GroupState(
      * share stays too, so that coming back never shares more.
      */
     fun left(today: String) =
-        copy(name = "", isIn = false, isHost = false, members = emptyList(), received = emptyList(), leftOn = today)
+        copy(name = "", isIn = false, isHost = false, members = emptyList(), received = emptyList(), leftOn = today, newName = null)
 
     fun removed() = copy(wasRemoved = true)
 
