@@ -261,6 +261,24 @@ class GroupStateTest {
         assertTrue(state.tasks(Mine(emptyList(), kept = listOf(OwnOuting(run.copy(day = "2027-01-20"), own(run).at)))).isEmpty())
     }
 
+    /** Deleted and taken back. Then the phone can't read its runs, and only knows that it was sent once. */
+    @Test
+    fun `a deleted run never goes out again`() {
+        val run = outing(me)
+        val unsure = Mine(emptyList(), kept = listOf(own(run)))
+        val sent = group(maya).sent(run)
+        assertTrue(sent.sent().tasks(unsure).isEmpty())
+        // Nobody answered, so they may still have it.
+        val asked = sent.begun(sent.tasks().single()).first
+        assertTrue(asked.tasks(unsure).isEmpty())
+        // It is still taken back as soon as it's known, and when the owner chooses that.
+        assertNull(asked.tasks().single().content)
+        assertNull(asked.copy(choice = Choice(run = null)).tasks(unsure).single().content)
+        // Someone who has it gets less when the owner chooses that.
+        val more = group(maya).choosing(Choice(run = ShareChoice(heartRate = true)), maya).sent(run)
+        assertNull(assertNotNull(more.choosing(null, maya).tasks(unsure).single().content).heartRate)
+    }
+
     private fun GroupState.reads(
         number: Long, sent: SharedOuting?, id: UUID, revision: Long = 1, from: UUID = maya, to: UUID = me, group: UUID = this.id, isLastTry: Boolean = false,
     ) = reading(number, from, id, GroupLetter(group, to, id, revision, sent?.let { "file" }), sent, isLastTry)

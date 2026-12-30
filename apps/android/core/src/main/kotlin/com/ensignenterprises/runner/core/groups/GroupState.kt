@@ -245,6 +245,9 @@ data class GroupState(
         val content = original?.outing?.takeIf { isCovered }?.let { choice(member)[it.activity]?.let(it::showing) }
         val mark = content?.let(::mark) ?: NOTHING
         if (known?.has == mark) return null
+        // Out of sight, it only stays with those who have it. It may have been deleted and taken
+        // back, or be on its way back without an answer, and must not go out again.
+        if (content != null && outing !in mine.originals && (known?.has ?: NOTHING) == NOTHING) return null
         if (content == null) {
             // From before the owner was away, unless they changed their mind now.
             if (known == null || known.isPast && !isCovered) return null
