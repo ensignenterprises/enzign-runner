@@ -82,6 +82,10 @@ changed. Add a path there only if the iPhone app can't use it.
 
 Run the `ios-release` workflow on `main` to send a build to TestFlight.
 
+Merging a change to the Android app runs the `android-release` workflow, which sends a
+build to Google Play's internal testing. It can also be run by hand on `main`. Moving a
+build to a wider track is done in Play Console.
+
 Merging a change to a hike or the trail tools runs the `trail-maps` workflow. It makes
 every published state again and puts it in the release, without an app update. People get
 it when they refresh the state in the app. Run it by hand for newer trails, or with a

@@ -3,6 +3,14 @@ plugins {
     alias(libs.plugins.kotlin.compose)
 }
 
+// The android-release workflow gives the upload key. Without it a release is unsigned,
+// so anyone can build one, but with only a part of it the build stops.
+val signingNames = listOf("ANDROID_KEYSTORE_PATH", "ANDROID_KEYSTORE_PASSWORD", "ANDROID_KEY_ALIAS", "ANDROID_KEY_PASSWORD")
+val signing = signingNames.mapNotNull { providers.environmentVariable(it).orNull?.takeIf(String::isNotBlank) }
+if (signing.isNotEmpty() && signing.size != signingNames.size) {
+    throw GradleException("Set all of $signingNames, or none for an unsigned build")
+}
+
 android {
     namespace = "com.ensignenterprises.runner"
     compileSdk {
@@ -18,13 +26,23 @@ android {
         versionName = "0.1.0"
     }
 
+    if (signing.isNotEmpty()) {
+        signingConfigs.create("upload") {
+            storeFile = file(signing[0])
+            storePassword = signing[1]
+            keyAlias = signing[2]
+            keyPassword = signing[3]
+        }
+    }
+
     buildTypes {
         release {
+            signingConfig = signingConfigs.findByName("upload")
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"))
         }
-        // For testing on a phone before there is a release key. It installs beside the
+        // For testing on a phone without the upload key. It installs beside the
         // real app, so neither ever has to be removed together with its runs.
         create("preview") {
             initWith(getByName("release"))
