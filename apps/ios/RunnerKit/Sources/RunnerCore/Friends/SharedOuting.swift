@@ -152,6 +152,13 @@ extension SharedOuting {
         return String(format: "%04d-%02d-%02d", day.year ?? 0, day.month ?? 0, day.day ?? 0)
     }
 
+    /// The day somewhere else, such as where the phone was a moment ago.
+    public static func day(of date: Date, in zone: TimeZone) -> String {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = zone
+        return day(of: date, calendar: calendar)
+    }
+
     public var hasMap: Bool { trail != nil || lines != nil }
     public var hasFlyover: Bool { walks?.isEmpty == false || lines?.contains { $0.times != nil } == true }
 

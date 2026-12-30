@@ -315,6 +315,24 @@ private func cards(_ people: [UUID], key: UInt8 = 1, back: [UUID] = []) -> [(car
         #expect(state.tasks(unsure).isEmpty && state.tasks([run, other]).count == 2)
     }
 
+    /// From before the app kept what is in doubt, or when a run began.
+    @Test func whatAnOlderAppLeftOpenIsTakenBack() throws {
+        var state = group([maya])
+        let run = try outing(by: me)
+        _ = state.begin(try #require(state.tasks([run]).first))
+        let file = String(decoding: try JSONEncoder().encode(state), as: UTF8.self), old = file.replacingOccurrences(of: #","doubt":"whether""#, with: "")
+            .replacingOccurrences(of: #""doubt":"whether","#, with: "")
+        #expect(old != file)
+        state = try JSONDecoder().decode(GroupState.self, from: Data(old.utf8))
+        #expect(state.tasks(.init([], kept: [run])).map(\.content) == [nil])
+        // Its day may only look like the one they joined on.
+        var joined = GroupState(id: UUID(), name: "", address: "", me: me, since: run.day)
+        joined.update(name: "", isIn: true, members: cards([me, maya]), today: run.day)
+        for task in joined.tasks([run]) { joined.finish(task, revision: joined.begin(task)) }
+        joined.choice = .init(run: ShareChoice(map: true))
+        #expect(joined.tasks(.init([], kept: [run])).allSatisfy { $0.content == nil })
+    }
+
     /// Groups from before the time zone was kept.
     @Test func anOldGroupTakesTheLatestBeginningOfTheDay() throws {
         var file = try #require(JSONSerialization.jsonObject(with: JSONEncoder().encode(GroupState(id: UUID(), name: "", address: "", me: me, since: "2027-01-15"))) as? [String: Any])

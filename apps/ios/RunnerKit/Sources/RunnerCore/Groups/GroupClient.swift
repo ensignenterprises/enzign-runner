@@ -67,8 +67,9 @@ public struct GroupClient: Sendable {
     /// Uses an invite. `link` goes to the invite's address, and `tunnel` is the
     /// public key it uses, which stays the same for the group.
     public static func join(
-        _ invite: GroupInvite, as name: String, today: String, zone: TimeZone = .current, tunnel: String, over link: any GroupLink, keys: any GroupKeys
+        _ invite: GroupInvite, as name: String, now: Date = .now, zone: TimeZone = .current, tunnel: String, over link: any GroupLink, keys: any GroupKeys
     ) async throws(GroupProblem) -> GroupState {
+        let today = SharedOuting.day(of: now, in: zone)
         struct Request: Encodable { let code: String, card: Card, proof: Data }
         struct Card: Codable { let version: Int, card: String, key: Data, signature: Data }
         struct Joined: Decodable { let group: UUID, address: String, isIn: Bool }
@@ -113,9 +114,10 @@ public struct GroupClient: Sendable {
 
     /// Asks who is in the group. The host also learns who waits.
     @discardableResult public func refresh(
-        _ store: some GroupStore, today: String = SharedOuting.day(of: .now), zone: TimeZone = .current
+        _ store: some GroupStore, zone: TimeZone = .current
     ) async throws(GroupProblem) -> [Waiting] {
-        let answer: Data
+        // Now, because the phone can be elsewhere when the answer comes.
+        let answer: Data, today = SharedOuting.day(of: .now, in: zone)
         do { answer = try await ask("GET", "/v1/group") } catch {
             // For when they come back. Not worth another problem now.
             if error == .removed { try? await store.change { $0.markRemoved() } }

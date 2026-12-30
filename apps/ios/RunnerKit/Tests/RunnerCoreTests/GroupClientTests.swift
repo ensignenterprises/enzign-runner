@@ -142,7 +142,7 @@ private struct Phone {
         keys = FakeKeys(me: UUID())
         let link = FakeLink(server: server, me: keys.me), invite = try #require(GroupInvite("enzign-runner://join?addr=a&code=CODE"))
         client = GroupClient(link, keys: keys)
-        store = Store(try await GroupClient.join(invite, as: name, today: "2027-01-01", tunnel: "nodekey:x", over: link, keys: keys))
+        store = Store(try await GroupClient.join(invite, as: name, now: Date(timeIntervalSince1970: 1_798_800_000), tunnel: "nodekey:x", over: link, keys: keys))
     }
 
     var outings: [SharedOuting] { get async { await store.state.outings } }
@@ -327,7 +327,7 @@ private struct Phone {
         #expect(await host.store.state.others.isEmpty)
         let bad = try #require(GroupInvite("enzign-runner://join?addr=a&code=OLD"))
         await #expect(throws: GroupProblem.usedInvite) {
-            try await GroupClient.join(bad, as: "Maya", today: "", tunnel: "", over: FakeLink(server: server, me: maya.keys.me), keys: maya.keys)
+            try await GroupClient.join(bad, as: "Maya", tunnel: "", over: FakeLink(server: server, me: maya.keys.me), keys: maya.keys)
         }
     }
 

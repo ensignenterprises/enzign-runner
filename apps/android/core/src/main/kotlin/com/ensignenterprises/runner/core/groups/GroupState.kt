@@ -46,7 +46,7 @@ data class GroupState(
      * The time zone that [since] is a day in. In another one, a run from the evening
      * before could look like one from that day.
      */
-    val zone: String = ZoneId.systemDefault().id,
+    val zone: String = LAST_ZONE,
     /**
      * The day the owner left. Only what a server could use against them if they come
      * back is still here then.
@@ -118,7 +118,7 @@ data class GroupState(
          * kept of it stays theirs.
          */
         val isPast: Boolean = false,
-        /** What isn't known while no answer came. Null also when the server forgot what they had. */
+        /** What isn't known while [has] is null. Null in files from before it was kept. */
         val doubt: Doubt? = null,
     )
 
@@ -128,6 +128,9 @@ data class GroupState(
 
         /** They may have one or not. */
         WHETHER,
+
+        /** The server forgot what they had. */
+        FORGOTTEN,
     }
 
     /** Whether something happened after the owner came in. The same wherever the phone is now. */
@@ -135,7 +138,7 @@ data class GroupState(
         val zone = try {
             ZoneId.of(zone)
         } catch (_: DateTimeException) {
-            ZoneId.systemDefault()
+            ZoneId.of(LAST_ZONE)
         }
         return SharedOuting.day(at, zone) >= since
     }
@@ -183,10 +186,10 @@ data class GroupState(
     }
 
     /** Nobody knows what they have. The revisions stay. */
-    private fun forgotten(all: Map<UUID, Sent>) = all.mapValues { it.value.copy(has = null, doubt = null) }
+    private fun forgotten(all: Map<UUID, Sent>) = all.mapValues { it.value.copy(has = null, doubt = Doubt.FORGOTTEN) }
 
     private fun startedOver(today: String, zone: ZoneId) = copy(
-        since = today, zone = zone.id, sent = sent.mapValues { (_, all) -> all.mapValues { it.value.copy(has = null, doubt = null, isPast = true) } },
+        since = today, zone = zone.id, sent = sent.mapValues { (_, all) -> all.mapValues { it.value.copy(has = null, doubt = Doubt.FORGOTTEN, isPast = true) } },
     )
 
     // Leaving
@@ -257,9 +260,9 @@ data class GroupState(
         // must not go out again.
         if (content != null && outing !in mine.originals && (known?.has ?: NOTHING) == NOTHING) {
             when {
-                known?.has != null || known?.doubt == null -> return null
+                known == null || known.has != null || known.doubt == Doubt.FORGOTTEN -> return null
                 // They may have more of it than they should now.
-                known.doubt == Doubt.WHETHER -> content = null
+                known.doubt != Doubt.WHICH -> content = null
             }
         }
         val mark = content?.let(::mark) ?: NOTHING
@@ -353,6 +356,9 @@ data class GroupState(
     companion object {
         /** Nobody has it. */
         private const val NOTHING = "-"
+
+        /** Where a day begins last, so that nothing from before can look newer. */
+        private const val LAST_ZONE = "-12:00"
 
         /** The same for the same content. The name isn't in it: everybody gets that with the card. */
         private fun mark(outing: SharedOuting): String {

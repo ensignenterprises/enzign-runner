@@ -114,7 +114,7 @@ final class GroupsModel {
         do {
             let key = try door.newKey(), link = try door.link(to: invite.address, with: key.secret)
             secret = key.secret
-            joined = try await GroupClient.join(invite, as: name, today: SharedOuting.day(of: .now), zone: zone, tunnel: key.open, over: link, keys: keys)
+            joined = try await GroupClient.join(invite, as: name, zone: zone, tunnel: key.open, over: link, keys: keys)
         } catch let problem as GroupProblem { throw problem } catch { throw .broken }
         let id = joined.id, today = joined.since
         guard let client = client(to: joined.address, with: secret) else { throw .broken }

@@ -65,8 +65,8 @@ public struct GroupState: Codable, Equatable, Identifiable, Sendable {
         /// From before the owner was away. The server forgot it, and what the
         /// others kept of it stays theirs.
         var isPast = false
-        /// What isn't known while no answer came. Nil also when the server forgot
-        /// what they had.
+        /// What isn't known while `has` is nil. Missing in files from before it was
+        /// kept.
         var doubt: Doubt?
     }
 
@@ -75,6 +75,8 @@ public struct GroupState: Codable, Equatable, Identifiable, Sendable {
         case which
         /// They may have one or not.
         case whether
+        /// The server forgot what they had.
+        case forgotten
     }
 
     public let id: UUID
@@ -119,14 +121,17 @@ public struct GroupState: Codable, Equatable, Identifiable, Sendable {
     /// Whether something happened after the owner came in. The same wherever the
     /// phone is now.
     public func covers(_ date: Date) -> Bool {
-        var calendar = Calendar(identifier: .gregorian)
         // Where a day begins last, so that nothing from before can look newer.
         guard let zone = zone.flatMap(TimeZone.init(identifier:)) ?? TimeZone(secondsFromGMT: -12 * 3600) else { return false }
-        calendar.timeZone = zone
-        return SharedOuting.day(of: date, calendar: calendar) >= since
+        return SharedOuting.day(of: date, in: zone) >= since
     }
 
-    private func covers(_ outing: SharedOuting, _ mine: Mine) -> Bool { mine.starts[outing.id].map(covers) ?? (outing.day >= since) }
+    private func covers(_ outing: SharedOuting, _ mine: Mine) -> Bool {
+        if let start = mine.starts[outing.id] { return covers(start) }
+        // One that was sent before the start was kept. Its day can be the next one
+        // already, when the phone was further east.
+        return mine.originals[outing.id] == nil ? outing.day > since : outing.day >= since
+    }
 
     // MARK: Members
 
@@ -172,7 +177,7 @@ public struct GroupState: Codable, Equatable, Identifiable, Sendable {
     private mutating func forget(_ id: UUID) {
         for outing in (sent[id] ?? [:]).keys {
             sent[id]?[outing]?.has = nil
-            sent[id]?[outing]?.doubt = nil
+            sent[id]?[outing]?.doubt = .forgotten
         }
     }
 
@@ -258,9 +263,11 @@ public struct GroupState: Codable, Equatable, Identifiable, Sendable {
         if content != nil, !isThere, known?.has ?? Self.nothing == Self.nothing {
             switch known?.doubt {
             case .which: break
+            case .forgotten: return nil
             // They may have more of it than they should now.
-            case .whether where known?.has == nil: content = nil
-            default: return nil
+            case .whether, nil:
+                guard let known, known.has == nil else { return nil }
+                content = nil
             }
         }
         let mark = content.map(Self.mark) ?? Self.nothing
