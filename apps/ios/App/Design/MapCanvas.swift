@@ -139,9 +139,10 @@ struct MapCanvas: UIViewRepresentable {
         private var pins: [String: MarkerPin] = [:]
         private var tags = TagLayout()
         private var hasAimed = false
-        /// How often it aimed again at the same place.
-        private var corrections = 0
-        private var lastCorrection = ContinuousClock.now
+        /// What the camera was last told to look at. Nil when it wasn't.
+        private var aimed: (center: CLLocationCoordinate2D, heading: Double, pitch: Double)?
+        /// Meters that the ground is higher than MapKit takes it to be.
+        private var lift = 0.0
         private var lastChange = ContinuousClock.now
         private var resting: Task<Void, Never>?
         /// By the person, since the map last came to rest.
@@ -173,7 +174,8 @@ struct MapCanvas: UIViewRepresentable {
             place(canvas.markers, on: map)
             if before?.camera != canvas.camera || before?.insets != canvas.insets || before?.fitKey != canvas.fitKey {
                 aim(map, canvas, animated: before != nil && !canvas.camera.isMoving)
-                if canvas.camera.isMoving { waitForRest(map) }
+                lastChange = .now
+                waitForRest(map)
             }
             placeLabels(on: map)
         }
@@ -304,36 +306,57 @@ struct MapCanvas: UIViewRepresentable {
             ))
         }
 
-        // MARK: Resting
+        // MARK: The height of the ground
 
-        func mapViewDidFinishRenderingMap(_ mapView: MKMapView, fullyRendered: Bool) { settle(mapView) }
-
-        /// MapKit learns how high the ground is after a tilted camera was set, and
-        /// then looks past the place it was given. It also keeps parts of a line as
-        /// wide as they were from far away. A replay corrects both with its next
-        /// frame, so this is for when it stops or jumps.
-        private func settle(_ map: MKMapView) {
-            guard let shown, case .at(_, _, _, _, let pitch) = shown.camera, pitch > 0, !wasMoved, !isMoving else { return }
-            // Drawing again reports that it finished, too.
-            guard corrections < 4, corrections == 0 || ContinuousClock.now - lastCorrection > .seconds(1.5) else { return }
-            corrections += 1
-            lastCorrection = .now
-            aim(map, shown, animated: false)
-            for (_, overlay) in overlays { map.renderer(for: overlay)?.setNeedsDisplay() }
+        /// Points a camera at a place on the ground.
+        ///
+        /// A tilted camera of MapKit keeps to the height of the ground where the map
+        /// opened. Once the way climbs, it looks past everything by twice as much.
+        private func look(at center: CLLocationCoordinate2D, from meters: Double, heading: Double, pitch: Double, on map: MKMapView, animated: Bool) {
+            let tilt = pitch * .pi / 180
+            map.setCamera(MKMapCamera(
+                lookingAtCenter: center.moved(lift * tan(tilt), towards: heading), fromDistance: max(100, meters + lift / cos(tilt)),
+                pitch: pitch, heading: heading
+            ), animated: animated)
+            aimed = (center, heading, pitch)
         }
 
-        private var isMoving: Bool { ContinuousClock.now - lastChange < .milliseconds(500) }
+        /// Compares where the last camera really looks with where it should, and takes
+        /// over a share of the difference. Returns how many meters it was off.
+        private func learnHeight(from map: MKMapView, share: Double) -> Double {
+            guard let aimed, aimed.pitch > 1, !wasMoved else { return 0 }
+            let area = map.bounds.inset(by: map.layoutMargins), heading = aimed.heading * .pi / 180
+            // This way around, MapKit knows the ground. From a place to the screen it
+            // doesn't.
+            let seen = MKMapPoint(map.convert(CGPoint(x: area.midX, y: area.midY), toCoordinateFrom: map)), place = MKMapPoint(aimed.center)
+            let ahead = ((place.x - seen.x) * sin(heading) - (place.y - seen.y) * cos(heading)) * MKMetersPerMapPointAtLatitude(aimed.center.latitude)
+            guard ahead.isFinite, abs(ahead) < 20_000 else { return 0 }
+            lift = min(max(lift + share * ahead / tan(aimed.pitch * .pi / 180), -3000), 9000)
+            return abs(ahead)
+        }
 
-        /// Settles the map once the camera rests. One task waits for that, because
-        /// a replay moves it with every frame.
+        /// The ground may only be loaded now.
+        func mapViewDidFinishRenderingMap(_ mapView: MKMapView, fullyRendered: Bool) { waitForRest(mapView) }
+
+        /// Aims exactly once the camera rests. One task waits for that, because a
+        /// replay moves it with every frame.
         private func waitForRest(_ map: MKMapView) {
-            (lastChange, corrections) = (.now, 0)
             guard resting == nil else { return }
             resting = Task { [weak self, weak map] in
-                repeat { try? await Task.sleep(for: .milliseconds(300)) } while !Task.isCancelled && self?.isMoving == true
-                guard let self else { return }
-                resting = nil
-                if !Task.isCancelled, let map { settle(map) }
+                var tries = 0
+                while tries < 5 {
+                    try? await Task.sleep(for: .milliseconds(250))
+                    guard !Task.isCancelled, let self, let map else { return }
+                    if ContinuousClock.now - lastChange < .milliseconds(400) {
+                        tries = 0
+                        continue
+                    }
+                    guard let canvas = shown, case .at(let latitude, let longitude, let meters, let heading, let pitch) = canvas.camera,
+                          learnHeight(from: map, share: 1) > 8 else { break }
+                    look(at: CLLocationCoordinate2D(latitude: latitude, longitude: longitude), from: meters, heading: heading, pitch: pitch, on: map, animated: false)
+                    tries += 1
+                }
+                self?.resting = nil
             }
         }
 
@@ -359,15 +382,14 @@ struct MapCanvas: UIViewRepresentable {
             if camera == .free, !hasAimed { camera = canvas.opening ?? .fit }
             switch camera {
             case .free:
-                break
+                aimed = nil
             case .at(let latitude, let longitude, let meters, let heading, let pitch):
-                let center = CLLocationCoordinate2D(latitude: latitude, longitude: longitude)
-                let camera = MKMapCamera(
-                    lookingAtCenter: center, fromDistance: meters, pitch: pitch, heading: heading
-                )
-                map.setCamera(camera, animated: animated)
+                // Little by little, so nothing jumps while a replay climbs a hill.
+                _ = learnHeight(from: map, share: 0.2)
+                look(at: CLLocationCoordinate2D(latitude: latitude, longitude: longitude), from: meters, heading: heading, pitch: pitch, on: map, animated: animated)
                 hasAimed = true
             case .fit:
+                aimed = nil
                 let focus = canvas.focus.map(\.coordinate)
                 let area = focus.isEmpty
                     ? overlays.reduce(MKMapRect.null) { $0.union($1.overlay.boundingMapRect) }
@@ -471,6 +493,17 @@ extension MapCanvas.Line {
 extension RouteTrack.Place {
     fileprivate var coordinate: CLLocationCoordinate2D {
         CLLocationCoordinate2D(latitude: latitude, longitude: longitude)
+    }
+}
+
+extension CLLocationCoordinate2D {
+    /// Some meters away in a direction, in degrees clockwise from north. For short
+    /// ways.
+    fileprivate func moved(_ meters: Double, towards heading: Double) -> CLLocationCoordinate2D {
+        let angle = heading * .pi / 180, degrees = meters / 111_195
+        return CLLocationCoordinate2D(
+            latitude: min(max(latitude + degrees * cos(angle), -90), 90), longitude: longitude + degrees * sin(angle) / max(0.01, cos(latitude * .pi / 180))
+        )
     }
 }
 

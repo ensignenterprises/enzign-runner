@@ -124,6 +124,11 @@ final class FriendTests: XCTestCase {
         let before = position.value as? String
         app.buttons["Play"].tap()
         waitUntil("It doesn't play") { position.value as? String != before }
+        if count > 2 {
+            // Over the hills, and at once afterwards.
+            sleep(3)
+            save("156-flyover-playing")
+        }
         app.buttons["Pause"].tap()
         app.buttons["Close"].tap()
         waitUntil("It doesn't close") { !flyers.firstMatch.exists }
