@@ -17,6 +17,7 @@ final class GroupTests: XCTestCase {
         waitUntil("No leaderboard") { ranks.count == 3 }
         waitUntil("Nothing came from the others") { ranks.element(boundBy: 0).label.contains("Theo") || ranks.element(boundBy: 0).label.contains("Maya") }
         checkWidth(of: ranks.element(boundBy: 0), in: app)
+        XCTAssertTrue(app.buttons["news"].label.contains("Sam wants to join"), "The host doesn't see who waits")
         save("140-group")
         app.buttons["Hikes"].tap()
         app.buttons["Climb"].tap()

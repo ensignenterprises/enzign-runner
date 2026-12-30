@@ -87,7 +87,7 @@ struct GroupPeopleView: View {
                 QRCode(text: link).frame(maxWidth: 240)
                 HStack(spacing: 16) {
                     Figure(icon: "hourglass", label: "Works for", value: "1 h")
-                    ShareLink(item: "Join my group in Enzign Runner. Copy this, and paste it under Friends:\n\(link)") { SquareIcon(icon: "share", isOn: true) }
+                    ShareLink(item: "Join my group in Enzign Runner within an hour. Copy this, and paste it under Join a group. On iPhone, that is the person with a plus under Friends.\n\(link)") { SquareIcon(icon: "share", isOn: true) }
                         .buttonStyle(.plain)
                         .accessibilityLabel("Send link")
                 }

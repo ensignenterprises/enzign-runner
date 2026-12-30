@@ -245,6 +245,7 @@ private func length(_ outing: SharedOuting) -> Double {
             _ = (book.sentID(of: [watch]), book.give([phone], as: whole))
             let both = book.give([phone, watch], as: whole)
             #expect(both == whole && book.original(of: [watch]) == whole)
+            #expect(book.sentStarts.values.contains(min(phone.startedAt, watch.startedAt)))
         }
     }
 

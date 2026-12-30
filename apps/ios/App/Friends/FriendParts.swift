@@ -105,7 +105,7 @@ struct FriendRows: View {
     var body: some View {
         VStack(spacing: 8) {
             ForEach(groups.groups) { group in
-                GroupRow(group: group, activity: activity, mine: friends.book.sentOutings, problem: groups.problems[group.id])
+                GroupRow(group: group, activity: activity, mine: friends.book.sentOutings, problem: groups.problems[group.id], waiting: groups.waiting[group.id]?.count ?? 0)
             }
             // It also has the way into a group.
             if groups.groups.isEmpty || !friends.book.outings.isEmpty { FriendsRow(people: friends.book.people) }

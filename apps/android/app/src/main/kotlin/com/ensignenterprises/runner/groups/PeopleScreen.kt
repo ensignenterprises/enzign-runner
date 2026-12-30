@@ -134,7 +134,7 @@ private fun Invite(modifier: Modifier, make: suspend () -> String?) {
                 isInviting = false
                 if (link == null) return@launch
                 val send = Intent(Intent.ACTION_SEND).setType("text/plain")
-                    .putExtra(Intent.EXTRA_TEXT, "Join my group in Enzign Runner within an hour. Copy this, and paste it under Join a group:\n$link")
+                    .putExtra(Intent.EXTRA_TEXT, "Join my group in Enzign Runner within an hour. Copy this, and paste it under Join a group. On iPhone, that is the person with a plus under Friends.\n$link")
                 context.startActivity(Intent.createChooser(send, null))
             }
         }

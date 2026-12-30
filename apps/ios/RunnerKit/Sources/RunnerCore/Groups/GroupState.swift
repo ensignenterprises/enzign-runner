@@ -43,10 +43,13 @@ public struct GroupState: Codable, Equatable, Identifiable, Sendable {
         /// of sight. Then it stays with those who have it, but as the owner
         /// chooses now, and nobody new gets it.
         fileprivate let kept: [UUID: SharedOuting]?
+        /// When each really began. The day in an outing depends on where the phone
+        /// was, so it can't say what is from before a group.
+        fileprivate let starts: [UUID: Date]
 
-        public init(_ originals: [SharedOuting], wrong: [UUID: Set<Double>] = [:], kept: [SharedOuting]? = nil) {
+        public init(_ originals: [SharedOuting], wrong: [UUID: Set<Double>] = [:], kept: [SharedOuting]? = nil, starts: [UUID: Date] = [:]) {
             func byID(_ outings: [SharedOuting]) -> [UUID: SharedOuting] { Dictionary(outings.map { ($0.id, $0) }) { first, _ in first } }
-            (self.originals, self.wrong, self.kept) = (byID(originals), wrong, kept.map(byID))
+            (self.originals, self.wrong, self.kept, self.starts) = (byID(originals), wrong, kept.map(byID), starts)
         }
 
         public init(arrayLiteral: SharedOuting...) { self.init(arrayLiteral) }
@@ -73,6 +76,10 @@ public struct GroupState: Codable, Equatable, Identifiable, Sendable {
     /// starts over when the owner was away, because what they did meanwhile is
     /// none of the group's business.
     public private(set) var since: String
+    /// The time zone that `since` is a day in. In another one, a run from the
+    /// evening before could look like one from that day. Missing in files from
+    /// before it was kept.
+    private var zone: String?
     /// The day the owner left. Only what a server could use against them if they
     /// come back is still here then.
     public private(set) var leftOn: String?
@@ -94,9 +101,20 @@ public struct GroupState: Codable, Equatable, Identifiable, Sendable {
     /// The last box this phone is done with.
     public private(set) var lastBox: UInt64 = 0
 
-    public init(id: UUID, name: String, address: String, me: UUID, since: String) {
+    public init(id: UUID, name: String, address: String, me: UUID, since: String, zone: TimeZone = .current) {
         (self.id, self.name, self.address, self.me, self.since) = (id, name, address, me, since)
+        self.zone = zone.identifier
     }
+
+    /// Whether something happened after the owner came in. The same wherever the
+    /// phone is now.
+    public func covers(_ date: Date) -> Bool {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = zone.flatMap(TimeZone.init(identifier:)) ?? .current
+        return SharedOuting.day(of: date, calendar: calendar) >= since
+    }
+
+    private func covers(_ outing: SharedOuting, _ mine: Mine) -> Bool { mine.starts[outing.id].map(covers) ?? (outing.day >= since) }
 
     // MARK: Members
 
@@ -118,6 +136,7 @@ public struct GroupState: Codable, Equatable, Identifiable, Sendable {
         self.isIn = isIn
         guard isIn else { return }
         wasRemoved = false
+        zone = zone ?? TimeZone.current.identifier
         isHost = new.contains { $0.card.id == me && $0.isHost }
         // The server forgets everything from and for someone who leaves, also
         // when they are back before this phone looks again.
@@ -144,7 +163,7 @@ public struct GroupState: Codable, Equatable, Identifiable, Sendable {
     }
 
     private mutating func startOver(_ today: String) {
-        since = today
+        (since, zone) = (today, TimeZone.current.identifier)
         for id in sent.keys {
             forget(id)
             for outing in (sent[id] ?? [:]).keys { sent[id]?[outing]?.isPast = true }
@@ -216,14 +235,19 @@ public struct GroupState: Codable, Equatable, Identifiable, Sendable {
         // Out of sight, and not theirs.
         if !isThere, mine.kept != nil, known == nil || mine.kept?[outing] == nil { return nil }
         let original = mine.originals[outing] ?? mine.kept?[outing], wrong = (isThere ? mine.wrong[outing] : known?.wrong) ?? []
+        let isCovered = original.map { covers($0, mine) } ?? false
         let content = original.flatMap { original in
-            original.day < since ? nil : choice(for: member)[original.activity].map { original.showing($0, wrong: wrong) }
+            isCovered ? choice(for: member)[original.activity].map { original.showing($0, wrong: wrong) } : nil
         }
         let mark = content.map(Self.mark) ?? Self.nothing
         if known?.has == mark { return nil }
+        // Out of sight, it only stays with those who have it. It may have been
+        // deleted and taken back, or be on its way back without an answer, and must
+        // not go out again.
+        if content != nil, !isThere, known?.has ?? Self.nothing == Self.nothing { return nil }
         if content == nil {
             // From before the owner was away, unless they changed their mind now.
-            guard let known, !known.isPast || original.map({ $0.day >= since }) ?? false else { return nil }
+            guard let known, !known.isPast || isCovered else { return nil }
         }
         return Task(member: member, outing: outing, content: content, mark: mark, wrong: wrong)
     }
@@ -355,16 +379,26 @@ public actor GroupKeeper: GroupStore {
 
     private static func url(_ id: UUID, in folder: URL) -> URL { folder.appending(path: "group-\(id.uuidString).json") }
 
+    public struct Found: Sendable {
+        public var groups: [GroupState] = []
+        /// What was in these is lost, such as what the owner chose not to share.
+        public var damaged: Set<UUID> = []
+    }
+
     /// Every group the owner is in or was in. Throws when they can't be read right
     /// now, such as before the first unlock.
-    public static func all(in folder: URL) throws -> [GroupState] {
-        guard FileManager.default.fileExists(atPath: folder.path) else { return [] }
-        return try FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)
-            .filter { $0.lastPathComponent.hasPrefix("group-") && $0.pathExtension == "json" }
-            .compactMap { url in
-                if case .value(let state) = try SavedFile<GroupState>(url: url).read() { return state }
-                return nil
+    public static func all(in folder: URL) throws -> Found {
+        var found = Found()
+        guard FileManager.default.fileExists(atPath: folder.path) else { return found }
+        for url in try FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)
+        where url.lastPathComponent.hasPrefix("group-") && url.pathExtension == "json" {
+            switch try SavedFile<GroupState>(url: url).read() {
+            case .value(let state): found.groups.append(state)
+            case .damaged: if let id = UUID(uuidString: String(url.deletingPathExtension().lastPathComponent.dropFirst(6))) { found.damaged.insert(id) }
+            case .missing: break
             }
-            .sorted { ($0.name, $0.id.uuidString) < ($1.name, $1.id.uuidString) }
+        }
+        found.groups.sort { ($0.name, $0.id.uuidString) < ($1.name, $1.id.uuidString) }
+        return found
     }
 }

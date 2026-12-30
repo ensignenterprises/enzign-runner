@@ -8,6 +8,8 @@ struct GroupRow: View {
     let activity: Activity
     let mine: [SharedOuting]
     var problem: GroupProblem?
+    /// How many wait for the owner to let them in.
+    var waiting = 0
 
     var body: some View {
         let rank = Leaderboard(of: group, mine: mine, activity, by: .distance, in: .thisMonth).rank(of: group.me)
@@ -19,6 +21,8 @@ struct GroupRow: View {
                 HStack(spacing: -6) { ForEach(group.others.prefix(3)) { Avatar($0.name, size: 24) } }
                 if !group.isIn {
                     Icon("hourglass", size: 16).foregroundStyle(Theme.muted)
+                } else if waiting > 0 {
+                    Figure(icon: "user-plus", label: "Waiting", value: "\(waiting)")
                 } else if problem != nil {
                     Icon("triangle-alert", size: 16)
                 } else if let rank, !group.others.isEmpty {
@@ -32,7 +36,7 @@ struct GroupRow: View {
             .contentShape(.rect)
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(group.title)
-            .accessibilityValue(!group.isIn ? "Waiting for the host" : rank.map { "Rank \($0) of \(group.members.count) this month" } ?? "")
+            .accessibilityValue(!group.isIn ? "Waiting for the host" : waiting > 0 ? "\(waiting) waiting to join" : rank.map { "Rank \($0) of \(group.members.count) this month" } ?? "")
             .accessibilityIdentifier("group")
         }
         .buttonStyle(.plain)

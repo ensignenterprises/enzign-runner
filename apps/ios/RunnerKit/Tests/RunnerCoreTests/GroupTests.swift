@@ -277,6 +277,41 @@ private func cards(_ people: [UUID], key: UInt8 = 1, back: [UUID] = []) -> [(car
         #expect(state.tasks(unsure).map(\.member) == [sam] && state.tasks(unsure).map(\.outing) == [run.id])
     }
 
+    /// It was deleted and taken back. Then the phone can't read its runs for a
+    /// moment, and only knows that somebody had it once.
+    @Test func aDeletedRunStaysDeletedWhileRunsAreOutOfSight() throws {
+        var state = group([maya])
+        let run = try outing(by: me)
+        _ = send(&state, [run])
+        let back = try #require(state.tasks([]).first), revision = state.begin(back)
+        // No answer yet, and then one.
+        #expect(state.tasks(.init([], kept: [run])).isEmpty)
+        state.finish(back, revision: revision)
+        #expect(state.tasks(.init([], kept: [run])).isEmpty)
+        #expect(state.tasks([run]).count == 1, "It is there after all")
+    }
+
+    /// Someone joins at home, and flies east. The evening before is the same day as
+    /// joining there.
+    @Test func travellingSharesNothingFromBefore() throws {
+        func calendar(_ zone: String) throws -> Calendar {
+            var calendar = Calendar(identifier: .gregorian)
+            calendar.timeZone = try #require(TimeZone(identifier: zone))
+            return calendar
+        }
+        let home = try calendar("America/Chicago"), joined = Date(timeIntervalSince1970: 1_800_000_000)
+        var state = GroupState(id: UUID(), name: "", address: "", me: me, since: SharedOuting.day(of: joined, calendar: home), zone: home.timeZone)
+        state.update(name: "", isIn: true, members: cards([me, maya]), today: state.since)
+        state = try JSONDecoder().decode(GroupState.self, from: JSONEncoder().encode(state))
+        // 17:00 the day before in Chicago, and 8:00 on the day itself in Tokyo.
+        let start = joined - 9 * 3600, recording = CourseRun(course: .loop, startedAt: start).recording()
+        let run = try #require(SharedOuting.make(
+            recording, RunAnalysis(recording), choice: ShareChoice(), by: .init(id: me, name: "X"), id: UUID(), key: PrivacyKey(value: 7), calendar: try calendar("Asia/Tokyo")
+        ))
+        #expect(run.day == state.since && !state.covers(start) && state.covers(joined))
+        #expect(state.tasks(.init([run], starts: [run.id: start])).isEmpty && state.tasks(.init([run], starts: [run.id: joined])).count == 1)
+    }
+
     @Test func onlySharedOutingsCountForTheOwner() throws {
         var state = group()
         let run = try outing(by: me), other = try outing(by: me)

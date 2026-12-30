@@ -72,7 +72,7 @@ struct GroupView: View {
                 if let problem = groups.problems[id] {
                     Figure(icon: "triangle-alert", label: "Problem", value: problem.text).frame(minHeight: 44)
                 }
-                newcomers(group)
+                news(group)
                 switches.padding(.vertical, 12)
                 HStack {
                     SectionWord(icon: "trophy", word: spanName)
@@ -89,14 +89,16 @@ struct GroupView: View {
         .refreshable { await sync() }
     }
 
-    /// Everybody sees who came, because they get what is shared with the group.
-    @ViewBuilder private func newcomers(_ group: GroupState) -> some View {
-        let new = group.members.filter(\.isNew)
-        if !new.isEmpty {
+    /// Everybody sees who came, because they get what is shared with the group. The
+    /// host also sees who waits.
+    @ViewBuilder private func news(_ group: GroupState) -> some View {
+        let waiting = (groups.waiting[id] ?? []).map(\.name), new = group.members.filter(\.isNew).map(\.name)
+        let names = waiting.isEmpty ? new : waiting, list = names.formatted(.list(type: .and))
+        if !names.isEmpty {
             NavigationLink(value: Page.groupPeople(id)) {
                 HStack(spacing: 10) {
-                    HStack(spacing: -6) { ForEach(new.prefix(4)) { Avatar($0.name, size: 24) } }
-                    Text("New: \(new.map(\.name).formatted(.list(type: .and)))").lineLimit(2)
+                    HStack(spacing: -6) { ForEach(Array(names.prefix(4).enumerated()), id: \.offset) { Avatar($0.element, size: 24) } }
+                    Text(waiting.isEmpty ? "New: \(list)" : "\(list) \(names.count == 1 ? "wants" : "want") to join").lineLimit(2)
                     Spacer(minLength: 0)
                     Icon("chevron-right", size: 16).foregroundStyle(Theme.muted)
                 }
@@ -107,7 +109,7 @@ struct GroupView: View {
             }
             .buttonStyle(.plain)
             .padding(.top, 8)
-            .accessibilityIdentifier("newcomers")
+            .accessibilityIdentifier("news")
         }
     }
 

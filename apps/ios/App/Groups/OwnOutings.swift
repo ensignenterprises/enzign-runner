@@ -17,10 +17,10 @@ struct OwnOutings {
         guard friends.isReady else { return nil }
         let all = history.history, kept = friends.book.sentOutings
         // Not every run is read yet. What the owner stopped sharing doesn't wait.
-        guard let isComplete = history.isComplete, history.progress == nil, all.progress.isFinished else { return GroupState.Mine([], kept: kept) }
+        guard let isComplete = history.isComplete, history.progress == nil, all.progress.isFinished else { return GroupState.Mine([], kept: kept, starts: friends.book.sentStarts) }
         var runs: [HealthRun] = [], given: [(copies: [HealthRun], original: SharedOuting)] = [], originals: [SharedOuting] = []
         do throws(FriendsModel.Problem) {
-            for run in all.runs where SharedOuting.day(of: run.startedAt) >= group.since {
+            for run in all.runs where group.covers(run.startedAt) {
                 guard !Task.isCancelled else { return nil }
                 let copies = all.copies(of: run)
                 // The group may have it under a name that is lost. It is taken
@@ -40,7 +40,7 @@ struct OwnOutings {
         for (run, original) in zip(runs, originals) { wrong[original.id] = Set(BestEffort.distances.filter { history.isRejected(run, over: $0) }) }
         // More could be on this phone, such as when Health may not show everything.
         let isAll = isComplete && friends.book.seemsWhole(all.all)
-        return GroupState.Mine(originals, wrong: wrong, kept: isAll ? nil : kept)
+        return GroupState.Mine(originals, wrong: wrong, kept: isAll ? nil : kept, starts: friends.book.sentStarts)
     }
 
     /// Nil when there is nothing to send, or not yet.

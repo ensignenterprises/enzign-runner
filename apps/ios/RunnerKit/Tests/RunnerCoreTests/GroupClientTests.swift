@@ -360,12 +360,12 @@ private struct Phone {
     @Test func aGroupStaysInItsFile() async throws {
         let folder = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: folder) }
-        #expect(try GroupKeeper.all(in: folder).isEmpty)
+        #expect(try GroupKeeper.all(in: folder).groups.isEmpty)
         let state = GroupState(id: UUID(), name: "Sunday crew", address: "a", me: UUID(), since: "2027-01-01")
         let keeper = GroupKeeper(state, in: folder) { _ in }
         try await keeper.save()
         try await keeper.change { $0.choose(.init(run: nil), for: state.me) }
-        let saved = try GroupKeeper.all(in: folder)
+        let saved = try GroupKeeper.all(in: folder).groups
         #expect(saved.count == 1)
         #expect(saved.first?.choice(for: state.me).run == nil)
         // The owner leaves while something still runs, which must not bring it back.
@@ -375,7 +375,12 @@ private struct Phone {
         left.leave(today: "2027-01-02")
         try GroupKeeper.save(left, in: folder)
         await #expect(throws: GroupKeeper.Retired.self) { try await keeper.save() }
-        #expect(try GroupKeeper.all(in: folder) == [left])
+        #expect(try GroupKeeper.all(in: folder).groups == [left])
+        // What was chosen there is lost, and the app has to know.
+        let broken = UUID()
+        try Data("{".utf8).write(to: folder.appending(path: "group-\(broken.uuidString).json"))
+        let found = try GroupKeeper.all(in: folder)
+        #expect(found.groups == [left] && found.damaged == [broken])
         let server = FakeServer(), phone = try await Phone("Rae", server)
         await #expect(throws: GroupProblem.removed) { try await phone.client.refresh(keeper) }
     }
