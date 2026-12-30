@@ -88,13 +88,10 @@ fun SendScreen(run: SavedRun?, groups: GroupsModel, view: GroupsView, onBack: ()
         focus.clearFocus()
         isSending = true
         scope.launch {
-            val file = groups.file(ready, called)
-            problem = when {
-                file == null -> "Try again"
-                !context.send(file, "${called.trim()} ${ready.outing.title(format)}") -> "Can't save on this phone"
-                else -> null
-            }
+            val file = groups.file(ready, called) { context.write(it, "${called.trim()} ${ready.outing.title(format)}") }
+            problem = if (file == null) "Can't send this now" else null
             isSending = false
+            if (file != null) context.send(file)
         }
     }
 
@@ -149,24 +146,26 @@ private fun Ticket(outing: SharedOuting, format: RunFormat) = Column(
 /** What Android and the iPhone app call a file with a run. */
 private const val TYPE = "application/vnd.ensignenterprises.runner+json"
 
-/** Hands a file to the app it is sent with. False when it can't be saved. */
-private suspend fun Context.send(text: String, name: String): Boolean {
-    val file = try {
-        withContext(Dispatchers.IO) {
-            val all = File(cacheDir, "sending")
-            // Whoever got one has read it by now.
-            all.listFiles()?.filter { it.lastModified() < System.currentTimeMillis() - 86_400_000 }?.forEach { it.deleteRecursively() }
-            // Each has a place of its own, because an app that got one may open that link again.
-            val folder = File(all, "${UUID.randomUUID()}")
-            if (!folder.mkdirs()) throw IOException("Can't make the folder")
-            // Some letters can't be in the name of a file.
-            File(folder, "${name.replace(Regex("[^\\p{L}\\p{N} .,'-]"), " ").take(80).trim()}.enzignrun").apply { writeText(text) }
-        }
+/** Null when it can't be saved. */
+private suspend fun Context.write(text: String, name: String): File? = withContext(Dispatchers.IO) {
+    val all = File(cacheDir, "sending")
+    // Whoever got one has read it by now.
+    all.listFiles()?.filter { it.lastModified() < System.currentTimeMillis() - 86_400_000 }?.forEach { it.deleteRecursively() }
+    // Each has a place of its own, because an app that got one may open that link again.
+    val folder = File(all, "${UUID.randomUUID()}")
+    try {
+        if (!folder.mkdirs()) throw IOException("Can't make the folder")
+        // Some letters can't be in the name of a file.
+        File(folder, "${name.replace(Regex("[^\\p{L}\\p{N} .,'-]"), " ").take(80).trim()}.enzignrun").apply { writeText(text) }
     } catch (_: IOException) {
-        return false
+        folder.deleteRecursively()
+        null
     }
+}
+
+/** Hands a file to the app it is sent with. */
+private fun Context.send(file: File) {
     val link = FileProvider.getUriForFile(this, "$packageName.files", file)
     val intent = Intent(Intent.ACTION_SEND).setType(TYPE).putExtra(Intent.EXTRA_STREAM, link).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
     startActivity(Intent.createChooser(intent, null))
-    return true
 }

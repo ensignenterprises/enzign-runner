@@ -1,9 +1,11 @@
 package com.ensignenterprises.runner.core.friends
 
 import com.ensignenterprises.runner.core.analysis.BestEffort
+import com.ensignenterprises.runner.core.analysis.Elevation
 import com.ensignenterprises.runner.core.analysis.RunAnalysis
 import com.ensignenterprises.runner.core.analysis.bestEfforts
 import com.ensignenterprises.runner.core.analysis.Stretch
+import com.ensignenterprises.runner.core.analysis.Tracks
 import com.ensignenterprises.runner.core.map.Place
 import com.ensignenterprises.runner.core.map.RouteTrack
 import com.ensignenterprises.runner.core.map.pieces
@@ -198,10 +200,14 @@ data class SharedOuting(
             if (run.total.time < 1) return null
             val track = mapKey?.takeIf { run.activity == Activity.RUN && run.tracks.canPlaceDistance }?.let { RouteTrack.of(recording, run, it) }
             val shown = track?.lines?.filter { it.last().distance > it.first().distance }?.ifEmpty { null }
-            val parts = shown?.map { line ->
-                // By its own times. A stop just before the line begins is hidden, too.
-                run.tracks.stretch(line.first().distance, line.last().distance, line.first().time, line.last().time)
-            } ?: listOf(run.total)
+            val pieces = shown?.map { Tracks.Part(it.first().distance, it.last().distance, it.first().time, it.last().time) }
+            val parts = pieces?.map(run.tracks::stretch) ?: listOf(run.total)
+            // Only from the ground that shows. Smoothing would mix in what is next to it.
+            val elevations = pieces?.map { run.tracks.elevation(recording, it) }
+            val climbs = pieces?.zip(elevations.orEmpty()) { part, heights ->
+                // Too short to say anything about.
+                heights?.climb(0.0, part.length)?.gain ?: if (part.length < 2 * Elevation.STEP) 0.0 else null
+            } ?: listOf(run.total.gain)
             fun sum(of: (Stretch) -> Double) = parts.fold(0.0) { sum, part -> sum + of(part) }
             val seconds = sum { it.time }
             if (seconds < 1) return null
@@ -211,25 +217,25 @@ data class SharedOuting(
             return SharedOuting(
                 version = VERSION, id = id, by = by, activity = run.activity, day = day(recording.startedAt, zone),
                 meters = meters?.let(::rounded), seconds = rounded(seconds), movingSeconds = rounded(sum { it.movingTime }),
-                climb = if (parts.all { it.gain != null }) rounded(sum { it.gain ?: 0.0 }) else null,
+                climb = if (null in climbs) null else rounded(climbs.fold(0.0) { sum, climb -> sum + (climb ?: 0.0) }),
                 heartRate = if (beating > 0) rounded(beats.fold(0.0) { sum, part -> sum + (part.averageHeartRate ?: 0.0) * part.time } / beating) else null,
                 // A longer one would tell that there was more than what shows.
                 bests = run.bestEfforts().filter { it.distance <= (meters ?: 0.0) }
                     .map { Best(it.distance, rounded(it.time * 10) / 10, isRace = false) },
-                lines = shown?.let { lines(it, run) },
+                lines = shown?.let { lines(it, elevations.orEmpty()) },
             )
         }
 
         /** Fewer places, but at least one every 50 m, so a flyover keeps its pace. */
-        private fun lines(shown: List<List<Place>>, run: RunAnalysis): List<Line> {
+        private fun lines(shown: List<List<Place>>, elevations: List<Elevation?>): List<Line> {
             var before = 0.0
-            return shown.map { line ->
+            return shown.zip(elevations) { line, elevation ->
                 val kept = pieces(line, 50.0).map { simplified(it) }.flatMapIndexed { index, piece -> if (index == 0) piece else piece.drop(1) }
                 val start = line.first().time
                 Line(
                     line = Polyline.packed(kept),
                     times = Polyline.packedNumbers(kept.map { Polyline.nearest(before + it.time - start) }),
-                    heights = run.tracks.elevation?.let { heights -> Polyline.packedNumbers(kept.map { Polyline.nearest(heights.altitude(it.distance)) }) },
+                    heights = elevation?.let { heights -> Polyline.packedNumbers(kept.map { Polyline.nearest(heights.altitude(it.distance - line.first().distance)) }) },
                 ).also { before += line.last().time - start }
             }
         }

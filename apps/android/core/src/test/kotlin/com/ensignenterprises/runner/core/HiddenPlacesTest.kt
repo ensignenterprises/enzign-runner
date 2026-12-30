@@ -170,6 +170,25 @@ class HiddenPlacesTest {
         assertTrue(assertNotNull(straight.meters) < 4100)
     }
 
+    /** The ground next to the line is hidden, too. */
+    @Test
+    fun `hidden heights change nothing`() {
+        val flat = SyntheticRun(Leg(6000.0, 0.0, 3.0)).recording()
+        val key = PrivacyKey(7)
+        val shown = flat.visibleRoute(key).flatten()
+        val from = shown.first().time
+        val to = shown.last().time
+        fun sent(run: RunRecording) =
+            assertNotNull(SharedOuting.make(run, RunAnalysis(run), SharedOuting.Person(UUID(0, 0), "Theo"), UUID(0, 0), key, ZoneOffset.UTC))
+        val hill = flat.copy(route = flat.route.map { if (it.time < from || it.time > to) it.copy(altitude = it.altitude + 25) else it })
+        assertTrue(sent(flat).hasMap)
+        assertEquals(sent(flat), sent(hill))
+        // A hill that shows still counts.
+        val middle = (from + to) / 2
+        val real = flat.copy(route = flat.route.map { it.copy(altitude = it.altitude + 0.05 * 3 * (it.time - middle + 200).coerceIn(0.0, 200.0)) })
+        assertEquals(30.0, assertNotNull(sent(real).climb), 3.0)
+    }
+
     /** Someone waits at home, pauses, and starts again far away. The distance is the same all along, but the wait is hidden. */
     @Test
     fun `a stop where nothing shows stays out`() {

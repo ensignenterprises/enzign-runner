@@ -46,7 +46,7 @@ struct Tracks: Sendable {
         )
 
         let elevation = track.isMeasured ? Self.elevation(
-            of: route, distance: distance, clock: clock, barometerAccuracy: recording.barometerAccuracy
+            of: route, Part(start: (0, 0), end: (distance.last, duration)), distance: distance, clock: clock, barometerAccuracy: recording.barometerAccuracy
         ) : nil
         self.elevation = elevation
 
@@ -76,10 +76,25 @@ struct Tracks: Sendable {
         stretch(from: start, to: end, between: start <= 0 ? 0 : distance.position(of: start), and: end >= distance.last ? duration : distance.position(of: end))
     }
 
-    /// A line on a map, by its own times. Someone can stand still where it begins,
-    /// and that may be hidden.
-    func stretch(along line: (start: (distance: Double, time: Double), end: (distance: Double, time: Double))) -> Stretch {
-        stretch(from: line.start.distance, to: line.end.distance, between: line.start.time, and: line.end.time)
+    /// A part of the way, such as a line on a map.
+    struct Part: Sendable {
+        /// Meters and running seconds from the start of the run.
+        var start: (distance: Double, time: Double), end: (distance: Double, time: Double)
+        var length: Double { end.distance - start.distance }
+    }
+
+    /// By its own times. Someone can stand still where it begins, and that may be
+    /// hidden.
+    func stretch(along part: Part) -> Stretch {
+        stretch(from: part.start.distance, to: part.end.distance, between: part.start.time, and: part.end.time)
+    }
+
+    /// The heights of one part, from its beginning on, as if nothing else was
+    /// recorded. Smoothing would mix in what is around it, which may be hidden.
+    func elevation(of recording: RunRecording, along part: Part) -> Elevation? {
+        let clock = ActiveClock(elapsed: max(0, recording.elapsed), pauses: recording.pauses)
+        let route = recording.cleanRoute(clock).filter { (part.start.time...max(part.start.time, part.end.time)).contains(clock.active($0.time)) }
+        return Self.elevation(of: route, part, distance: distance, clock: clock, barometerAccuracy: recording.barometerAccuracy)
     }
 
     private func stretch(from start: Double, to end: Double, between from: Double, and to: Double) -> Stretch {
@@ -124,44 +139,44 @@ struct Tracks: Sendable {
     /// Uses the barometer alone when it covers the run. Going from one source to
     /// the other in the middle would look like a hill.
     private static func elevation(
-        of route: [RoutePoint], distance: Curve, clock: ActiveClock, barometerAccuracy: Double?
+        of route: [RoutePoint], _ part: Part, distance: Curve, clock: ActiveClock, barometerAccuracy: Double?
     ) -> Elevation? {
         let points = route.filter(\.hasAltitude)
         func isFromBarometer(_ point: RoutePoint) -> Bool { barometerAccuracy.map { point.altitudeAccuracy <= $0 } ?? false }
         if let elevation = elevation(
-            of: points.filter(isFromBarometer), distance: distance, clock: clock, noise: Elevation.barometerNoise
+            of: points.filter(isFromBarometer), part, distance: distance, clock: clock, noise: Elevation.barometerNoise
         ) { return elevation }
         let accuracies = points.filter { !isFromBarometer($0) }.map(\.altitudeAccuracy).sorted()
         guard !accuracies.isEmpty else { return nil }
         let noise = Elevation.gpsNoise(accuracy: accuracies[accuracies.count / 2])
-        return elevation(of: points, distance: distance, clock: clock, noise: noise)
+        return elevation(of: points, part, distance: distance, clock: clock, noise: noise)
     }
 
     /// Nil when a long part of the run has no altitude. Filling it in would
     /// turn unknown hills into flat ground.
     private static func elevation(
-        of points: [RoutePoint], distance: Curve, clock: ActiveClock, noise: Double
+        of points: [RoutePoint], _ part: Part, distance: Curve, clock: ActiveClock, noise: Double
     ) -> Elevation? {
         var height = Curve(), lifts: [(at: Double, meters: Double)] = [], lift = 0.0, last: RoutePoint?
         let parts = Dictionary(grouping: points) { point in clock.pauses.count { $0.end <= point.time } }
-        for part in parts.keys.sorted() {
-            let steady = withoutSpikes(parts[part] ?? [])
+        for number in parts.keys.sorted() {
+            let steady = withoutSpikes(parts[number] ?? [])
             // Taking a cable car during a pause isn't climbing. Nor is what
             // happened next to it without any readings.
             if let last, let first = steady.first, abs(first.altitude - last.altitude) >= noise {
                 lift += first.altitude - last.altitude
-                lifts.append((distance.value(at: clock.active(last.time)), lift))
+                lifts.append((distance.value(at: clock.active(last.time)) - part.start.distance, lift))
             }
             for point in steady { height.append(clock.active(point.time), point.altitude - lift) }
             last = steady.last
         }
-        let total = distance.last
-        let places = height.x.map(distance.value(at:))
+        let total = part.length
+        let places = height.x.map { distance.value(at: $0) - part.start.distance }
         guard places.count >= 2, let first = places.first, let last = places.last,
               max(first, total - last) <= min(200, total * 0.1) else { return nil }
         let gaps = zip(places, places.dropFirst()).filter { $1 - $0 > 50 }.map { Span(start: $0, end: $1) }
         guard gaps.allSatisfy({ $0.end - $0.start <= min(500, total * 0.1) }) else { return nil }
-        return Elevation(totalDistance: total, noise: noise, gaps: gaps, lifts: lifts) { height.value(at: distance.position(of: $0)) }
+        return Elevation(totalDistance: total, noise: noise, gaps: gaps, lifts: lifts) { height.value(at: distance.position(of: part.start.distance + $0)) }
     }
 
     /// Each height becomes the middle one of five in a row. A phone sometimes

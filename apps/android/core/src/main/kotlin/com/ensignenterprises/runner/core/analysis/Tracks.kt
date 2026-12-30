@@ -53,7 +53,7 @@ internal class Tracks(recording: RunRecording, bodyMass: Double?) {
                 .map { HeartRateSample(clock.active(it.time), it.bpm) },
             duration,
         )
-        elevation = if (track.isMeasured) elevation(route, recording.barometerAccuracy) else null
+        elevation = if (track.isMeasured) elevation(route, recording.barometerAccuracy, Part(0.0, distance.last, 0.0, duration)) else null
 
         val burned = clock.active(recording.energy.filter { it.amount > 0 })
         val coverage = Coverage(burned.map { it.span }, until = duration, joining = 60.0)
@@ -79,8 +79,22 @@ internal class Tracks(recording: RunRecording, bodyMass: Double?) {
         to = if (end >= distance.last) duration else distance.position(end),
     )
 
-    /** The same between two known times. Someone can stand still where a part begins, and that may not be a part of it. */
-    fun stretch(start: Double, end: Double, from: Double, to: Double): Stretch {
+    /** A part of the way, such as a line on a map. Meters and running seconds from the start of the run. */
+    class Part(val start: Double, val end: Double, val from: Double, val to: Double) {
+        val length get() = end - start
+    }
+
+    /** By its own times. Someone can stand still where it begins, and that may be hidden. */
+    fun stretch(part: Part) = stretch(part.start, part.end, part.from, part.to)
+
+    /**
+     * The heights of one part, from its beginning on, as if nothing else was recorded.
+     * Smoothing would mix in what is around it, which may be hidden.
+     */
+    fun elevation(recording: RunRecording, part: Part): Elevation? =
+        elevation(recording.cleanRoute(clock).filter { clock.active(it.time) in part.from..part.to }, recording.barometerAccuracy, part)
+
+    private fun stretch(start: Double, end: Double, from: Double, to: Double): Stretch {
         val climb = elevation?.climb(start, end)
         val pulse = heartRate.stats(from, to)
         val hasEnergy = energySource != null && energyCoverage.covers(from, to, ENOUGH_ENERGY, ignoring = stops)
@@ -123,42 +137,42 @@ internal class Tracks(recording: RunRecording, bodyMass: Double?) {
      * Uses the barometer alone when it covers the run. Going from one source to
      * the other in the middle would look like a hill.
      */
-    private fun elevation(route: List<RoutePoint>, barometerAccuracy: Double?): Elevation? {
+    private fun elevation(route: List<RoutePoint>, barometerAccuracy: Double?, part: Part): Elevation? {
         val points = route.filter { it.hasAltitude }
         val (barometer, gps) = points.partition { barometerAccuracy != null && it.altitudeAccuracy <= barometerAccuracy }
-        elevation(barometer, Elevation.BAROMETER_NOISE)?.let { return it }
+        elevation(barometer, part, Elevation.BAROMETER_NOISE)?.let { return it }
         if (gps.isEmpty()) return null
         val accuracies = gps.map { it.altitudeAccuracy }.sorted()
-        return elevation(points, Elevation.gpsNoise(accuracies[accuracies.size / 2]))
+        return elevation(points, part, Elevation.gpsNoise(accuracies[accuracies.size / 2]))
     }
 
     /**
      * Null when a long part of the run has no altitude. Filling it in would
      * turn unknown hills into flat ground.
      */
-    private fun elevation(points: List<RoutePoint>, noise: Double): Elevation? {
+    private fun elevation(points: List<RoutePoint>, part: Part, noise: Double): Elevation? {
         val height = Curve()
         val lifts = mutableListOf<Lift>()
         var lift = 0.0
         var last: RoutePoint? = null
-        for (part in points.partsBetweenPauses(clock)) {
-            val steady = withoutSpikes(part)
+        for (piece in points.partsBetweenPauses(clock)) {
+            val steady = withoutSpikes(piece)
             // Taking a cable car during a pause isn't climbing. Nor is what
             // happened next to it without any readings.
             if (last != null && abs(steady.first().altitude - last.altitude) >= noise) {
                 lift += steady.first().altitude - last.altitude
-                lifts += Lift(distance.value(clock.active(last.time)), lift)
+                lifts += Lift(distance.value(clock.active(last.time)) - part.start, lift)
             }
             for (point in steady) height.append(clock.active(point.time), point.altitude - lift)
             last = steady.last()
         }
         if (height.size < 2) return null
-        val total = distance.last
-        val places = (0 until height.size).map { distance.value(height.x(it)) }
+        val total = part.length
+        val places = (0 until height.size).map { distance.value(height.x(it)) - part.start }
         if (max(places.first(), total - places.last()) > min(200.0, total * 0.1)) return null
         val gaps = places.zipWithNext(::Span).filter { it.length > 50 }
         if (gaps.any { it.length > min(500.0, total * 0.1) }) return null
-        return Elevation.make(total, noise, gaps, lifts) { height.value(distance.position(it)) }
+        return Elevation.make(total, noise, gaps, lifts) { height.value(distance.position(part.start + it)) }
     }
 
     /**

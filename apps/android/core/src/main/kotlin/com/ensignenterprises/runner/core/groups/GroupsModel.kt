@@ -473,20 +473,22 @@ class GroupsModel(
     fun lastChoice(activity: Activity) = book.choice(activity)
 
     /**
-     * The file to send, signed by the owner. From here on the run keeps its numbers for
-     * good: Android doesn't say whether the file went out. Null when that can't be saved,
-     * or when a group got other numbers in the meantime.
+     * Makes the file to send, signed by the owner, and has it written. From then on the
+     * run keeps its numbers for good: Android doesn't say whether the file went out. Null
+     * when something can't be saved, or when a group got other numbers in the meantime.
+     * Then the file must not go out.
      */
-    suspend fun file(parcel: Parcel, called: String): String? {
+    suspend fun <T : Any> file(parcel: Parcel, called: String, write: suspend (String) -> T?): T? {
         val keys = keys ?: return null
         val name = cleaned(called.replace('\n', ' ')) ?: return null
+        val text = withContext(files) { parcel.original.showing(parcel.choice, SharedOuting.Person(keys.me, name)).file(keys.signing) }
+        val written = write(text) ?: return null
         try {
             remember { it.copy(name = name).choosing(parcel.choice, parcel.run.activity).give(parcel.run, parcel.original) }
         } catch (_: IOException) {
             return null
         }
-        if (book.original(parcel.run)?.outing != parcel.original) return null
-        return withContext(files) { parcel.original.showing(parcel.choice, SharedOuting.Person(keys.me, name)).file(keys.signing) }
+        return written.takeIf { book.original(parcel.run)?.outing == parcel.original }
     }
 
     enum class FileProblem { UNREADABLE, OWN, STORAGE }

@@ -86,6 +86,25 @@ private func length(_ outing: SharedOuting) -> Double {
         }
     }
 
+    /// The ground next to the line is hidden, too.
+    @Test func hiddenHeightsChangeNothing() throws {
+        let flat = SyntheticRun(legs: [.init(meters: 6000, grade: 0, speed: 3)]).recording(), id = UUID()
+        let shown = RouteShape.visible(flat, key: key).flatMap { $0 }, from = try #require(shown.first?.time), to = try #require(shown.last?.time)
+        func sent(_ run: RunRecording) throws -> SharedOuting {
+            try #require(SharedOuting.make(run, RunAnalysis(run), choice: ShareChoice(flyover: true), by: theo, id: id, key: key))
+        }
+        var hill = flat, real = flat
+        for (index, point) in flat.route.enumerated() {
+            if point.time < from || point.time > to { hill.route[index].altitude += 25 }
+            real.route[index].altitude += 0.05 * 3 * min(200, max(0, point.time - (from + to) / 2 + 200))
+        }
+        let plain = try sent(flat)
+        #expect(plain.hasMap)
+        #expect(try plain == sent(hill))
+        // A hill that shows still counts.
+        #expect(abs((try sent(real).climb ?? 0) - 30) < 3)
+    }
+
     /// Someone waits at home, pauses, and starts again far away. The distance is the
     /// same all along, but the wait is hidden.
     @Test func aStopWhereNothingShowsStaysOut() throws {
