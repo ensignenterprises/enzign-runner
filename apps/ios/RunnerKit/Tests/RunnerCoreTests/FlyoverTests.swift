@@ -61,6 +61,10 @@ private func steps(_ way: [(to: Double, speed: Double)], from start: Double = 60
         let up = steps([(2940, 1)]), down = steps([(60, 0.5)], from: 2940)
         let flyover = try #require(Flyover(on: trail(), [(theo, false, up), (maya, false, down)]))
         #expect(stride(from: 0.0, through: 5760, by: 60).allSatisfy { flyover.positions(at: $0).allSatisfy { $0.behind == nil } })
+        // Also when a part is left out that makes it look like turning around.
+        let skipped = [steps([(1500, 1)], from: 0)[0], steps([(3000, 1)], from: 1300)[0]]
+        let odd = try #require(Flyover(on: trail(), [(theo, false, skipped), (maya, false, steps([(0, 0.9)], from: 3000))]))
+        #expect(stride(from: 0.0, through: 3300, by: 5).allSatisfy { odd.positions(at: $0).allSatisfy { $0.behind == nil } })
         // Around a loop in both directions, from the same start.
         let loop = trail(isLoop: true), length = try #require(loop.places.last?.distance)
         let right = (0...100).map { (meters: Double($0) * length / 100, time: Double($0) * 40) }

@@ -144,6 +144,8 @@ struct MapCanvas: UIViewRepresentable {
         /// Meters that the ground is higher than MapKit takes it to be.
         private var lift = 0.0
         private var lastChange = ContinuousClock.now
+        /// How often it aimed again since then.
+        private var corrections = 0
         private var resting: Task<Void, Never>?
         /// By the person, since the map last came to rest.
         private var wasMoved = false
@@ -174,7 +176,7 @@ struct MapCanvas: UIViewRepresentable {
             place(canvas.markers, on: map)
             if before?.camera != canvas.camera || before?.insets != canvas.insets || before?.fitKey != canvas.fitKey {
                 aim(map, canvas, animated: before != nil && !canvas.camera.isMoving)
-                lastChange = .now
+                (lastChange, corrections) = (.now, 0)
                 waitForRest(map)
             }
             placeLabels(on: map)
@@ -311,7 +313,9 @@ struct MapCanvas: UIViewRepresentable {
         /// Points a camera at a place on the ground.
         ///
         /// A tilted camera of MapKit keeps to the height of the ground where the map
-        /// opened. Once the way climbs, it looks past everything by twice as much.
+        /// opened. Once the way climbs, it looks past everything by twice as much. It
+        /// also measures its distance from there, so a camera that looks straight
+        /// down comes too close.
         private func look(at center: CLLocationCoordinate2D, from meters: Double, heading: Double, pitch: Double, on map: MKMapView, animated: Bool) {
             let tilt = pitch * .pi / 180
             map.setCamera(MKMapCamera(
@@ -343,18 +347,14 @@ struct MapCanvas: UIViewRepresentable {
         private func waitForRest(_ map: MKMapView) {
             guard resting == nil else { return }
             resting = Task { [weak self, weak map] in
-                var tries = 0
-                while tries < 5 {
+                while true {
                     try? await Task.sleep(for: .milliseconds(250))
                     guard !Task.isCancelled, let self, let map else { return }
-                    if ContinuousClock.now - lastChange < .milliseconds(400) {
-                        tries = 0
-                        continue
-                    }
+                    if ContinuousClock.now - lastChange < .milliseconds(400) { continue }
                     guard let canvas = shown, case .at(let latitude, let longitude, let meters, let heading, let pitch) = canvas.camera,
-                          learnHeight(from: map, share: 1) > 8 else { break }
+                          corrections < 5, learnHeight(from: map, share: 1) > 8 else { break }
+                    corrections += 1
                     look(at: CLLocationCoordinate2D(latitude: latitude, longitude: longitude), from: meters, heading: heading, pitch: pitch, on: map, animated: false)
-                    tries += 1
                 }
                 self?.resting = nil
             }

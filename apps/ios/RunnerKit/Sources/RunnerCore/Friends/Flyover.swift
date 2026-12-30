@@ -14,6 +14,8 @@ public struct Flyover: Sendable {
         fileprivate let meters: [Double]
         /// How far they had come by then, there and back.
         fileprivate let come: [Double]
+        /// 1 towards the far end of the way, -1 back, and 0 where they turned around.
+        fileprivate let directions: [Double]
 
         public var id: UUID { person.id }
     }
@@ -112,7 +114,7 @@ public struct Flyover: Sendable {
         // Someone who is done stays as far behind as they were.
         let time = min(time, flyer.seconds), come = flyer.come(at: time), then = front.time(at: come)
         // Two who come from the two ends meet in the middle, and nobody is behind.
-        guard flyer.direction(at: come) * front.direction(at: come) >= 0 else { return nil }
+        guard flyer.direction(at: time) * front.direction(at: then) >= 0 else { return nil }
         var apart = abs(flyer.meters(at: time) - front.meters(at: then))
         if isLoop {
             apart = apart.truncatingRemainder(dividingBy: length)
@@ -144,7 +146,7 @@ public struct Flyover: Sendable {
 extension Flyover.Flyer {
     /// Nil when it doesn't say where they were for long enough.
     fileprivate init?(_ person: SharedOuting.Person, isMe: Bool, _ parts: [[(meters: Double, time: Double)]], length: Double, isLoop: Bool) {
-        var times: [Double] = [], meters: [Double] = [], come: [Double] = [], before = 0.0
+        var times: [Double] = [], meters: [Double] = [], come: [Double] = [], directions: [Double] = [], before = 0.0
         for part in parts where part.count > 1 {
             guard zip(part, part.dropFirst()).allSatisfy({ $0.time <= $1.time }) else { return nil }
             var far = [part[0].meters]
@@ -163,11 +165,13 @@ extension Flyover.Flyer {
             let began = times.last ?? 0
             times += part.map { began + $0.time - part[0].time }
             meters += far
-            come += Self.come(far).map { $0 + before }
+            let here = Self.come(far)
+            directions += Self.directions(far, here)
+            come += here.map { $0 + before }
             before = come[come.count - 1]
         }
         guard let seconds = times.last, seconds >= 1 else { return nil }
-        self.init(person: person, isMe: isMe, seconds: seconds, times: times, meters: meters, come: come)
+        self.init(person: person, isMe: isMe, seconds: seconds, times: times, meters: meters, come: come, directions: directions)
     }
 
     /// Meters that GPS moves someone who only waits, or walks around at the top.
@@ -194,12 +198,20 @@ extension Flyover.Flyer {
         }
     }
 
-    /// 1 towards the far end of the way, -1 back, and 0 where they turned around.
-    /// Not everybody does that at the same tree.
-    fileprivate func direction(at far: Double) -> Double {
-        let reach = 100.0, moved = meters(at: time(at: far + reach)) - meters(at: time(at: max(0, far - reach)))
-        return abs(moved) < reach * 0.9 ? 0 : moved > 0 ? 1 : -1
+    /// Which way someone goes at each place of one part. What was left out before or
+    /// after it says nothing about that. Not everybody turns around at the same
+    /// tree, so close to it there is none.
+    private static func directions(_ meters: [Double], _ come: [Double]) -> [Double] {
+        let reach = 100.0
+        return come.map { here in
+            let low = max(0, here - reach), high = min(come[come.count - 1], here + reach)
+            let moved = value(of: meters, where: come, reach: high) - value(of: meters, where: come, reach: low)
+            return high - low < 1 || abs(moved) < (high - low) * 0.45 ? 0 : moved > 0 ? 1 : -1
+        }
     }
+
+    /// Of the step they are on.
+    fileprivate func direction(at time: Double) -> Double { directions[min(Self.first(in: times, from: time), directions.count - 1)] }
 
     fileprivate func meters(at time: Double) -> Double { Self.value(of: meters, where: times, reach: time) }
     fileprivate func come(at time: Double) -> Double { Self.value(of: come, where: times, reach: time) }
@@ -208,15 +220,21 @@ extension Flyover.Flyer {
 
     /// Between the two places in a rising list around `target`.
     private static func value(of values: [Double], where rising: [Double], reach target: Double) -> Double {
+        let low = first(in: rising, from: target)
+        guard low > 0 else { return values[0] }
+        guard low < rising.count else { return values[values.count - 1] }
+        let width = rising[low] - rising[low - 1]
+        return values[low - 1] + (values[low] - values[low - 1]) * (width > 0 ? (target - rising[low - 1]) / width : 1)
+    }
+
+    /// The first place in a rising list that isn't before `target`, or its length.
+    private static func first(in rising: [Double], from target: Double) -> Int {
         var low = 0, high = rising.count
         while low < high {
             let middle = (low + high) / 2
             if rising[middle] < target { low = middle + 1 } else { high = middle }
         }
-        guard low > 0 else { return values[0] }
-        guard low < rising.count else { return values[values.count - 1] }
-        let width = rising[low] - rising[low - 1]
-        return values[low - 1] + (values[low] - values[low - 1]) * (width > 0 ? (target - rising[low - 1]) / width : 1)
+        return low
     }
 }
 

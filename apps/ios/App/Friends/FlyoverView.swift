@@ -151,22 +151,28 @@ extension HistoryModel {
     /// it. The first one leads the camera, and alone that is the friend. Nil
     /// without anybody's flyover.
     func flyover(on trail: Trail, _ outings: [SharedOuting], with mine: OwnTrailTime?, me: SharedOuting.Person) async -> Flyover? {
-        let shared = outings.filter { !$0.steps.isEmpty }
-        var hikes = shared.map { (person: $0.by, isMe: false, steps: $0.steps) }
-        guard !hikes.isEmpty else { return nil }
-        if let mine, let steps = await steps(of: mine.hike, along: trail) {
-            let slower = shared.count > 1 ? shared.firstIndex { $0.trailTime ?? .infinity > mine.seconds } : nil
-            hikes.insert((me, true, steps), at: slower ?? hikes.count)
-        }
-        return await Flyover.make(on: trail, hikes)
+        let shared = outings.filter(\.hasFlyover)
+        guard !shared.isEmpty else { return nil }
+        var own: [[(meters: Double, time: Double)]]?
+        if let mine { own = await steps(of: mine.hike, along: trail) }
+        return await Flyover.make(on: trail, shared, own: own.map { ($0, mine?.seconds ?? 0) }, me: me)
     }
 }
 
 /// Away from the screen, because a friend's file can be long.
 extension Flyover {
     nonisolated static func make(
-        on trail: Trail, _ hikes: [(person: SharedOuting.Person, isMe: Bool, steps: [[(meters: Double, time: Double)]])]
-    ) async -> Flyover? { Flyover(on: trail, hikes) }
+        on trail: Trail, _ outings: [SharedOuting], own: (steps: [[(meters: Double, time: Double)]], seconds: Double)?, me: SharedOuting.Person
+    ) async -> Flyover? {
+        let shared = outings.map { (outing: $0, steps: $0.steps) }.filter { !$0.steps.isEmpty }
+        guard !shared.isEmpty else { return nil }
+        var hikes = shared.map { (person: $0.outing.by, isMe: false, steps: $0.steps) }
+        if let own {
+            let slower = shared.count > 1 ? shared.firstIndex { $0.outing.trailTime ?? .infinity > own.seconds } : nil
+            hikes.insert((me, true, own.steps), at: slower ?? hikes.count)
+        }
+        return Flyover(on: trail, hikes)
+    }
 
     nonisolated static func make(_ run: SharedOuting) async -> Flyover? { Flyover(run) }
 }
