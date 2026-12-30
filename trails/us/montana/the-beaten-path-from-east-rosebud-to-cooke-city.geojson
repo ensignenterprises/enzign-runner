@@ -2,7 +2,7 @@
   "type": "Feature",
   "properties": {
     "name": "The Beaten Path from East Rosebud to Cooke City",
-    "notes": "Across the whole range in two to four days. Snow stays on the high plateau into July. The two ends are hours apart by car."
+    "notes": "Across the whole range in two to four days. It ends at the Clarks Fork trailhead on US 212, a few miles east of Cooke City. Snow stays on the high plateau into July. The two ends are hours apart by car."
   },
   "geometry": {
     "type": "LineString",

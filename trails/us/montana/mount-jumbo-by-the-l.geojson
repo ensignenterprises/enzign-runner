@@ -1,7 +1,8 @@
 {
   "type": "Feature",
   "properties": {
-    "name": "Mount Jumbo by the L"
+    "name": "Mount Jumbo by the L",
+    "notes": "Everything above the L is closed in winter for elk, from December 1 to March 15 or later. The trail to the L stays open."
   },
   "geometry": {
     "type": "LineString",

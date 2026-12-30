@@ -67,12 +67,13 @@ class Reading(unittest.TestCase):
             keeps("Forest" + part * 60 + " x")
         self.assertLess(time.perf_counter() - started, 0.5)
         self.assertTrue(keeps(access="private", foot="yes"))
-        # Hikers get a permit for the East Rosebud Trail, but not for a gated road.
-        self.assertTrue(keeps(access="permit"))
-        self.assertFalse(keeps(access="permit", foot="no"))
-        self.assertFalse(keeps(foot="permit"))
-        self.assertFalse(trails.is_open({"highway": "path", "access": "permit"}))
-        self.assertFalse(trails.is_open({"highway": "service", "name": "Gate 13", "access": "permit"}))
+        # The East Rosebud Trail asks for a permit, and is open.
+        self.assertTrue(keeps(access="permit", motor_vehicle="no"))
+        self.assertFalse(keeps(access="permit", motor_vehicle="no", foot="no"))
+        for tags in [{"access": "permit"}, {"access": "permit", "motorcycle": "yes"}, {"foot": "permit", "motor_vehicle": "no"}]:
+            self.assertFalse(keeps(**tags), tags)
+        self.assertFalse(keeps("Gate 13", access="permit", motor_vehicle="no"))
+        self.assertFalse(keeps("Range Trail", highway="service", access="permit", motor_vehicle="no"))
         self.assertTrue(keeps(snowmobile="designated", foot="yes"))
         # Trails that are skied in winter, but not the runs of a ski area.
         self.assertTrue(keeps("Bozeman Creek Trail", piste__type="nordic", piste__grooming="classic;skating"))

@@ -99,8 +99,9 @@ def is_open(tags):
     foot, access = tags.get("foot"), tags.get("access")
     if foot in CLOSED:
         return False
-    # Hikers get a permit for a named path, but not for the roads of an army base.
-    if access == "permit" and tags.get("highway") == "path" and tags.get("name"):
+    # Some trails into a wilderness ask hikers for a permit. Anything else with
+    # one can be a base, a ranch or a path for motorcycles.
+    if access == "permit" and tags.get("motor_vehicle") == "no" and tags.get("highway") == "path" and ENDS_AS_TRAIL.search(tags.get("name", "")):
         access = None
     return foot in OPEN or (access not in CLOSED and tags.get("motorroad") != "yes")
 
