@@ -1,0 +1,16 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Challenger Point and Kit Carson",
+    "notes": "Steep, loose rock above the lake. Leave Kit Carson only the way you came, because other gullies end in cliffs."
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-105.66274, 37.98886],
+      [-105.61095, 37.99405],
+      [-105.60656, 37.98034],
+      [-105.60247, 37.97972]
+    ]
+  }
+}

@@ -1,0 +1,14 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Arapaho Pass",
+    "notes": "Past the remains of the Fourth of July Mine."
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-105.63429, 39.99517],
+      [-105.67807, 40.01437]
+    ]
+  }
+}

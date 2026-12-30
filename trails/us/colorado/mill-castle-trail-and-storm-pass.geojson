@@ -1,0 +1,14 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Mill Castle Trail and Storm Pass"
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-107.07196, 38.69486],
+      [-107.17703, 38.71169],
+      [-107.1994, 38.7179]
+    ]
+  }
+}

@@ -1,0 +1,14 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "North Halfmoon Lakes"
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-106.46356, 39.15373],
+      [-106.49163, 39.1775],
+      [-106.49591, 39.18039]
+    ]
+  }
+}

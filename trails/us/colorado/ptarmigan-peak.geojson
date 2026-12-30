@@ -1,0 +1,13 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Ptarmigan Peak"
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-106.05347, 39.63515],
+      [-106.02638, 39.69089]
+    ]
+  }
+}

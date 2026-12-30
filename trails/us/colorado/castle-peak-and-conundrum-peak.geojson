@@ -1,0 +1,15 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Castle Peak and Conundrum Peak",
+    "notes": "Up the rough road into Montezuma Basin and over loose rock. Snow can stay on the steep part all summer."
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-106.83817, 39.0055],
+      [-106.86137, 39.00974],
+      [-106.86278, 39.01575]
+    ]
+  }
+}

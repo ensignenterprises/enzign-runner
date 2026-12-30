@@ -1,0 +1,13 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Chicago Lakes"
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-105.60377, 39.65639],
+      [-105.63738, 39.61634]
+    ]
+  }
+}

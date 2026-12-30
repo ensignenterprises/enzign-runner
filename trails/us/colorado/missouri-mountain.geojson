@@ -1,0 +1,13 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Missouri Mountain"
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-106.37481, 38.99817],
+      [-106.37853, 38.94758]
+    ]
+  }
+}

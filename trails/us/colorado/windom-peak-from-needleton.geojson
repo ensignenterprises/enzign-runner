@@ -1,0 +1,15 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Windom Peak from Needleton",
+    "notes": "Most people get to Needleton on the train and camp in Chicago Basin. A scramble near the top."
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-107.69286, 37.63351],
+      [-107.60854, 37.62222],
+      [-107.59184, 37.62131]
+    ]
+  }
+}

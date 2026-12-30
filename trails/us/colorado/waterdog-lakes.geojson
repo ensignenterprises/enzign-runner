@@ -1,0 +1,13 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Waterdog Lakes"
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-106.32392, 38.53141],
+      [-106.34471, 38.53768]
+    ]
+  }
+}

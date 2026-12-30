@@ -1,0 +1,14 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Mount Flora",
+    "notes": "Along the Continental Divide from the top of the pass."
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-105.7771, 39.79819],
+      [-105.73646, 39.80498]
+    ]
+  }
+}

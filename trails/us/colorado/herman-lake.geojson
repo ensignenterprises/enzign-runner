@@ -1,0 +1,14 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Herman Lake",
+    "notes": "Known for its flowers in July."
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-105.85428, 39.7024],
+      [-105.89492, 39.72259]
+    ]
+  }
+}

@@ -10,12 +10,16 @@ import argparse
 import datetime
 import gzip
 import hashlib
+import http.client
 import json
 import os
 import pathlib
+import socket
 import subprocess
 import sys
+import time
 import urllib.error
+import urllib.parse
 import urllib.request
 
 import hikes
@@ -29,6 +33,9 @@ WORLD = "https://build.protomaps.com"
 # Deeper zooms double the size without adding paths.
 MAX_ZOOM = 15
 VERSION = 1
+# Seconds between tries. Free hosts turn people away for a while when they are
+# busy, and that stopped the publishing of every state.
+WAITS = (5, 20, 60, 120, 240)
 
 
 def ask(url, method="GET"):
@@ -36,14 +43,53 @@ def ask(url, method="GET"):
     return urllib.request.urlopen(urllib.request.Request(url, method=method, headers={"User-Agent": "trail-map-builder"}), timeout=120)
 
 
+def addresses(url):
+    """What each address of a host says. Python tells only about the last one,
+    and "Network is unreachable" there just means that this computer has no IPv6."""
+    parts = urllib.parse.urlsplit(url)
+    try:
+        found = socket.getaddrinfo(parts.hostname, parts.port or 443, type=socket.SOCK_STREAM)
+    except OSError as error:
+        return f"{parts.hostname}: {error}"
+    said = []
+    for family, kind, _, _, address in found:
+        with socket.socket(family, kind) as one:
+            one.settimeout(10)
+            try:
+                one.connect(address)
+                said.append(f"{address[0]}: answers")
+            except OSError as error:
+                said.append(f"{address[0]}: {error}")
+    return ", ".join(said)
+
+
+def patiently(work, url):
+    """Does `work` again when the host is away or busy, but not when it says no."""
+    for wait in (*WAITS, None):
+        try:
+            return work()
+        except (OSError, http.client.HTTPException) as error:
+            busy = not isinstance(error, urllib.error.HTTPError) or error.code == 429 or error.code >= 500
+            if not busy or wait is None:
+                raise
+            reason = error if isinstance(error, urllib.error.HTTPError) else f"{error} ({addresses(url)})"
+            print(f"{url}: {reason}. Trying again in {wait} s", file=sys.stderr, flush=True)
+            time.sleep(wait)
+
+
 def fetch(url, file):
     """Downloads once. A file is only there when it is complete."""
-    if not file.exists():
-        file.parent.mkdir(parents=True, exist_ok=True)
-        part = file.with_suffix(file.suffix + ".part")
+    def download():
         with ask(url) as response, open(part, "wb") as out:
             while chunk := response.read(1 << 20):
                 out.write(chunk)
+            size = response.headers.get("Content-Length")
+            if size and out.tell() != int(size):
+                raise http.client.IncompleteRead(b"", int(size) - out.tell())
+    if not file.exists():
+        file.parent.mkdir(parents=True, exist_ok=True)
+        part = file.with_suffix(file.suffix + ".part")
+        patiently(download, url)
         part.rename(file)
     return file
 
@@ -74,11 +120,23 @@ def newest_world():
         date = (datetime.date.today() - datetime.timedelta(days=days)).strftime("%Y%m%d")
         url = f"{WORLD}/{date}.pmtiles"
         try:
-            ask(url, "HEAD").close()
+            patiently(lambda: ask(url, "HEAD"), url).close()
             return url
-        except urllib.error.HTTPError:
-            continue
+        except urllib.error.HTTPError as error:
+            if error.code not in (403, 404):
+                raise
     sys.exit("No world map from the last week.")
+
+
+def cut_map(world, work):
+    def cut():
+        try:
+            run("pmtiles", "extract", world, "/d/map.pmtiles", "--region=/d/state.geojson", f"--maxzoom={MAX_ZOOM}", folder=work)
+        except subprocess.CalledProcessError as error:
+            # Says so itself when the map is gone, and then waiting is no use.
+            ask(world, "HEAD").close()
+            raise OSError(f"pmtiles stopped with {error.returncode}") from None
+    patiently(cut, world)
 
 
 def heights():
@@ -91,6 +149,38 @@ def heights():
                 return None
             raise
     return trails.Heights(read)
+
+
+def state_file(path, work):
+    """Downloads a state. `work` is where its files go."""
+    work.mkdir(parents=True, exist_ok=True)
+    subprocess.run(["docker", "build", "-q", "-t", IMAGE, str(pathlib.Path(__file__).parent)], check=True, stdout=subprocess.DEVNULL)
+    return fetch(f"https://download.geofabrik.de/{path}-latest.osm.pbf", work / "state.osm.pbf")
+
+
+def pick(work, name, *filters, points=False):
+    """Puts a part of a downloaded state into <name>.opl, with the places of its
+    ways. Under another name at first, so that two runs don't get in each other's way."""
+    own = f"{name}-{os.getpid()}"
+    run("osmium", "tags-filter", "--overwrite", "-o", f"/d/{own}.osm.pbf", "/d/state.osm.pbf", *filters, folder=work)
+    run("osmium", "add-locations-to-ways", *(["-n"] if points else []), "--overwrite", "-o", f"/d/{own}.opl", f"/d/{own}.osm.pbf", folder=work)
+    (work / f"{own}.osm.pbf").unlink()
+    (work / f"{own}.opl").replace(work / f"{name}.opl")
+
+
+def pick_ways(work):
+    """The ways and routes that people can walk along."""
+    pick(work, "paths", "w/highway=" + ",".join(sorted(trails.WALKABLE | trails.ROADS)), "r/route=hiking,foot,walking")
+
+
+def pick_areas(work):
+    """The parks and towns."""
+    pick(work, "areas", "wr/leisure=park,nature_reserve", "wr/boundary=protected_area,national_park", "wr/landuse=recreation_ground",
+         "n/place=city,town,village", points=True)
+
+
+def read_areas(work):
+    return trails.Areas(*trails.read_opl(read_lines(work / "areas.opl")), trails.read_towns(read_lines(work / "areas.opl")))
 
 
 def read_lines(file):
@@ -110,33 +200,25 @@ def main():
     slug, today, version = region.replace("/", "-"), now.strftime("%Y%m%d"), now.strftime("%Y%m%d%H%M%S")
     name = " ".join(word if word in ("of", "and") else word.capitalize() for word in region.split("/")[-1].split("-"))
     work, release = WORK / slug / today, WORK / "release"
-    work.mkdir(parents=True, exist_ok=True)
     release.mkdir(parents=True, exist_ok=True)
 
-    subprocess.run(["docker", "build", "-q", "-t", IMAGE, str(pathlib.Path(__file__).parent)], check=True, stdout=subprocess.DEVNULL)
-    print(f"Downloading {name}")
-    fetch(f"https://download.geofabrik.de/{path}-latest.osm.pbf", work / "state.osm.pbf")
+    print(f"Downloading {name}", flush=True)
+    state_file(path, work)
     rings = outline(fetch(f"https://download.geofabrik.de/{path}.poly", work / "state.poly").read_text())
 
     print("Reading OpenStreetMap")
-    run("osmium", "tags-filter", "--overwrite", "-o", "/d/paths.osm.pbf", "/d/state.osm.pbf",
-        "w/highway=" + ",".join(sorted(trails.WALKABLE | trails.ROADS)), "r/route=hiking,foot,walking", folder=work)
-    run("osmium", "tags-filter", "--overwrite", "-o", "/d/areas.osm.pbf", "/d/state.osm.pbf",
-        "wr/leisure=park,nature_reserve", "wr/boundary=protected_area,national_park", "wr/landuse=recreation_ground",
-        "n/place=city,town,village", folder=work)
-    run("osmium", "add-locations-to-ways", "--overwrite", "-o", "/d/paths.opl", "/d/paths.osm.pbf", folder=work)
-    run("osmium", "add-locations-to-ways", "-n", "--overwrite", "-o", "/d/areas.opl", "/d/areas.osm.pbf", folder=work)
-    ways, relations = trails.read_opl(read_lines(work / "paths.opl"))
-    areas = trails.Areas(*trails.read_opl(read_lines(work / "areas.opl")), trails.read_towns(read_lines(work / "areas.opl")))
+    pick_ways(work)
+    pick_areas(work)
+    (ways, relations), areas = trails.read_opl(read_lines(work / "paths.opl")), read_areas(work)
 
-    print("Measuring trails")
+    print("Measuring trails", flush=True)
     ground = heights()
     paths, links = trails.network(ways), trails.network(ways, roads=True)
     found = trails.found_trails(ways, relations, links)
     # One elevation file after the other, because few fit in memory.
     found.sort(key=lambda trail: (int(trail[3][0][1]), int(trail[3][0][0]), trail[0]))
     entries = [entry for entry in (trails.described(trail, ground, areas) for trail in found) if entry]
-    added, problems, replaced = hikes.entries(ROOT / "trails" / region, region, paths, links, ground, areas, found)
+    added, problems, replaced = hikes.entries(ROOT / "trails" / region, region, paths, links, ground, areas, found, trails.scales(ways))
     for problem in problems:
         print(f"Left out: {problem}", file=sys.stderr)
     entries = added + [entry for entry in entries if entry["id"] not in replaced]
@@ -152,7 +234,7 @@ def main():
     print("Cutting the map")
     shape = {"type": "MultiPolygon", "coordinates": [[ring] for ring in rings]}
     (work / "state.geojson").write_text(json.dumps({"type": "Feature", "properties": {}, "geometry": shape}))
-    run("pmtiles", "extract", newest_world(), "/d/map.pmtiles", "--region=/d/state.geojson", f"--maxzoom={MAX_ZOOM}", folder=work)
+    cut_map(newest_world(), work)
     # A name stands for one content for good, because phones and GitHub keep it.
     with open(work / "map.pmtiles", "rb") as file:
         map_file = release / f"{slug}-{version}-{hashlib.file_digest(file, 'sha256').hexdigest()[:8]}.pmtiles"

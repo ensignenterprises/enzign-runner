@@ -1,0 +1,14 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Lower Blue Lake and Blue Lakes Pass"
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-107.80768, 38.03398],
+      [-107.81662, 38.00185],
+      [-107.79511, 37.99802]
+    ]
+  }
+}

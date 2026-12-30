@@ -1,0 +1,13 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Mount Yale"
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-106.33453, 38.81517],
+      [-106.31408, 38.8444]
+    ]
+  }
+}

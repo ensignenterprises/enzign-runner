@@ -1,0 +1,14 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Buffalo Mountain",
+    "notes": "The upper half goes straight up through boulders."
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-106.10987, 39.6202],
+      [-106.14277, 39.61689]
+    ]
+  }
+}

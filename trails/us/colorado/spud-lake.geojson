@@ -1,0 +1,14 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Spud Lake",
+    "notes": "Also called Potato Lake."
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-107.77344, 37.6527],
+      [-107.76894, 37.66402]
+    ]
+  }
+}

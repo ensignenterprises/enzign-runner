@@ -1,0 +1,13 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Hope Lake"
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-107.85174, 37.80497],
+      [-107.84707, 37.78468]
+    ]
+  }
+}

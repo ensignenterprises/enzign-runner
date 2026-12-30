@@ -1,0 +1,15 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Bear Peak by Fern Canyon",
+    "notes": "One of the steepest trails around Boulder."
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-105.27537, 39.97877],
+      [-105.29219, 39.96565],
+      [-105.29522, 39.96024]
+    ]
+  }
+}

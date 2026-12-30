@@ -1,0 +1,14 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Jasper Lake and Devils Thumb Lake"
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-105.60285, 39.95485],
+      [-105.65928, 39.97487],
+      [-105.67569, 39.97357]
+    ]
+  }
+}

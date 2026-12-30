@@ -1,0 +1,13 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Peak One and Tenmile Peak"
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-106.10454, 39.57255],
+      [-106.12113, 39.53603]
+    ]
+  }
+}

@@ -1,0 +1,14 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Centennial Peak"
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-108.09512, 37.46195],
+      [-108.07623, 37.45689],
+      [-108.07692, 37.44712]
+    ]
+  }
+}

@@ -1,0 +1,17 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Crag Crest Loop",
+    "notes": "Along a narrow crest over 11,000 ft, and back past the lakes."
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-107.93669, 39.04882],
+      [-107.9597, 39.06021],
+      [-107.99017, 39.04568],
+      [-107.95787, 39.04937],
+      [-107.93669, 39.04882]
+    ]
+  }
+}

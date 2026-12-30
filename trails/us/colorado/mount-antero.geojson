@@ -1,0 +1,14 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Mount Antero",
+    "notes": "Mostly along a rough road shared with jeeps."
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-106.2918, 38.71002],
+      [-106.24624, 38.67416]
+    ]
+  }
+}

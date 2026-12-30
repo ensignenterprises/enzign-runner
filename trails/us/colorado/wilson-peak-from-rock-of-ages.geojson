@@ -1,0 +1,14 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Wilson Peak from Rock of Ages",
+    "notes": "The upper part is a scramble over loose rock."
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-108.01838, 37.88342],
+      [-107.98469, 37.8604]
+    ]
+  }
+}

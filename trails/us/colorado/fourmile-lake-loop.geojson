@@ -1,0 +1,15 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Fourmile Lake Loop"
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-107.05277, 37.40935],
+      [-107.04545, 37.46852],
+      [-107.05931, 37.43955],
+      [-107.05277, 37.40935]
+    ]
+  }
+}

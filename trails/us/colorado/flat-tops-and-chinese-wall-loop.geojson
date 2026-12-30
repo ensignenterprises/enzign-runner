@@ -1,0 +1,16 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Flat Tops and Chinese Wall Loop"
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-107.12346, 40.02741],
+      [-107.15483, 40.03309],
+      [-107.17023, 40.02162],
+      [-107.22897, 39.99507],
+      [-107.12346, 40.02741]
+    ]
+  }
+}

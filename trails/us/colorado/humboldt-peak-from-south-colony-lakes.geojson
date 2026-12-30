@@ -1,0 +1,14 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Humboldt Peak from South Colony Lakes"
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-105.50579, 37.97625],
+      [-105.56143, 37.9647],
+      [-105.55529, 37.97615]
+    ]
+  }
+}

@@ -1,0 +1,14 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Bridal Veil Falls",
+    "notes": "To the highest free-falling waterfall in Colorado, along the old mine road."
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-107.77563, 37.92902],
+      [-107.76938, 37.91895]
+    ]
+  }
+}

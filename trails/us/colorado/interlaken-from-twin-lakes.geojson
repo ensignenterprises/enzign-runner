@@ -1,0 +1,14 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Interlaken from Twin Lakes",
+    "notes": "To the remains of a resort from the 1880s."
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-106.31059, 39.07423],
+      [-106.34663, 39.07721]
+    ]
+  }
+}

@@ -1,0 +1,14 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Royal Arch from Chautauqua",
+    "notes": "Short and steep, up Bluebell Canyon."
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-105.28303, 39.99881],
+      [-105.29148, 39.98197]
+    ]
+  }
+}

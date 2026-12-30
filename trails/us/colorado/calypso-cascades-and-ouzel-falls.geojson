@@ -1,0 +1,14 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Calypso Cascades and Ouzel Falls"
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-105.56646, 40.20779],
+      [-105.59041, 40.19552],
+      [-105.60044, 40.19866]
+    ]
+  }
+}

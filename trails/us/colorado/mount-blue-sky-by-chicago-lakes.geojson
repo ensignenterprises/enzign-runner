@@ -1,0 +1,16 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Mount Blue Sky by Chicago Lakes",
+    "notes": "Mount Evans until 2023. Long and steep, and a road also goes nearly to the top."
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-105.60377, 39.65639],
+      [-105.63738, 39.61634],
+      [-105.64229, 39.60131],
+      [-105.6437, 39.58835]
+    ]
+  }
+}

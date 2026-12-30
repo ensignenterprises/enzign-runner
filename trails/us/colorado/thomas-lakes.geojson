@@ -1,0 +1,13 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Thomas Lakes"
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-107.12465, 39.30397],
+      [-107.14193, 39.2736]
+    ]
+  }
+}

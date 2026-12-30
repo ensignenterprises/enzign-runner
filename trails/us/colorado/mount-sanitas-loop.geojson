@@ -1,0 +1,16 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Mount Sanitas Loop",
+    "notes": "Up the rocky ridge and down the wide valley trail."
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-105.29783, 40.02023],
+      [-105.30535, 40.0344],
+      [-105.29741, 40.02723],
+      [-105.29783, 40.02023]
+    ]
+  }
+}

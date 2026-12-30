@@ -1,0 +1,16 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Lizard Head and Cross Mountain Loop"
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-107.90929, 37.81134],
+      [-107.89904, 37.83162],
+      [-107.92134, 37.82382],
+      [-107.94069, 37.79806],
+      [-107.90929, 37.81134]
+    ]
+  }
+}

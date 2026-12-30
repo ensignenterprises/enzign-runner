@@ -1,0 +1,15 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Sky Pond",
+    "notes": "Past The Loch. A short scramble next to Timberline Falls is wet, and icy early and late in the year."
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-105.64035, 40.3104],
+      [-105.65464, 40.29383],
+      [-105.66775, 40.27915]
+    ]
+  }
+}

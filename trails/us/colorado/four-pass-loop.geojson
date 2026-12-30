@@ -1,0 +1,18 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Four Pass Loop",
+    "notes": "West Maroon, Frigid Air, Trail Rider and Buckskin Passes, all above 12,400 ft. Most people take two to four days. Camping needs a permit, a bear canister is required, and getting to Maroon Lake needs a reservation from spring to fall."
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-106.94855, 39.09562],
+      [-106.99719, 39.03593],
+      [-107.02058, 39.05368],
+      [-107.04907, 39.10511],
+      [-106.99258, 39.10166],
+      [-106.94855, 39.09562]
+    ]
+  }
+}

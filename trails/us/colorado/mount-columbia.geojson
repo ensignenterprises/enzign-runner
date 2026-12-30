@@ -1,0 +1,13 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Mount Columbia"
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-106.26614, 38.87088],
+      [-106.29752, 38.90388]
+    ]
+  }
+}

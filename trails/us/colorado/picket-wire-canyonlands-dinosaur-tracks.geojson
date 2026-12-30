@@ -1,0 +1,14 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Picket Wire Canyonlands Dinosaur Tracks",
+    "notes": "To the largest site of dinosaur tracks in North America. No water, and very hot in summer."
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-103.57082, 37.65976],
+      [-103.59644, 37.61805]
+    ]
+  }
+}

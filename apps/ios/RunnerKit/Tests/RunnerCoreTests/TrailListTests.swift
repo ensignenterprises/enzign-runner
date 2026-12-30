@@ -114,6 +114,24 @@ private func trail(
         #expect(RunFormat(units: .miles).height(1e300).hasSuffix(" ft"))
     }
 
+    @Test func takesInTrailsAcrossAState() throws {
+        // Over 1,000 km and in 20,000 pieces, as the Continental Divide Trail in Colorado.
+        let line = (0...20_000).map { place(31 + Double($0) * 0.00045, $0 % 2 == 0 ? -106 : -106.0002) }
+        let trail = Trail(id: "w1", name: "Long Trail", area: nil, isLoop: false, line: line)
+        #expect(trail.distance > 1_000_000 && trail.isSound)
+        let file = try JSONEncoder().encode(trail), text = String(decoding: file, as: UTF8.self)
+        let list = try TrailList(data: Data(#"{"version":1,"region":"us/x","name":"X","trails":[\#(text)]}"#.utf8))
+        #expect(list.trails.map(\.name) == ["Long Trail"])
+        // A long arm belongs to it, and a path hundreds of kilometers before its start doesn't.
+        func with(_ side: [RouteTrack.Place]) throws -> Trail {
+            var fields = try #require(try JSONSerialization.jsonObject(with: file) as? [String: Any])
+            fields["sides"] = [Polyline.packed(side)]
+            return try JSONDecoder().decode(Trail.self, from: JSONSerialization.data(withJSONObject: fields))
+        }
+        #expect(try with([place(38, -106), place(38, -107.5)]).isSound)
+        #expect(try !with([place(22, -106), place(22.01, -106)]).isSound)
+    }
+
     @Test func linesSurviveTheirTextFormat() {
         let line = [place(44.26001, -71.25), place(44.27, -71.28006), place(-0.00001, 179.99999)]
         let back = Polyline.places(Polyline.packed(line))

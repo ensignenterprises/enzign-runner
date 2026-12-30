@@ -1,0 +1,14 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Hahns Peak",
+    "notes": "To an old fire lookout, over loose rock near the top."
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-106.94271, 40.84329],
+      [-106.93091, 40.84306]
+    ]
+  }
+}

@@ -1,0 +1,15 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Three Lakes Loop"
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-107.20949, 38.86862],
+      [-107.20993, 38.86326],
+      [-107.20153, 38.85866],
+      [-107.20949, 38.86862]
+    ]
+  }
+}

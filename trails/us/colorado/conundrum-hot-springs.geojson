@@ -1,0 +1,14 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Conundrum Hot Springs",
+    "notes": "Staying the night needs a permit, and dogs are not allowed at the springs."
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-106.85608, 39.11919],
+      [-106.89145, 39.01164]
+    ]
+  }
+}

@@ -1,0 +1,15 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Pawnee Pass",
+    "notes": "The road to the trailhead needs a reservation in summer."
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-105.58461, 40.07795],
+      [-105.61365, 40.07011],
+      [-105.63529, 40.07611]
+    ]
+  }
+}

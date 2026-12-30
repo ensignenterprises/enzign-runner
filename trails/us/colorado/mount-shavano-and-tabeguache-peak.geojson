@@ -1,0 +1,15 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Mount Shavano and Tabeguache Peak",
+    "notes": "The way back goes over Mount Shavano again."
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-106.19694, 38.59675],
+      [-106.23924, 38.6191],
+      [-106.25082, 38.6255]
+    ]
+  }
+}

@@ -1,0 +1,14 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Upper Fish Creek Falls"
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-106.77629, 40.48166],
+      [-106.77193, 40.48056],
+      [-106.74529, 40.4761]
+    ]
+  }
+}

@@ -1,0 +1,14 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Mills Lake",
+    "notes": "Past Alberta Falls."
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-105.64035, 40.3104],
+      [-105.64323, 40.29194]
+    ]
+  }
+}

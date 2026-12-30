@@ -1,0 +1,14 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Ben Tyler Trail to Craig Park"
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-105.59089, 39.43618],
+      [-105.63422, 39.41559],
+      [-105.61365, 39.39606]
+    ]
+  }
+}

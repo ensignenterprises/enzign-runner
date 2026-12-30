@@ -1,0 +1,16 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Zirkel Circle",
+    "notes": "By Gilpin Lake and Gold Creek Lake."
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-106.72297, 40.78316],
+      [-106.66939, 40.80163],
+      [-106.67913, 40.78276],
+      [-106.72297, 40.78316]
+    ]
+  }
+}

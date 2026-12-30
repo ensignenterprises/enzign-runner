@@ -1,0 +1,14 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Blodgett Peak",
+    "notes": "Steep and hard to follow above the overlook."
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-104.89126, 38.94699],
+      [-104.9071, 38.95883]
+    ]
+  }
+}

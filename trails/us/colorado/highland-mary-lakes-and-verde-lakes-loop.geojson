@@ -1,0 +1,16 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Highland Mary Lakes and Verde Lakes Loop"
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-107.57947, 37.78107],
+      [-107.57703, 37.76002],
+      [-107.55551, 37.76415],
+      [-107.57058, 37.77853],
+      [-107.57947, 37.78107]
+    ]
+  }
+}

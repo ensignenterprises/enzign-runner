@@ -1,0 +1,13 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Deer Mountain"
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-105.6099, 40.38697],
+      [-105.58439, 40.37925]
+    ]
+  }
+}

@@ -1,0 +1,23 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Pawnee and Buchanan Pass Loop",
+    "notes": "Two crossings of the Continental Divide. Two or more days, and camping needs a permit in summer."
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-105.58461, 40.07795],
+      [-105.63529, 40.07611],
+      [-105.64888, 40.09149],
+      [-105.66113, 40.07736],
+      [-105.63037, 40.131],
+      [-105.57199, 40.11773],
+      [-105.58515, 40.09643],
+      [-105.58378, 40.08612],
+      [-105.57805, 40.08211],
+      [-105.58126, 40.08002],
+      [-105.58461, 40.07795]
+    ]
+  }
+}

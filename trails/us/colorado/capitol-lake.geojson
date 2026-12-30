@@ -1,0 +1,13 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Capitol Lake"
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-107.07976, 39.23418],
+      [-107.08195, 39.16389]
+    ]
+  }
+}

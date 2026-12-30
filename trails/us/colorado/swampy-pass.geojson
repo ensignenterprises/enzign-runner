@@ -1,0 +1,13 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Swampy Pass"
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-107.0867, 38.80144],
+      [-107.15711, 38.80067]
+    ]
+  }
+}

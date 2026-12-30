@@ -1,0 +1,13 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Sloan Lake"
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-107.51651, 37.91994],
+      [-107.51183, 37.9049]
+    ]
+  }
+}

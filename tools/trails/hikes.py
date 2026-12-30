@@ -14,6 +14,8 @@ import trails
 
 # From a point of the file to the closest mapped path.
 REACH = 75
+# Meters. Longer than any trail in one state, so a point must be wrong.
+LONGEST = 2_000_000
 FOLDER = pathlib.Path(__file__).resolve().parents[2] / "trails"
 
 
@@ -48,13 +50,13 @@ def read(file):
             raise ValueError("each point needs a longitude and a latitude, and nothing else")
         if abs(point[0]) > 180 or abs(point[1]) > 85:
             raise ValueError("has a point that is not on the map")
-    if trails.length(line) > trails.LONGEST:
-        raise ValueError(f"is longer than {trails.LONGEST // 1000} km, so a point may be wrong")
+    if trails.length(line) > LONGEST:
+        raise ValueError(f"is longer than {LONGEST // 1000} km, so a point may be wrong")
     return {"name": name.strip(), "notes": notes.strip(), "line": [tuple(point) for point in line]}
 
 
 def matched(line, links, near):
-    """The hike along mapped ways. Only they are published, never the points
+    """The stops of a hike along mapped ways. Only they are published, never the points
     in the file, so nobody's own recording can get through. Each point has to be
     at a path, so a way from someone's door doesn't get through either."""
     stops = []
@@ -75,7 +77,14 @@ def matched(line, links, near):
         if a not in away:
             raise ValueError(f"no mapped path leads on from {links.places[a][1]:.5f}, {links.places[a][0]:.5f}")
         nodes += links.way_back(a, came)[1:]
-    return [links.places[node] for node in nodes]
+    return nodes
+
+
+def pieces(nodes, numbers):
+    """For each step of a hike, the two mapped points of the way it is between.
+    `numbers` are the stops that `cut_everywhere` put in between."""
+    inside = {stop: frozenset(ends) for (*ends, _), stop in numbers.items()}
+    return [inside.get(a) or inside.get(b) or frozenset((a, b)) for a, b in zip(nodes, nodes[1:])]
 
 
 class Near:
@@ -138,35 +147,41 @@ def covers(name, line, trail):
     return parts <= walked
 
 
-def entries(folder, region, paths, links, heights, areas, mapped=()):
+def entries(folder, region, paths, links, heights, areas, mapped=(), scales=None):
     """What the app shows about each hike, the problems found, and the ids of
     the `mapped` trails that a hike takes the place of. Hikes begin and turn on
-    `paths`, and can go along `links` in between."""
+    `paths`, and can go along `links` in between. `scales` says how hard they are."""
     out, problems, found, replaced = [], [], [], set()
     for file in sorted(folder.glob("*.geojson")):
         try:
             found.append((file, read(file)))
         except ValueError as error:
             problems.append(f"{file.name}: {error}")
-    if not found:
-        return out, problems, replaced
-    lines, numbers = [hike["line"] for _, hike in found], {}
-    near = Near(trails.cut_everywhere(around(paths, lines), numbers))
-    fine = trails.cut_everywhere(around(links, lines), numbers)
+    # One area after the other, because a state full of hikes doesn't fit in memory.
+    groups = {}
     for file, hike in found:
-        try:
-            line = matched(hike["line"], fine, near)
-            entry = trails.described((f"{region}/{file.stem}", hike["name"], set(), line, []), heights, areas, turns=False)
-            if entry is None:
-                raise ValueError("is too short or too long")
-        except ValueError as error:
-            problems.append(f"{file.name}: {error}")
-            continue
-        if hike["notes"]:
-            entry["notes"] = hike["notes"]
-        out.append(entry)
-        replaced |= {trail[0] for trail in mapped if covers(hike["name"], line, trail)}
-    return out, problems, replaced
+        x, y = hike["line"][0]
+        groups.setdefault((math.floor(y), math.floor(x)), []).append((file, hike))
+    for _, group in sorted(groups.items()):
+        lines, numbers = [hike["line"] for _, hike in group], {}
+        near = Near(trails.cut_everywhere(around(paths, lines), numbers))
+        fine = trails.cut_everywhere(around(links, lines), numbers)
+        for file, hike in group:
+            try:
+                nodes = matched(hike["line"], fine, near)
+                line = [fine.places[node] for node in nodes]
+                hard = {scales[piece] for piece in pieces(nodes, numbers) if piece in scales} if scales else set()
+                entry = trails.described((f"{region}/{file.stem}", hike["name"], hard, line, []), heights, areas, turns=False)
+                if entry is None:
+                    raise ValueError("is too short")
+            except ValueError as error:
+                problems.append(f"{file.name}: {error}")
+                continue
+            if hike["notes"]:
+                entry["notes"] = hike["notes"]
+            out.append(entry)
+            replaced |= {trail[0] for trail in mapped if covers(hike["name"], line, trail)}
+    return sorted(out, key=lambda entry: entry["id"]), problems, replaced
 
 
 def main():

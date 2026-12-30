@@ -1,0 +1,14 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Rattlesnake Arches from Pollock Bench",
+    "notes": "Hot and dry, with steep ups and downs over rock."
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-108.77854, 39.15568],
+      [-108.83344, 39.13717]
+    ]
+  }
+}

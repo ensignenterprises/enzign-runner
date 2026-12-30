@@ -1,0 +1,13 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Arthur's Rock"
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-105.17371, 40.56458],
+      [-105.18766, 40.56812]
+    ]
+  }
+}

@@ -1,0 +1,16 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Ice Lake and Island Lake Loop",
+    "notes": "Steep. Please stay on the path, because the meadows are fragile and very busy."
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-107.77396, 37.80665],
+      [-107.80709, 37.81417],
+      [-107.80248, 37.81837],
+      [-107.77396, 37.80665]
+    ]
+  }
+}

@@ -1,0 +1,13 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Cascade Falls on the North Inlet"
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-105.81469, 40.25655],
+      [-105.76543, 40.27165]
+    ]
+  }
+}

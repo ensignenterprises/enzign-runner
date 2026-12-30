@@ -1,0 +1,14 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Mica Lake"
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-106.72297, 40.78316],
+      [-106.70477, 40.80527],
+      [-106.70828, 40.82305]
+    ]
+  }
+}

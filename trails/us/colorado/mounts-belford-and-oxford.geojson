@@ -1,0 +1,15 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Mounts Belford and Oxford",
+    "notes": "The way back goes over Mount Belford again."
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-106.37481, 38.99817],
+      [-106.36078, 38.96064],
+      [-106.33891, 38.96472]
+    ]
+  }
+}

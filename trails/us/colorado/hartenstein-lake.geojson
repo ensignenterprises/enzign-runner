@@ -1,0 +1,13 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Hartenstein Lake"
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-106.33442, 38.81491],
+      [-106.36611, 38.83208]
+    ]
+  }
+}

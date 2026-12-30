@@ -1,0 +1,13 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Native Lake"
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-106.46929, 39.24723],
+      [-106.46031, 39.22564]
+    ]
+  }
+}

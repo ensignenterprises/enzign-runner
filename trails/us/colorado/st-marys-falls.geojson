@@ -1,0 +1,13 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "St. Marys Falls"
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-104.90394, 38.79028],
+      [-104.91631, 38.77327]
+    ]
+  }
+}

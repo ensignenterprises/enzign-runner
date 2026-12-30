@@ -1,0 +1,14 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Mount Massive"
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-106.41928, 39.15173],
+      [-106.42954, 39.18293],
+      [-106.47558, 39.18749]
+    ]
+  }
+}

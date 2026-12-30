@@ -1,0 +1,13 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Wheeler Lakes"
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-106.14678, 39.51796],
+      [-106.16817, 39.52055]
+    ]
+  }
+}

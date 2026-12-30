@@ -1,0 +1,14 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Mount Sneffels from Yankee Boy Basin",
+    "notes": "From the end of the rough road. Up a long gully of loose rock and a short scramble at the top."
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-107.78469, 37.99481],
+      [-107.79231, 38.00378]
+    ]
+  }
+}

@@ -1,0 +1,13 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Windsor Lake"
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-106.47034, 39.24825],
+      [-106.48469, 39.2417]
+    ]
+  }
+}

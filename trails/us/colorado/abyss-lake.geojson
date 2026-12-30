@@ -1,0 +1,13 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Abyss Lake"
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-105.71053, 39.51132],
+      [-105.6562, 39.58438]
+    ]
+  }
+}

@@ -1,0 +1,21 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Kenosha Pass to Georgia Pass",
+    "notes": "On the Colorado Trail, with wide views over South Park. Golden aspens in late September."
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-106.04276, 39.53802],
+      [-106.04396, 39.53322],
+      [-106.0437, 39.53239],
+      [-106.03977, 39.53141],
+      [-106.03696, 39.52905],
+      [-106.0354, 39.52685],
+      [-106.0209, 39.51071],
+      [-105.98561, 39.49363],
+      [-105.91658, 39.45792]
+    ]
+  }
+}

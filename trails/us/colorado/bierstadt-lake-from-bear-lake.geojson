@@ -1,0 +1,13 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Bierstadt Lake from Bear Lake"
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-105.64595, 40.31196],
+      [-105.62665, 40.32604]
+    ]
+  }
+}

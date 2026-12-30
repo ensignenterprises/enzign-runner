@@ -1,0 +1,14 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Mount Sneffels from Blue Lakes"
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-107.80768, 38.03398],
+      [-107.79511, 37.99802],
+      [-107.79231, 38.00378]
+    ]
+  }
+}

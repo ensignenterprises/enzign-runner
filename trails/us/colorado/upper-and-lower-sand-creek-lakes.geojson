@@ -1,0 +1,16 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Upper and Lower Sand Creek Lakes"
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-105.48769, 37.92477],
+      [-105.50643, 37.92922],
+      [-105.53046, 37.9299],
+      [-105.52966, 37.93956],
+      [-105.53851, 37.9418]
+    ]
+  }
+}

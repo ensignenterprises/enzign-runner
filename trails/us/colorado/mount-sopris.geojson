@@ -1,0 +1,14 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Mount Sopris"
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-107.12465, 39.30397],
+      [-107.14193, 39.2736],
+      [-107.16459, 39.26087]
+    ]
+  }
+}

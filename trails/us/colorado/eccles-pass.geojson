@@ -1,0 +1,13 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Eccles Pass"
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-106.10594, 39.58898],
+      [-106.17197, 39.60713]
+    ]
+  }
+}

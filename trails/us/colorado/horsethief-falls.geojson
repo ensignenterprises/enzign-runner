@@ -1,0 +1,13 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Horsethief Falls"
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-105.1374, 38.83428],
+      [-105.11779, 38.83424]
+    ]
+  }
+}

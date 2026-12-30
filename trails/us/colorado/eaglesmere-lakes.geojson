@@ -1,0 +1,13 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Eaglesmere Lakes"
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-106.31386, 39.83951],
+      [-106.3571, 39.81692]
+    ]
+  }
+}

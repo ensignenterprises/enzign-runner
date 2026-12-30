@@ -1,0 +1,14 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Longs Peak by the Keyhole",
+    "notes": "A climb more than a hike past the Keyhole, with exposed ledges and loose rock. Usually free of snow only from mid-July into September. Start long before dawn to be off the top before storms."
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-105.55701, 40.27176],
+      [-105.61522, 40.25485]
+    ]
+  }
+}

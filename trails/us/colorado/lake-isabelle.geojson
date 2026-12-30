@@ -1,0 +1,14 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Lake Isabelle",
+    "notes": "The road to the trailhead needs a reservation in summer."
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-105.58461, 40.07795],
+      [-105.61365, 40.07011]
+    ]
+  }
+}

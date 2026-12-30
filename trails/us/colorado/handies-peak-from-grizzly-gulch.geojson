@@ -1,0 +1,13 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Handies Peak from Grizzly Gulch"
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-107.46096, 37.93699],
+      [-107.50444, 37.91299]
+    ]
+  }
+}

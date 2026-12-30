@@ -1,0 +1,13 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Powderhorn Lakes"
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-107.16516, 38.17668],
+      [-107.18252, 38.13491]
+    ]
+  }
+}

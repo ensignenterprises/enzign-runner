@@ -1,0 +1,17 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Weminuche Loop by Elk Creek and Columbine Pass",
+    "notes": "From one train stop to another. Four to six days."
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-107.65252, 37.7258],
+      [-107.54856, 37.71682],
+      [-107.52207, 37.69581],
+      [-107.60281, 37.599],
+      [-107.69286, 37.63351]
+    ]
+  }
+}

@@ -1,0 +1,13 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "San Luis Peak from Stewart Creek"
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-106.84108, 38.0248],
+      [-106.93128, 37.9868]
+    ]
+  }
+}

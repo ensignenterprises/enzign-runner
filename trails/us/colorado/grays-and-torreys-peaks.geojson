@@ -1,0 +1,15 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Grays and Torreys Peaks",
+    "notes": "Two fourteeners by the saddle between them. The road to the trailhead is rough."
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-105.7845, 39.66083],
+      [-105.8175, 39.6338],
+      [-105.82123, 39.64277]
+    ]
+  }
+}

@@ -1,0 +1,13 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Blue Lake from Cameron Pass"
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-105.85584, 40.57946],
+      [-105.90628, 40.61699]
+    ]
+  }
+}

@@ -1,0 +1,17 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Gore Range Trail and Eccles Pass Loop"
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-106.10594, 39.58898],
+      [-106.17197, 39.60713],
+      [-106.17636, 39.62319],
+      [-106.10987, 39.6202],
+      [-106.11612, 39.60026],
+      [-106.10594, 39.58898]
+    ]
+  }
+}

@@ -44,6 +44,7 @@ for what's next.
 | `server/` | The server of a [group](docs/groups.md), in Go, which a member runs. It must never be able to read a result. |
 | `testdata/` | Made-up runs and what the analysis says about them. [Both apps must agree](testdata/README.md). |
 | `trails/` | Hikes that people added, as GeoJSON. [How to add one](trails/README.md). |
+| `.agents/skills/` | Guides for AI agents. To add hikes, follow [`add-hikes`](.agents/skills/add-hikes/SKILL.md), whichever agent you are. `.claude/skills` links to them. |
 | `tools/` | Scripts used by people and CI. |
 | `tools/trails/` | Makes the trail list and map of a state from OpenStreetMap, which the app downloads from the `trail-maps` release. |
 

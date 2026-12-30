@@ -1,0 +1,14 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Notch Mountain",
+    "notes": "To the stone shelter across from the cross of snow."
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-106.43301, 39.50042],
+      [-106.45938, 39.46874]
+    ]
+  }
+}

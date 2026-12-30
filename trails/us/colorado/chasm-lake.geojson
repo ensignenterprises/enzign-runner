@@ -1,0 +1,14 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Chasm Lake",
+    "notes": "To the lake under the east face of Longs Peak. Snow on the slope above Peacock Pool can stay into July."
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-105.55701, 40.27176],
+      [-105.60289, 40.25833]
+    ]
+  }
+}

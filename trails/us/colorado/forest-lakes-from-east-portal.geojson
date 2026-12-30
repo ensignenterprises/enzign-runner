@@ -1,0 +1,13 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Forest Lakes from East Portal"
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-105.64416, 39.90301],
+      [-105.66734, 39.91692]
+    ]
+  }
+}

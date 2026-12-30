@@ -1,0 +1,13 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Skinny Fish Lake"
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-107.23819, 40.01632],
+      [-107.21295, 40.0321]
+    ]
+  }
+}

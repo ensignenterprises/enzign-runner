@@ -1,0 +1,14 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Fern Lake",
+    "notes": "Past The Pool and Fern Falls."
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-105.63112, 40.35486],
+      [-105.67529, 40.33781]
+    ]
+  }
+}

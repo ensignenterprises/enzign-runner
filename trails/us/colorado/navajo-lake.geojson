@@ -1,0 +1,13 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Navajo Lake"
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-108.06323, 37.8051],
+      [-108.02846, 37.84748]
+    ]
+  }
+}

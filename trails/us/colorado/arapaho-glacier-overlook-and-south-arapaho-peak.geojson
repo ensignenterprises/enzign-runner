@@ -1,0 +1,14 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Arapaho Glacier Overlook and South Arapaho Peak",
+    "notes": "The last part above the overlook is a scramble."
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-105.63429, 39.99517],
+      [-105.64958, 40.01965]
+    ]
+  }
+}

@@ -1,0 +1,13 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Shelf Lake"
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-105.76823, 39.56422],
+      [-105.78573, 39.59259]
+    ]
+  }
+}

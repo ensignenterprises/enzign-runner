@@ -1,0 +1,14 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Lower Sand Creek Lake over Music Pass"
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-105.48769, 37.92477],
+      [-105.50643, 37.92922],
+      [-105.53046, 37.9299]
+    ]
+  }
+}

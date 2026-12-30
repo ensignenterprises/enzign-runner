@@ -1,0 +1,18 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Manitou Incline and Barr Trail",
+    "notes": "Up about 2,700 steps and down the Barr Trail. A free reservation is needed for the steps, which go only up."
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-104.93228, 38.85689],
+      [-104.9398, 38.85764],
+      [-104.95371, 38.85641],
+      [-104.93506, 38.85515],
+      [-104.93448, 38.85523],
+      [-104.9341, 38.85574]
+    ]
+  }
+}

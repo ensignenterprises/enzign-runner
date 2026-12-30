@@ -1,0 +1,16 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Mounts Chapin, Chiquita and Ypsilon",
+    "notes": "Three summits above 12,000 ft from a trailhead that is already high. The one-way road there is open only in summer."
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-105.73028, 40.43489],
+      [-105.70188, 40.43353],
+      [-105.6888, 40.44375],
+      [-105.68121, 40.45735]
+    ]
+  }
+}

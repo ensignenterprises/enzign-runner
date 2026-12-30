@@ -1,0 +1,18 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Devils Causeway Loop",
+    "notes": "Over the Causeway and back by Bear River. The Causeway is about 4 ft wide at its narrowest, with high cliffs on both sides."
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-107.12346, 40.02741],
+      [-107.15483, 40.03309],
+      [-107.17023, 40.02162],
+      [-107.15322, 40.00112],
+      [-107.12922, 40.0246],
+      [-107.12346, 40.02741]
+    ]
+  }
+}

@@ -1,0 +1,14 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Mount Galbraith Loop"
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-105.25408, 39.77357],
+      [-105.25791, 39.76398],
+      [-105.25408, 39.77357]
+    ]
+  }
+}

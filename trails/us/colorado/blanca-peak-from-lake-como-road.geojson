@@ -1,0 +1,15 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Blanca Peak from Lake Como Road",
+    "notes": "Up a road that wrecks even good four-wheel drives. The upper part is a scramble."
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-105.57652, 37.53825],
+      [-105.51544, 37.57005],
+      [-105.48566, 37.57753]
+    ]
+  }
+}

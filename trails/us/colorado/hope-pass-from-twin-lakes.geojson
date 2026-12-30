@@ -1,0 +1,13 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Hope Pass from Twin Lakes"
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-106.40412, 39.06359],
+      [-106.40506, 39.01971]
+    ]
+  }
+}

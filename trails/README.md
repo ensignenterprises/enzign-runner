@@ -13,6 +13,10 @@ gets better, and this app gets it with the next update of its files.
 the hike a name, save it, then tap Share and Everyone. GitHub opens with all of it
 filled in.
 
+**With an AI agent:** ask it to add the hike, or all the hikes of a park. Its guide is
+[`.agents/skills/add-hikes/SKILL.md`](../.agents/skills/add-hikes/SKILL.md), which Codex,
+Claude Code and others find by themselves. Point any other one there.
+
 **By hand:**
 
 1. Draw the hike as one line on [geojson.io](https://geojson.io). A point at each

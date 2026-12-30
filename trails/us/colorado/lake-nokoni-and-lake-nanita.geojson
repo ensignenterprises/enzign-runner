@@ -1,0 +1,14 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Lake Nokoni and Lake Nanita"
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-105.81469, 40.25655],
+      [-105.7267, 40.2633],
+      [-105.71925, 40.25796]
+    ]
+  }
+}

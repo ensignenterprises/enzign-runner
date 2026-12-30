@@ -1,0 +1,13 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Woodland Lake"
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-105.60285, 39.95485],
+      [-105.66222, 39.95482]
+    ]
+  }
+}

@@ -1,0 +1,13 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Lost Lake from Hessie"
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-105.60285, 39.95485],
+      [-105.61537, 39.94949]
+    ]
+  }
+}

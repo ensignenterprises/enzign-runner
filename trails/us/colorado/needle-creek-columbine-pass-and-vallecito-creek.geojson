@@ -1,0 +1,14 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Needle Creek, Columbine Pass and Vallecito Creek"
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-107.69286, 37.63351],
+      [-107.60281, 37.599],
+      [-107.54363, 37.47854]
+    ]
+  }
+}

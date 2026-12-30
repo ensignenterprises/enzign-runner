@@ -1,0 +1,17 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Lumpy Ridge Loop",
+    "notes": "All the way around Lumpy Ridge."
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-105.5132, 40.39652],
+      [-105.5037, 40.41065],
+      [-105.50449, 40.43123],
+      [-105.5586, 40.42316],
+      [-105.5132, 40.39652]
+    ]
+  }
+}

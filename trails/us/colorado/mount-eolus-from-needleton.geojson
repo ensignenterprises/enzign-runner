@@ -1,0 +1,15 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Mount Eolus from Needleton",
+    "notes": "Most people get to Needleton on the train and camp in Chicago Basin. The last ridge is narrow and exposed."
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-107.69286, 37.63351],
+      [-107.60854, 37.62222],
+      [-107.62265, 37.62178]
+    ]
+  }
+}
