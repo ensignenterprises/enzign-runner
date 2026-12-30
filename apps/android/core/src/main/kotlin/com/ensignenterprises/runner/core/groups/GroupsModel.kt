@@ -73,7 +73,8 @@ class GroupsModel(
 ) {
     private class Open(
         val keeper: GroupKeeper,
-        val client: GroupClient,
+        /** Null when its key is missing. Then only another invite helps. */
+        val client: GroupClient?,
         /** What an old one still says after its group was left doesn't count. */
         val number: UUID,
     )
@@ -91,8 +92,11 @@ class GroupsModel(
     /** What is still known about groups that were left. */
     private val past = mutableMapOf<UUID, GroupState>()
 
-    /** Groups that were left while their server was off. It hears it later. */
-    private val goodbyes = mutableSetOf<UUID>()
+    /**
+     * Groups that were left while their server was off. It hears it later. Each time
+     * someone leaves has its own number: they can come back and leave again meanwhile.
+     */
+    private val goodbyes = mutableMapOf<UUID, UUID>()
 
     /** Groups whose file was damaged. */
     private val damaged = mutableSetOf<UUID>()
@@ -131,14 +135,15 @@ class GroupsModel(
         for (state in loaded.groups) {
             if (state.leftOn != null) {
                 past[state.id] = state
-                if (state.id in loaded.goodbyes) goodbyes += state.id
+                if (state.id in loaded.goodbyes) goodbyes[state.id] = UUID.randomUUID()
             } else {
                 show(state)
-                loaded.clients[state.id]?.let { open[state.id] = opened(state, it) }
+                open[state.id] = opened(state, loaded.clients[state.id])
+                if (state.id !in loaded.clients) tell(state.id, GroupProblem.REMOVED)
             }
         }
         keys = loaded.keys
-        _view.update { it.copy(isLoaded = true, isLocked = false, name = book.name, sent = book.outings) }
+        _view.update { it.copy(isLoaded = true, isLocked = false, name = book.name, sent = book.shown) }
         true
     }
 
@@ -191,7 +196,7 @@ class GroupsModel(
 
     private fun tunnel(id: UUID) = "tunnel-$id"
 
-    private fun opened(state: GroupState, client: GroupClient): Open {
+    private fun opened(state: GroupState, client: GroupClient?): Open {
         val number = UUID.randomUUID()
         // Changes come from any thread. What is there by then counts, so an older one can't be the last.
         val keeper = GroupKeeper(state, folder, files) { new ->
@@ -215,7 +220,7 @@ class GroupsModel(
         if (new != book) {
             withContext(files) { bookFile.write(new) }
             book = new
-            _view.update { it.copy(name = new.name, sent = new.outings) }
+            _view.update { it.copy(name = new.name, sent = new.shown) }
         }
     }
 
@@ -331,7 +336,7 @@ class GroupsModel(
     /** All at the same time, because one that doesn't answer takes a while. */
     suspend fun syncAll() {
         if (!load()) return
-        for (id in goodbyes.toList()) scope.launch { sayGoodbye(id) }
+        for (id in goodbyes.keys.toList()) scope.launch { sayGoodbye(id) }
         view.value.groups.map { group -> scope.launch { run(group.id) } }.joinAll()
     }
 
@@ -352,12 +357,13 @@ class GroupsModel(
             do {
                 again -= id
                 val group = open[id] ?: return
+                val client = group.client ?: return tell(id, GroupProblem.REMOVED)
                 val problem = try {
-                    val waiting = group.client.refresh(group.keeper)
+                    val waiting = client.refresh(group.keeper)
                     if (open[id]?.number == group.number) list(id, waiting)
                     if (group.keeper.state.isIn) {
-                        withContext(files) { group.client.receive(group.keeper) }
-                        mine(group.keeper.state)?.let { mine -> withContext(files) { group.client.send(mine, group.keeper) } }
+                        withContext(files) { client.receive(group.keeper) }
+                        mine(group.keeper.state)?.let { mine -> withContext(files) { client.send(mine, group.keeper) } }
                     }
                     null
                 } catch (problem: GroupException) {
@@ -389,7 +395,7 @@ class GroupsModel(
             val known = book.original(run)
             // Nobody would get it. Then its numbers don't have to be decided either.
             if (known == null && group.others.none { group.choice(it.id)[run.activity] != null }) continue
-            val original = known ?: withContext(files) {
+            val original = known?.outing ?: withContext(files) {
                 val recording = shelf.item(UUID.fromString(run.id))?.recorder?.recording()
                 if (recording == null) isAll = false
                 recording?.let { SharedOuting.make(it, RunAnalysis(it), SharedOuting.Person(me, book.name), SentBook.newID()) }
@@ -408,9 +414,10 @@ class GroupsModel(
     /** Does something for the host or a member, and looks at the group again. */
     private suspend fun act(id: UUID, action: suspend (GroupClient) -> Unit) = scope.launch {
         val group = open[id] ?: return@launch
+        val client = group.client ?: return@launch tell(id, GroupProblem.REMOVED)
         val problem = try {
-            action(group.client)
-            val waiting = group.client.refresh(group.keeper)
+            action(client)
+            val waiting = client.refresh(group.keeper)
             if (open[id]?.number == group.number) list(id, waiting)
             null
         } catch (problem: GroupException) {
@@ -463,7 +470,7 @@ class GroupsModel(
             left?.client?.close()
             past[id] = state
             _view.update { it.copy(groups = it.groups.filter { group -> group.id != id }, waiting = it.waiting - id, problems = it.problems - id) }
-            goodbyes += id
+            goodbyes[id] = UUID.randomUUID()
             scope.launch { sayGoodbye(id) }
             true
         } finally {
@@ -478,9 +485,10 @@ class GroupsModel(
     private suspend fun sayGoodbye(id: UUID) {
         val keys = keys ?: return
         val state = past[id] ?: return
+        val number = goodbyes[id] ?: return
         val client = try {
             // Never with the key of someone who is back by now.
-            tunnels.withLock { if (id in goodbyes) withContext(files) { client(state, keys) } else return }
+            tunnels.withLock { if (goodbyes[id] == number) withContext(files) { client(state, keys) } else return }
         } catch (_: IOException) {
             return
         }
@@ -494,7 +502,7 @@ class GroupsModel(
             client?.close()
         }
         // The owner may be back by now, with another key.
-        if (isDone) tunnels.withLock { if (goodbyes.remove(id)) withContext(files) { secrets.remove(tunnel(id)) } }
+        if (isDone) tunnels.withLock { if (goodbyes.remove(id, number)) withContext(files) { secrets.remove(tunnel(id)) } }
     }
 
     /** The owner chose something. It counts from the next time things go out. */

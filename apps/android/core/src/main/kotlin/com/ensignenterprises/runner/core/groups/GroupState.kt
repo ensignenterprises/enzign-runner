@@ -2,6 +2,7 @@ package com.ensignenterprises.runner.core.groups
 
 import com.ensignenterprises.runner.core.friends.Bytes
 import com.ensignenterprises.runner.core.friends.Id
+import com.ensignenterprises.runner.core.friends.OwnOuting
 import com.ensignenterprises.runner.core.friends.SavedFile
 import com.ensignenterprises.runner.core.friends.ShareChoice
 import com.ensignenterprises.runner.core.friends.SharedOuting
@@ -93,17 +94,17 @@ data class GroupState(
 
     /** What the owner did, as far as the phone knows right now. */
     class Mine(
-        originals: Collection<SharedOuting>,
+        originals: Collection<OwnOuting>,
         /**
          * Null when the originals are all there is, so what is missing was deleted.
          * Otherwise what anybody ever got: a missing one may only be out of sight.
          * Then it stays with those who have it, but as the owner chooses now, and
          * nobody new gets it.
          */
-        kept: Collection<SharedOuting>? = null,
+        kept: Collection<OwnOuting>? = null,
     ) {
-        internal val originals = originals.associateBy { it.id }
-        internal val kept = kept?.associateBy { it.id }
+        internal val originals = originals.associateBy { it.outing.id }
+        internal val kept = kept?.associateBy { it.outing.id }
     }
 
     /** How far a member is with one outing. */
@@ -240,12 +241,13 @@ data class GroupState(
             if (known == null) return null
             it[outing] ?: return null
         }
-        val content = original?.takeIf { it.day >= since }?.let { choice(member)[it.activity]?.let(it::showing) }
+        val isCovered = original != null && covers(Instant.ofEpochMilli(original.at))
+        val content = original?.outing?.takeIf { isCovered }?.let { choice(member)[it.activity]?.let(it::showing) }
         val mark = content?.let(::mark) ?: NOTHING
         if (known?.has == mark) return null
         if (content == null) {
             // From before the owner was away, unless they changed their mind now.
-            if (known == null || known.isPast && (original == null || original.day < since)) return null
+            if (known == null || known.isPast && !isCovered) return null
         }
         return Task(member, outing, content, mark)
     }

@@ -2,6 +2,7 @@ package com.ensignenterprises.runner.core
 
 import com.ensignenterprises.runner.core.friends.Bytes
 import com.ensignenterprises.runner.core.friends.LockingKey
+import com.ensignenterprises.runner.core.friends.OwnOuting
 import com.ensignenterprises.runner.core.friends.P256
 import com.ensignenterprises.runner.core.friends.ShareChoice
 import com.ensignenterprises.runner.core.friends.SharedOuting
@@ -27,6 +28,7 @@ import kotlinx.serialization.json.long
 import java.io.File
 import java.time.Instant
 import java.time.LocalDate
+import java.time.ZoneOffset
 import java.util.Base64
 import java.util.UUID
 import kotlin.test.Test
@@ -109,15 +111,17 @@ class GroupStateTest {
     private fun group(vararg others: UUID = arrayOf(maya, theo)) =
         GroupState(UUID.randomUUID(), "", "tc", me, "2027-01-01").listed(me, *others)
 
+    private fun own(outing: SharedOuting) = OwnOuting(outing, assertNotNull(outing.date).atTime(12, 0).toInstant(ZoneOffset.UTC).toEpochMilli())
+
     /** Sends everything there is to send, as a phone would. */
     private fun GroupState.sending(vararg originals: SharedOuting): Pair<GroupState, List<GroupState.Task>> {
-        val tasks = tasks(Mine(originals.toList()))
+        val tasks = tasks(Mine(originals.map(::own)))
         return tasks.fold(this) { state, task -> state.begun(task).let { (begun, revision) -> begun.finished(task, revision) } } to tasks
     }
 
     private fun GroupState.sent(vararg originals: SharedOuting) = sending(*originals).first
 
-    private fun GroupState.tasks(vararg originals: SharedOuting) = tasks(Mine(originals.toList()))
+    private fun GroupState.tasks(vararg originals: SharedOuting) = tasks(Mine(originals.map(::own)))
 
     @Test
     fun `everybody gets what was chosen`() {
@@ -233,10 +237,10 @@ class GroupStateTest {
         val run = outing(me)
         val other = outing(me)
         val state = group().sent(run, other)
-        val unsure = Mine(listOf(run), kept = listOf(run, other, outing(me)))
+        val unsure = Mine(listOf(own(run)), kept = listOf(run, other, outing(me)).map(::own))
         assertTrue(state.tasks(unsure).isEmpty())
-        assertTrue(state.tasks(Mine(emptyList(), kept = listOf(run, other))).isEmpty())
-        assertTrue(state.tasks(Mine(listOf(run), kept = emptyList())).isEmpty())
+        assertTrue(state.tasks(Mine(emptyList(), kept = listOf(run, other).map(::own))).isEmpty())
+        assertTrue(state.tasks(Mine(listOf(own(run)), kept = emptyList())).isEmpty())
         assertEquals(listOf(other.id, other.id), state.tasks(run).map { it.outing })
         // What the owner chooses still counts.
         val none = state.choosing(Choice(run = null), maya).tasks(unsure)
@@ -245,6 +249,16 @@ class GroupStateTest {
         // Nobody new gets it.
         val sam = UUID.randomUUID()
         assertEquals(listOf(sam to run.id), state.listed(me, maya, theo, sam).tasks(unsure).map { it.member to it.outing })
+    }
+
+    /** They were away, and now no run can be read. */
+    @Test
+    fun `nothing from before goes out again when runs can't be read`() {
+        val run = outing(me)
+        val state = group().sent(run).listed(me, maya, theo, back = setOf(me), today = "2027-01-20")
+        assertTrue(state.tasks(Mine(emptyList(), kept = listOf(own(run)))).isEmpty())
+        // The day in it says otherwise, because the phone was elsewhere when it was made.
+        assertTrue(state.tasks(Mine(emptyList(), kept = listOf(OwnOuting(run.copy(day = "2027-01-20"), own(run).at)))).isEmpty())
     }
 
     private fun GroupState.reads(

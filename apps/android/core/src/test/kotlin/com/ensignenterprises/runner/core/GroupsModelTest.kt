@@ -15,6 +15,7 @@ import com.ensignenterprises.runner.core.recording.RecordingShelf
 import com.ensignenterprises.runner.core.recording.RoutePoint
 import com.ensignenterprises.runner.core.recording.RunRecorder
 import com.ensignenterprises.runner.core.recording.SavedRun
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.launch
@@ -61,6 +62,9 @@ private class FakeServer {
     val isIn = mutableSetOf<UUID>()
     val boxes = mutableListOf<Box>()
     var isOff = false
+
+    /** The answer to a goodbye takes until this is done. */
+    var holdDelete: CompletableDeferred<Unit>? = null
     var lostAnswers = 0
     var partSize = 100
     val log = mutableListOf<String>()
@@ -171,6 +175,7 @@ private class FakeDoor(private val server: FakeServer) : GroupDoor {
 
         override suspend fun send(method: String, path: String, body: ByteArray, seconds: Int): GroupLink.Answer {
             if (isClosed) throw IOException("Closed")
+            if (method == "DELETE") server.holdDelete?.await()?.let { return GroupLink.Answer(401, ByteArray(0)) }
             return server.answer(secret, method, path, body)
         }
 
@@ -469,24 +474,28 @@ class GroupsModelTest {
     fun `another time zone brings no run from before`() = runTest {
         val before = TimeZone.getDefault()
         try {
-            // A zone where it is just after midnight, so an hour ago was yesterday.
+            // A place where it is just after midnight, so an hour ago was yesterday.
             val now = Instant.now().atOffset(ZoneOffset.UTC)
-            val minutes = now.hour * 60 + now.minute
-            fun zone(shift: Int) = TimeZone.getTimeZone(ZoneOffset.ofTotalSeconds(((shift - minutes + 720).mod(1440) - 720) * 60))
-            TimeZone.setDefault(zone(5))
+            val midnight = (5 - now.hour * 60 - now.minute + 720).mod(1440) - 720
+            fun zone(later: Int) = TimeZone.getTimeZone(ZoneOffset.ofTotalSeconds((midnight + later) * 60))
+            TimeZone.setDefault(zone(0))
             val (host, maya) = two()
             maya.run(hoursAgo = 1)
             maya.groups.syncAll()
             assertTrue(maya.view.sent.isEmpty())
             // Three hours to the east, an hour ago was today.
-            TimeZone.setDefault(zone(185))
+            TimeZone.setDefault(zone(180))
             maya.groups.syncAll()
             assertTrue(maya.view.sent.isEmpty())
-            // What was shared stays, wherever they go.
+            // A run from after they joined goes out, also when it is still yesterday where
+            // they are by then. And it stays, wherever they go.
             maya.run()
+            TimeZone.setDefault(zone(-300))
             maya.groups.syncAll()
             assertEquals(1, maya.view.sent.size)
-            TimeZone.setDefault(zone(-300))
+            host.groups.syncAll()
+            assertEquals(1, host.outings.size)
+            TimeZone.setDefault(zone(0))
             maya.groups.syncAll()
             host.groups.syncAll()
             assertEquals(1, host.outings.size)
@@ -557,5 +566,47 @@ class GroupsModelTest {
         maya.groups.syncAll()
         assertEquals(GroupState.Choice(null, null), maya.group.choice)
         assertTrue(maya.view.sent.isEmpty() && server.boxes.isEmpty())
+    }
+
+    /** They leave, come back and leave again, and only then the first goodbye gets its answer. */
+    @Test
+    fun `an old goodbye doesn't end a newer one`() = runTest {
+        val (_, maya) = two()
+        val id = maya.group.id
+        val answer = CompletableDeferred<Unit>()
+        server.holdDelete = answer
+        maya.groups.leave(id)
+        testScheduler.runCurrent()
+        maya.join()
+        server.holdDelete = null
+        server.isOff = true
+        maya.groups.leave(id)
+        testScheduler.runCurrent()
+        answer.complete(Unit)
+        testScheduler.runCurrent()
+        assertTrue("tunnel-$id" in maya.secrets.all, "It still has to say the second goodbye")
+        server.isOff = false
+        maya.groups.syncAll()
+        testScheduler.runCurrent()
+        assertEquals(1, server.people.size)
+        assertFalse("tunnel-$id" in maya.secrets.all)
+    }
+
+    /** Without its key a group can't be reached, but what is shared there can still be chosen. */
+    @Test
+    fun `a missing tunnel key says so, and choices still count`() = runTest {
+        val (host, maya) = two()
+        val id = maya.group.id
+        maya.secrets.all -= "tunnel-$id"
+        maya.restart()
+        maya.groups.syncAll()
+        assertEquals(GroupProblem.REMOVED, maya.view.problems[id])
+        maya.groups.change(id) { it.copy(choice = GroupState.Choice(run = null)) }
+        maya.run()
+        maya.join()
+        maya.groups.syncAll()
+        host.groups.syncAll()
+        assertNull(maya.view.problems[id])
+        assertTrue(maya.group.isIn && host.outings.isEmpty())
     }
 }

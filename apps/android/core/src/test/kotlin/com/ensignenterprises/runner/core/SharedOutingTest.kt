@@ -2,6 +2,7 @@ package com.ensignenterprises.runner.core
 
 import com.ensignenterprises.runner.core.analysis.RunAnalysis
 import com.ensignenterprises.runner.core.friends.LockingKey
+import com.ensignenterprises.runner.core.friends.OwnOuting
 import com.ensignenterprises.runner.core.friends.P256
 import com.ensignenterprises.runner.core.friends.SentBook
 import com.ensignenterprises.runner.core.friends.ShareChoice
@@ -167,7 +168,7 @@ class SharedOutingTest {
     fun `a run keeps what was sent first`() {
         val run = SavedRun(UUID.randomUUID().toString(), Activity.RUN, 1000, 1800.0, 5200.0)
         val book = SentBook().give(run, sent)
-        assertEquals(sent, book.original(run))
+        assertEquals(OwnOuting(sent, 1000), book.original(run))
         assertEquals(book, book.give(run, outing(key.person, meters = 4000.0)))
         assertFalse(book.isForgotten(run))
         val lost = SentBook(lostAt = 2000)
