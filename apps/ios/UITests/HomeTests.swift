@@ -72,13 +72,13 @@ final class HomeTests: XCTestCase {
             XCTAssertTrue(app.buttons["Offline map"].waitForExistence(timeout: 10))
             saveMap("\(picture)-trail")
             back.tap()
-            app.buttons["Running"].tap()
+            choose("Running", in: app)
             save("\(picture)-running")
             app.buttons.matching(identifier: "run").firstMatch.tap()
             XCTAssertTrue(app.buttons["Replay"].waitForExistence(timeout: 30))
             saveMap("\(picture)-run")
             back.tap()
-            app.buttons["Hiking"].tap()
+            choose("Hiking", in: app)
         }
     }
 

@@ -56,6 +56,18 @@ extension XCTestCase {
         XCTAssertTrue(app.textFields["Trail or park"].waitForExistence(timeout: 10))
     }
 
+    /// Goes to one of the first two pages. While another page still closes, a tap can
+    /// get lost.
+    @MainActor func choose(_ tab: String, in app: XCUIApplication) {
+        let button = app.buttons[tab]
+        XCTAssertTrue(button.waitForExistence(timeout: 10))
+        for _ in 0..<5 where !button.isSelected {
+            button.tap()
+            _ = wait(2) { button.isSelected }
+        }
+        XCTAssertTrue(button.isSelected, "\(tab) didn't open")
+    }
+
     /// While a replay plays, a tap can take a moment to show.
     @MainActor func waitUntil(_ what: String, _ isTrue: () -> Bool) {
         XCTAssertTrue(wait(10, until: isTrue), what)
