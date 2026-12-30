@@ -98,27 +98,21 @@ class GroupClient(private val link: GroupLink, private val keys: PhoneKeys) {
     }
 
     /**
-     * Asks who is in the group, and tells it what the owner is called now, if that is
-     * new. Someone who waits can only do that once they are in.
+     * Asks who is in the group, and tells it what the owner is called when it doesn't know.
+     * Someone who waits can only do that once they are in.
      */
     suspend fun look(keeper: GroupKeeper): List<Waiting> {
         val waiting = refresh(keeper)
-        val state = keeper.state
-        val name = state.newName
-        if (!state.isIn || name == null) return waiting
-        val isNew = name != state.member(keys.me)?.name
-        if (isNew) {
-            try {
-                val card = GroupCard(keys.me, name, Bytes(keys.locking.public)).signed(keys.signing)
-                ask("PUT", "/v1/card", wire.encodeToString(card).encodeToByteArray())
-            } catch (problem: GroupException) {
-                // The server will never take it, and asking again would hold up the rest.
-                if (problem.problem == GroupProblem.BROKEN) keeper.edit { it.knowing(name) }
-                throw problem
-            }
+        val name = keeper.state.unknownName ?: return waiting
+        try {
+            val card = GroupCard(keys.me, name, Bytes(keys.locking.public)).signed(keys.signing)
+            ask("PUT", "/v1/card", wire.encodeToString(card).encodeToByteArray())
+        } catch (problem: GroupException) {
+            if (problem.problem == GroupProblem.UNREACHABLE || problem.problem == GroupProblem.REMOVED) throw problem
+            // The next look tries again. Results don't wait for it.
+            return waiting
         }
-        keeper.edit { it.knowing(name) }
-        return if (isNew) refresh(keeper) else waiting
+        return refresh(keeper)
     }
 
     /**

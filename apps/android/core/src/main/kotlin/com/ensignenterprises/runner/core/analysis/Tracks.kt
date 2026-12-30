@@ -31,6 +31,9 @@ internal class Tracks(recording: RunRecording, bodyMass: Double?) {
 
     /** Rests during a hike, in running time. Empty for runs. */
     val stops: List<Span>
+    /** Without distance or GPS for minutes, so nobody knows whether it was a rest. */
+    private val unknown: List<Span>
+    private val activity = recording.activity
     private val heartRate: HeartRateTrack
     private val energy: Curve
     private val energyCoverage: Coverage
@@ -41,13 +44,14 @@ internal class Tracks(recording: RunRecording, bodyMass: Double?) {
         distance = track.curve
         canPlaceDistance = track.isMeasured
         distanceStretch = track.stretch
+        unknown = track.unknown
         stops = if (recording.activity == Activity.HIKE && track.isMeasured) {
-            stops().flatMap { Coverage.cut(track.unknown, it) }.filter { it.length >= SHORTEST_STOP }
+            stops(distance, 0.0, duration, track.unknown)
         } else {
             emptyList()
         }
         heartRate = HeartRateTrack(beats(recording).map { it.reading }, duration)
-        elevation = if (track.isMeasured) elevation(route, recording.barometerAccuracy, Part(0.0, distance.last, 0.0, duration)) else null
+        elevation = if (track.isMeasured) elevation(route, recording.barometerAccuracy, Part(0.0, distance.last, 0.0, duration), distance) else null
 
         val burned = clock.active(recording.energy.filter { it.amount > 0 })
         val coverage = Coverage(burned.map { it.span }, until = duration, joining = 60.0)
@@ -70,10 +74,10 @@ internal class Tracks(recording: RunRecording, bodyMass: Double?) {
     fun stretch(start: Double, end: Double) = stretch(
         start, end, from = if (start <= 0) 0.0 else distance.position(start),
         // Standing still after the last meter still counts as running time.
-        to = if (end >= distance.last) duration else distance.position(end), heartRate,
+        to = if (end >= distance.last) duration else distance.position(end),
     )
 
-    /** A part of the way, such as a line on a map. Meters and running seconds from the start of the run. */
+    /** A part of the way, such as a line on a map. Running seconds from the start of the run, and plain meters. See [measure]. */
     class Part(val start: Double, val end: Double, val from: Double, val to: Double) {
         val length get() = end - start
     }
@@ -97,17 +101,28 @@ internal class Tracks(recording: RunRecording, bodyMass: Double?) {
     /**
      * Each part by its own times, with heights from its beginning on, and as if nothing
      * else was recorded. Smoothing would mix in what is around it, which may be hidden. So
-     * may a stop right where it begins.
+     * may a stop right where it begins, or a part of a rest.
+     *
+     * The meters are plain: divided by [distanceStretch], which comes from the whole run.
      */
     fun measure(recording: RunRecording, parts: List<Part>): List<Measure> {
         val pauses = clock.pauses.map { Read(it, it.start, clock.active(it.start)) }
         val route = recording.cleanRoute(clock).map { Read(it, it.time, clock.active(it.time)) }
         val beats = beats(recording)
+        val distance = if (distanceStretch == 1.0) distance else distance.scaled(1 / distanceStretch)
         return parts.map { part ->
-            Measure(
-                stretch(part.start, part.end, part.from, part.to, HeartRateTrack(part.own(beats, pauses), duration)),
-                elevation(part.own(route, pauses), recording.barometerAccuracy, part),
+            val pulse = HeartRateTrack(part.own(beats, pauses), duration).stats(part.from, part.to)
+            val rests = if (activity == Activity.HIKE) stops(distance, part.from, part.to, unknown) else emptyList()
+            val elevation = elevation(part.own(route, pauses), recording.barometerAccuracy, part, distance)
+            val time = part.to - part.from
+            val stretch = Stretch(
+                part.start, part.end, time, movingTime = time - Coverage.overlap(rests, part.from, part.to),
+                averageHeartRate = pulse?.average, maxHeartRate = pulse?.highest, energy = null,
+                // Too short to say anything about.
+                gain = elevation?.climb(0.0, part.length)?.gain ?: if (part.length < 2 * Elevation.STEP) 0.0 else null,
+                loss = null, grade = null, flatDistance = null,
             )
+            Measure(stretch, elevation)
         }
     }
 
@@ -117,7 +132,7 @@ internal class Tracks(recording: RunRecording, bodyMass: Double?) {
         .sortedBy { it.time }
         .map { beat -> clock.active(beat.time).let { Read(HeartRateSample(it, beat.bpm), beat.time, it) } }
 
-    private fun stretch(start: Double, end: Double, from: Double, to: Double, heartRate: HeartRateTrack): Stretch {
+    private fun stretch(start: Double, end: Double, from: Double, to: Double): Stretch {
         val climb = elevation?.climb(start, end)
         val pulse = heartRate.stats(from, to)
         val hasEnergy = energySource != null && energyCoverage.covers(from, to, ENOUGH_ENERGY, ignoring = stops)
@@ -160,20 +175,20 @@ internal class Tracks(recording: RunRecording, bodyMass: Double?) {
      * Uses the barometer alone when it covers the run. Going from one source to
      * the other in the middle would look like a hill.
      */
-    private fun elevation(route: List<RoutePoint>, barometerAccuracy: Double?, part: Part): Elevation? {
+    private fun elevation(route: List<RoutePoint>, barometerAccuracy: Double?, part: Part, distance: Curve): Elevation? {
         val points = route.filter { it.hasAltitude }
         val (barometer, gps) = points.partition { barometerAccuracy != null && it.altitudeAccuracy <= barometerAccuracy }
-        elevation(barometer, part, Elevation.BAROMETER_NOISE)?.let { return it }
+        elevation(barometer, part, Elevation.BAROMETER_NOISE, distance)?.let { return it }
         if (gps.isEmpty()) return null
         val accuracies = gps.map { it.altitudeAccuracy }.sorted()
-        return elevation(points, part, Elevation.gpsNoise(accuracies[accuracies.size / 2]))
+        return elevation(points, part, Elevation.gpsNoise(accuracies[accuracies.size / 2]), distance)
     }
 
     /**
      * Null when a long part of the run has no altitude. Filling it in would
      * turn unknown hills into flat ground.
      */
-    private fun elevation(points: List<RoutePoint>, part: Part, noise: Double): Elevation? {
+    private fun elevation(points: List<RoutePoint>, part: Part, noise: Double, distance: Curve): Elevation? {
         val height = Curve()
         val lifts = mutableListOf<Lift>()
         var lift = 0.0
@@ -213,11 +228,11 @@ internal class Tracks(recording: RunRecording, bodyMass: Double?) {
     }
 
     /** Rests of a minute or more. Hikers rarely pause their watch for one. */
-    private fun stops(): List<Span> {
+    private fun stops(distance: Curve, from: Double, until: Double, unknown: List<Span>): List<Span> {
         fun moved(start: Double, end: Double) = distance.value(end) - distance.value(start)
         val stops = mutableListOf<Span>()
-        for (start in steps(0.0, duration, 1.0)) {
-            val stop = min(start + 1, duration)
+        for (start in steps(from, until, 1.0)) {
+            val stop = min(start + 1, until)
             if (moved(start, stop) >= 0.2 * (stop - start)) continue
             val last = stops.lastOrNull()
             // Shuffling a step doesn't end a rest, but slow climbing isn't one.
@@ -228,6 +243,7 @@ internal class Tracks(recording: RunRecording, bodyMass: Double?) {
             }
         }
         return stops.filter { it.length >= SHORTEST_STOP && moved(it.start, it.end) < 0.2 * it.length }
+            .flatMap { Coverage.cut(unknown, it) }.filter { it.length >= SHORTEST_STOP }
     }
 
     private fun estimatedEnergy(bodyMass: Double): Curve {

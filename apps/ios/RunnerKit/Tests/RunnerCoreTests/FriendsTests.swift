@@ -105,8 +105,25 @@ private func length(_ outing: SharedOuting) -> Double {
         let plain = try sent(flat)
         #expect(plain.hasMap && plain.heartRate == 150)
         #expect(try plain == sent(hill))
+        // The phone counted more meters than GPS, and only where nothing shows. Best
+        // times may be from there.
+        hill.totalDistance = 6120
+        var more = try sent(hill), less = plain
+        (more.bests, less.bests) = ([], [])
+        #expect(more == less)
         // A hill that shows still counts.
         #expect(abs((try sent(real).climb ?? 0) - 30) < 3)
+    }
+
+    /// Half of a rest is hidden, and the other half is too short to be one.
+    @Test func aRestCountsOnlyAsFarAsItShows() throws {
+        let hike = SyntheticRun(activity: .hike, legs: [.init(meters: 900, grade: 0, speed: 1.5), .init(meters: 900, grade: 0, speed: 1.5)], restAfterLeg: [0: 80]).recording()
+        let tracks = RunAnalysis(hike).tracks
+        func resting(from: Double) -> Double {
+            let part = tracks.measure(hike, [.init(start: (tracks.distance.value(at: from), from), end: (1800, 1280))])[0].stretch
+            return part.time - part.movingTime
+        }
+        #expect(abs(resting(from: 300) - 80) <= 3 && resting(from: 640) == 0)
     }
 
     /// A red light at every corner.

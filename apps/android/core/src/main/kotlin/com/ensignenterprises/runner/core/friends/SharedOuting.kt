@@ -203,15 +203,12 @@ data class SharedOuting(
             if (run.total.time < 1) return null
             val track = mapKey?.takeIf { run.activity == Activity.RUN && run.tracks.canPlaceDistance }?.let { RouteTrack.of(recording, run, it) }
             val shown = track?.lines?.filter { it.last().distance > it.first().distance }?.take(MOST_LINES)?.ifEmpty { null }
+                ?.map { line -> line.map { it.copy(distance = it.distance / run.tracks.distanceStretch) } }
             val pieces = shown?.map { Tracks.Part(it.first().distance, it.last().distance, it.first().time, it.last().time) }
             // Only from the ground that shows. Smoothing would mix in what is next to it.
             val measured = pieces?.let { run.tracks.measure(recording, it) }
             val parts = measured?.map { it.stretch } ?: listOf(run.total)
             val elevations = measured?.map { it.elevation }
-            val climbs = pieces?.zip(elevations.orEmpty()) { part, heights ->
-                // Too short to say anything about.
-                heights?.climb(0.0, part.length)?.gain ?: if (part.length < 2 * Elevation.STEP) 0.0 else null
-            } ?: listOf(run.total.gain)
             fun sum(of: (Stretch) -> Double) = parts.fold(0.0) { sum, part -> sum + of(part) }
             val seconds = sum { it.time }
             if (seconds < 1) return null
@@ -221,7 +218,7 @@ data class SharedOuting(
             return SharedOuting(
                 version = VERSION, id = id, by = by, activity = run.activity, day = day(recording.startedAt, zone),
                 meters = meters?.let(::rounded), seconds = rounded(seconds), movingSeconds = rounded(sum { it.movingTime }),
-                climb = if (null in climbs) null else rounded(climbs.fold(0.0) { sum, climb -> sum + (climb ?: 0.0) }),
+                climb = if (parts.all { it.gain != null }) rounded(sum { it.gain ?: 0.0 }) else null,
                 heartRate = if (beating > 0) rounded(beats.fold(0.0) { sum, part -> sum + (part.averageHeartRate ?: 0.0) * part.time } / beating) else null,
                 // A longer one would tell that there was more than what shows.
                 bests = run.bestEfforts().filter { it.distance <= (meters ?: 0.0) }

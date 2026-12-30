@@ -138,7 +138,10 @@ final class GroupsModel {
         // From here on the key is for the group, and not for saying goodbye.
         goodbyes[id] = nil
         do {
-            if before == nil { try await new.keeper.save() } else { try await new.keeper.change { $0.comeBack(today: today, zone: zone) } }
+            if before == nil { try await new.keeper.save() } else { try await new.keeper.change { 
+                $0.comeBack(today: today, zone: zone)
+                $0.call(me: name)
+            } }
         } catch {
             if group(id) == nil { KeychainStore.remove("group-tunnel", id.uuidString) }
             throw .storage
@@ -222,8 +225,10 @@ final class GroupsModel {
     /// it later.
     func call(me name: String) async {
         let ids = Array(open.keys)
-        for id in ids { await change(id) { $0.call(me: name) } }
-        for work in ids.map({ id in Task { await look(id) } }) { await work.value }
+        var saved: [UUID] = []
+        // One that couldn't be saved says so, and another look would hide that.
+        for id in ids where await change(id, { $0.call(me: name) }) { saved.append(id) }
+        for work in saved.map({ id in Task { await look(id) } }) { await work.value }
     }
 
     /// A link for one more person, or nil when it didn't work.
@@ -282,9 +287,16 @@ final class GroupsModel {
         KeychainStore.remove("group-tunnel", id.uuidString)
     }
 
-    /// The owner chose something. It counts from the next time things go out.
-    func change(_ id: UUID, _ edit: @escaping @Sendable (inout GroupState) -> Void) async {
-        do { try await open[id]?.keeper.change(edit) } catch { problems[id] = .storage }
+    /// The owner chose something. It counts from the next time things go out. False
+    /// when it couldn't be saved.
+    @discardableResult func change(_ id: UUID, _ edit: @escaping @Sendable (inout GroupState) -> Void) async -> Bool {
+        do {
+            try await open[id]?.keeper.change(edit)
+            return true
+        } catch {
+            problems[id] = .storage
+            return false
+        }
     }
 }
 

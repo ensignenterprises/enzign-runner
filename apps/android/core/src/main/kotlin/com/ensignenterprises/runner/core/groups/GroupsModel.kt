@@ -329,7 +329,7 @@ class GroupsModel(
                 goodbyes -= id
                 withContext(files) { secrets.write(tunnel(id), secret.encodeToByteArray()) }
             }
-            if (before == null) new.keeper.save() else new.keeper.change { it.cameBack(joined.since, ZoneId.of(joined.zone)) to Unit }
+            if (before == null) new.keeper.save() else new.keeper.change { it.cameBack(joined.since, ZoneId.of(joined.zone)).copy(called = book.name) to Unit }
         } catch (_: IOException) {
             if (view.value.group(id) == null) tunnels.withLock { withContext(files) { secrets.remove(tunnel(id)) } }
             throw GroupException(GroupProblem.STORAGE)
@@ -551,9 +551,10 @@ class GroupsModel(
             return false
         }
         val ids = open.keys.toList()
-        for (id in ids) change(id) { it.copy(newName = name) }
-        ids.map { scope.launch { look(it) } }.joinAll()
-        return true
+        // One that couldn't be saved says so, and another look would hide that.
+        val saved = ids.filter { id -> change(id) { it.copy(called = name) } }
+        saved.map { scope.launch { look(it) } }.joinAll()
+        return saved.size == ids.size
     }
 
     /** Only who is there and who waits, for a page that shows that. */
@@ -626,14 +627,16 @@ class GroupsModel(
         if (isDone) tunnels.withLock { if (goodbyes.remove(id, number)) withContext(files) { secrets.remove(tunnel(id)) } }
     }
 
-    /** The owner chose something. It counts from the next time things go out. */
-    suspend fun change(id: UUID, edit: (GroupState) -> GroupState) {
+    /** The owner chose something. It counts from the next time things go out. False when it couldn't be saved. */
+    suspend fun change(id: UUID, edit: (GroupState) -> GroupState): Boolean {
         try {
             open[id]?.keeper?.change { edit(it) to Unit }
         } catch (_: IOException) {
             tell(id, GroupProblem.STORAGE)
+            return false
         } catch (_: GroupKeeper.Retired) {
             // Nobody is there to choose for.
         }
+        return true
     }
 }

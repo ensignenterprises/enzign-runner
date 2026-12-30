@@ -34,6 +34,8 @@ private actor FakeServer {
     /// Requests that arrive, whose answer is lost.
     var lostAnswers = 0
     var isOff = false
+    /// As when its disk fails.
+    var refusesCards = false
     var partSize = 100
     var log: [String] = []
     /// Members whose boxes don't exist, whatever the list says.
@@ -102,6 +104,7 @@ private actor FakeServer {
             return (204, Data())
         case ("POST", "invites"): return try json(["link": "enzign-runner://join?addr=a&code=CODE", "expires": ""])
         case ("PUT", "card"):
+            guard !refusesCards else { return (500, Data()) }
             cards[caller] = try JSONSerialization.jsonObject(with: body) as? [String: Any]
             return (204, Data())
         default: return (400, Data())
@@ -372,7 +375,7 @@ private struct Phone {
         await server.set { $0.isOff = false }
         try await maya.client.look(maya.store)
         let known = await maya.store.state
-        #expect(known.newName == nil && known.member(maya.keys.me)?.name == "Mia")
+        #expect(known.member(maya.keys.me)?.name == "Mia")
         try await rae.client.sync([], with: rae.store)
         let seen = await rae.store.state
         #expect(seen.outings.map(\.by.name) == ["Mia"] && seen.others.allSatisfy { !$0.isNew })
@@ -380,6 +383,18 @@ private struct Phone {
         await server.set { $0.log = [] }
         try await maya.client.sync(mine, with: maya.store)
         #expect(await server.log.allSatisfy { !$0.hasPrefix("PUT") })
+        // The server has a problem of its own. Results don't wait, and it is tried again.
+        await server.set { $0.refusesCards = true }
+        _ = try await maya.store.change { $0.call(me: "Maya") }
+        let second = try maya.run()
+        try await maya.client.sync([second], with: maya.store)
+        #expect(await server.boxes.contains { $0.outing == second.id })
+        await server.set { $0.refusesCards = false }
+        // An older name arrives after the newer one.
+        try await maya.client.look(maya.store)
+        try await maya.client.setName("Mia")
+        try await maya.client.look(maya.store)
+        #expect(await maya.store.state.member(maya.keys.me)?.name == "Maya")
     }
 
     /// Someone who waits isn't allowed to, so it goes out once they are in.
@@ -388,7 +403,8 @@ private struct Phone {
         try await rae.client.refresh(rae.store)
         _ = try await maya.store.change { $0.call(me: "Maya") }
         try await maya.client.look(maya.store)
-        #expect(await maya.store.state.newName == "Maya")
+        let asked = await maya.store.state
+        #expect(asked.myName == "Maya" && !asked.isIn)
         try await rae.client.approve(maya.keys.me)
         try await maya.client.look(maya.store)
         try await rae.client.refresh(rae.store)

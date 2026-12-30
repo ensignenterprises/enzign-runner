@@ -95,8 +95,10 @@ public struct GroupState: Codable, Equatable, Identifiable, Sendable {
     /// The day the owner left. Only what a server could use against them if they
     /// come back is still here then.
     public private(set) var leftOn: String?
-    /// What the owner is called from now on, until the group knows it.
-    public private(set) var newName: String?
+    /// What the owner called themselves last. When the group says something else, it is
+    /// told again: a change can get lost, or arrive after a newer one. Nil when they
+    /// never changed it.
+    public private(set) var called: String?
     /// The server didn't know this phone anymore.
     private var wasRemoved = false
     public private(set) var isIn = false
@@ -143,11 +145,11 @@ public struct GroupState: Codable, Equatable, Identifiable, Sendable {
     public var others: [Member] { members.filter { $0.id != me } }
 
     /// The owner's name here. A new one shows at once.
-    public var myName: String { newName ?? member(me)?.name ?? "" }
+    public var myName: String { called ?? member(me)?.name ?? "" }
     /// Goes out with the next look at the group.
-    public mutating func call(me name: String) { newName = name }
-    /// The group has it. The owner can have chosen another one meanwhile.
-    public mutating func knows(_ name: String) { if newName == name { newName = nil } }
+    public mutating func call(me name: String) { called = name }
+    /// The name that the group doesn't know yet. Only members can say it.
+    var unknownName: String? { isIn && called != member(me)?.name ? called : nil }
 
     /// What the members sent, the newest day first.
     public var outings: [SharedOuting] {
@@ -206,7 +208,7 @@ public struct GroupState: Codable, Equatable, Identifiable, Sendable {
     /// host could show an old result again, once the owner is back. What the owner
     /// chose to share stays too, so that coming back never shares more.
     public mutating func leave(today: String) {
-        (name, isIn, isHost, members, received, leftOn, newName) = ("", false, false, [], [], today, nil)
+        (name, isIn, isHost, members, received, leftOn, called) = ("", false, false, [], [], today, nil)
     }
 
     public mutating func markRemoved() { wasRemoved = true }

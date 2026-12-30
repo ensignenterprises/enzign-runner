@@ -63,6 +63,9 @@ private class FakeServer {
     val boxes = mutableListOf<Box>()
     var isOff = false
 
+    /** As when its disk fails. */
+    var refusesCards = false
+
     /** The answer to a goodbye takes until this is done. */
     var holdDelete: CompletableDeferred<Unit>? = null
     var lostAnswers = 0
@@ -154,7 +157,7 @@ private class FakeServer {
                 boxes += Box(count, caller, to, outing, query, body)
                 json(204)
             }
-            "PUT" to "card" -> json(204).also { people[caller] = Person(Json.parseToJsonElement(body.decodeToString()), tunnel, people.getValue(caller).since) }
+            "PUT" to "card" -> if (refusesCards) json(500) else json(204).also { people[caller] = Person(Json.parseToJsonElement(body.decodeToString()), tunnel, people.getValue(caller).since) }
             "POST" to "members" -> if (caller == host) json(204).also { isIn += UUID.fromString(way[1]) } else json(403)
             "POST" to "invites" -> json(value = JsonObject(mapOf("link" to JsonPrimitive("enzign-runner://join?addr=a&code=CODE"))))
             else -> json(400)
@@ -420,7 +423,6 @@ class GroupsModelTest {
         assertEquals("Mia", maya.view.name)
         server.isOff = false
         maya.groups.syncAll()
-        assertNull(maya.group.newName)
         host.groups.syncAll()
         assertEquals("Mia", host.outings.single().by.name)
         assertEquals("Mia", host.group.others.single().name)
@@ -429,6 +431,24 @@ class GroupsModelTest {
         server.log.clear()
         maya.groups.syncAll()
         assertTrue(server.log.none { it.startsWith("PUT") })
+        // The server has a problem of its own. Results don't wait, and it is tried again.
+        server.refusesCards = true
+        maya.run()
+        assertTrue(maya.groups.callMe("Maya"))
+        maya.groups.syncAll()
+        assertEquals(2, server.boxes.size)
+        server.refusesCards = false
+        maya.groups.syncAll()
+        host.groups.syncAll()
+        assertEquals("Maya", host.group.others.single().name)
+        // The phone is full. It says so, and doesn't claim that it worked.
+        val file = File(maya.home, "groups/group-${maya.group.id}.json")
+        val kept = file.readBytes()
+        assertTrue(file.delete() && file.mkdir() && File(file, "x").createNewFile())
+        assertFalse(maya.groups.callMe("Mo"))
+        assertEquals(GroupProblem.STORAGE, maya.view.problems[maya.group.id])
+        assertTrue(file.deleteRecursively())
+        file.writeBytes(kept)
     }
 
     /** Someone who waits isn't allowed to, so it goes out once they are in. */
@@ -439,7 +459,7 @@ class GroupsModelTest {
         val id = host.join()
         maya.join()
         assertTrue(maya.groups.callMe("Maya"))
-        assertEquals("Maya", maya.group.newName)
+        assertEquals("Maya", maya.group.myName)
         host.groups.syncAll()
         host.groups.approve(host.view.waiting.getValue(id).single().id, id)
         maya.groups.syncAll()

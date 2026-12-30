@@ -125,14 +125,14 @@ extension SharedOuting {
         let seconds = parts.reduce(0) { $0 + $1.time }
         guard seconds >= 1 else { return nil }
         let meters = shown == nil ? run.knownDistance : parts.reduce(0) { $0 + $1.distance }
-        let climbs = shown?.climbs ?? [run.total.gain], beats = parts.filter { $0.averageHeartRate != nil && $0.time > 0 }
+        let climbs = parts.compactMap(\.gain), beats = parts.filter { $0.averageHeartRate != nil && $0.time > 0 }
         let beating = beats.reduce(0) { $0 + $1.time }
         return SharedOuting(
             version: currentVersion, id: id, by: person, activity: run.activity,
             day: Self.day(of: recording.startedAt, calendar: calendar),
             meters: meters.map { $0.rounded() }, seconds: seconds.rounded(),
             movingSeconds: parts.reduce(0) { $0 + $1.movingTime }.rounded(),
-            climb: climbs.contains(nil) ? nil : climbs.reduce(0) { $0 + ($1 ?? 0) }.rounded(),
+            climb: climbs.count == parts.count ? climbs.reduce(0, +).rounded() : nil,
             heartRate: choice.heartRate && beating > 0 ? (beats.reduce(0) { $0 + ($1.averageHeartRate ?? 0) * $1.time } / beating).rounded() : nil,
             // A longer one would tell that there was more than what shows.
             bests: run.bestEfforts().filter { $0.distance <= meters ?? 0 && !wrong.contains($0.distance) }
@@ -179,8 +179,6 @@ extension SharedOuting {
     /// The part of an outing that others may see.
     private struct Shown {
         var parts: [Stretch] = []
-        /// Only from the ground that shows. Smoothing would mix in what is next to it.
-        private(set) var climbs: [Double?] = []
         private var elevations: [Elevation?] = []
         private var places: [[RouteTrack.Place]] = []
         private(set) var walk: TrailWalk?
@@ -189,7 +187,13 @@ extension SharedOuting {
         /// A run, without the area around its start and finish.
         init?(_ recording: RunRecording, _ run: RunAnalysis, key: PrivacyKey) {
             guard let track = RouteTrack(recording, run, hidingEndsWith: key) else { return nil }
-            places = Array(track.lines.filter { ($0.last?.distance ?? 0) > ($0.first?.distance ?? 0) }.prefix(SharedOuting.mostLines))
+            places = track.lines.filter { ($0.last?.distance ?? 0) > ($0.first?.distance ?? 0) }.prefix(SharedOuting.mostLines).map { line in
+                line.map { place in
+                    var plain = place
+                    plain.distance /= run.tracks.distanceStretch
+                    return plain
+                }
+            }
             measure(places.map { .init(start: ($0[0].distance, $0[0].time), end: ($0[$0.count - 1].distance, $0[$0.count - 1].time)) }, recording, run)
             guard !parts.isEmpty else { return nil }
         }
@@ -205,14 +209,13 @@ extension SharedOuting {
                   }), walk.parts.count <= SharedOuting.mostLines else { return nil }
             // Only from what shows, or it would tell more than that.
             (self.walk, trailTime) = (walk, walk.bestTime(climb: trail.climb, descent: trail.descent))
-            measure(walk.parts.map { .init(start: ($0[0].distance, $0[0].time), end: ($0[$0.count - 1].distance, $0[$0.count - 1].time)) }, recording, run)
+            let stretch = run.tracks.distanceStretch
+            measure(walk.parts.map { .init(start: ($0[0].distance / stretch, $0[0].time), end: ($0[$0.count - 1].distance / stretch, $0[$0.count - 1].time)) }, recording, run)
         }
 
         private mutating func measure(_ shown: [Tracks.Part], _ recording: RunRecording, _ run: RunAnalysis) {
             let measured = run.tracks.measure(recording, shown)
             (parts, elevations) = (measured.map(\.stretch), measured.map(\.elevation))
-            // Too short to say anything about.
-            climbs = zip(shown, elevations).map { part, heights in heights?.climb(from: 0, to: part.length).gain ?? (part.length < 2 * Elevation.step ? 0 : nil) }
         }
 
         /// Fewer places, but at least one every 50 m, so a flyover keeps its pace.

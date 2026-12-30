@@ -12,6 +12,9 @@ struct Tracks: Sendable {
     let energySource: RunAnalysis.EnergySource?
     /// Rests during a hike, in running time. Empty for runs.
     let stops: [Span]
+    /// Without distance or GPS for minutes, so nobody knows whether it was a rest.
+    private let unknown: [Span]
+    private let activity: Activity
     private let cost: MovingCost
     private let heartRate: HeartRateTrack
     private let energy: Curve
@@ -24,17 +27,13 @@ struct Tracks: Sendable {
         let route = recording.cleanRoute(clock)
         let track = DistanceTrack(recording, route: route, clock: clock)
         let distance = track.curve
-        self.cost = cost
+        (self.cost, activity, unknown) = (cost, recording.activity, track.unknown)
         self.duration = duration
         self.distance = distance
         canPlaceDistance = track.isMeasured
         distanceStretch = track.stretch
         pauses = clock.pauses.map { (clock.active($0.start), $0.end - $0.start) }
-        let stops = recording.activity == .hike && track.isMeasured
-            ? Self.stops(in: distance, until: duration)
-                .flatMap { Coverage.cut(track.unknown, from: $0) }
-                .filter { $0.end - $0.start >= Self.shortestStop }
-            : []
+        let stops = recording.activity == .hike && track.isMeasured ? Self.stops(in: distance, until: duration, without: track.unknown) : []
         self.stops = stops
 
         heartRate = HeartRateTrack(Self.beats(of: recording, clock).map { HeartRateSample(time: $0.active, bpm: $0.bpm) }, duration: duration)
@@ -67,12 +66,12 @@ struct Tracks: Sendable {
 
     func stretch(from start: Double, to end: Double) -> Stretch {
         // Standing still after the last meter still counts as running time.
-        stretch(from: start, to: end, between: start <= 0 ? 0 : distance.position(of: start), and: end >= distance.last ? duration : distance.position(of: end), heartRate)
+        stretch(from: start, to: end, between: start <= 0 ? 0 : distance.position(of: start), and: end >= distance.last ? duration : distance.position(of: end))
     }
 
     /// A part of the way, such as a line on a map.
     struct Part: Sendable {
-        /// Meters and running seconds from the start of the run.
+        /// Running seconds from the start of the run, and plain meters. See `measure`.
         var start: (distance: Double, time: Double), end: (distance: Double, time: Double)
         var length: Double { end.distance - start.distance }
 
@@ -88,18 +87,27 @@ struct Tracks: Sendable {
 
     /// Each part by its own times, with heights from its beginning on, and as if
     /// nothing else was recorded. Smoothing would mix in what is around it, which
-    /// may be hidden. So may a stop right where it begins.
+    /// may be hidden. So may a stop right where it begins, or a part of a rest.
+    ///
+    /// The meters are plain: divided by `distanceStretch`, which comes from the
+    /// whole run.
     func measure(_ recording: RunRecording, _ parts: [Part]) -> [(stretch: Stretch, elevation: Elevation?)] {
         let clock = ActiveClock(elapsed: max(0, recording.elapsed), pauses: recording.pauses)
         let pauses = clock.pauses.map { (span: $0, active: clock.active($0.start)) }
         let route = recording.cleanRoute(clock).map { (reading: $0, time: $0.time, active: clock.active($0.time)) }
+        let distance = distanceStretch == 1 ? distance : distance.scaled(by: 1 / distanceStretch)
         let beats = Self.beats(of: recording, clock).map { (reading: HeartRateSample(time: $0.active, bpm: $0.bpm), time: $0.time, active: $0.active) }
         return parts.map { part in
-            let stretch = stretch(
-                from: part.start.distance, to: part.end.distance, between: part.start.time, and: part.end.time,
-                HeartRateTrack(part.own(beats, pauses), duration: duration)
+            let from = part.start.time, to = part.end.time, pulse = HeartRateTrack(part.own(beats, pauses), duration: duration).stats(from: from, to: to)
+            let rests = activity == .hike ? Self.stops(in: distance, from: from, until: to, without: unknown) : []
+            let elevation = Self.elevation(of: part.own(route, pauses), part, distance: distance, clock: clock, barometerAccuracy: recording.barometerAccuracy)
+            let stretch = Stretch(
+                start: part.start.distance, end: part.end.distance, time: to - from, movingTime: to - from - Coverage.overlap(rests, from: from, to: to),
+                averageHeartRate: pulse?.average, maxHeartRate: pulse?.highest,
+                // Too short to say anything about.
+                gain: elevation?.climb(from: 0, to: part.length).gain ?? (part.length < 2 * Elevation.step ? 0 : nil)
             )
-            return (stretch, Self.elevation(of: part.own(route, pauses), part, distance: distance, clock: clock, barometerAccuracy: recording.barometerAccuracy))
+            return (stretch, elevation)
         }
     }
 
@@ -111,7 +119,7 @@ struct Tracks: Sendable {
             .map { ($0.time, clock.active($0.time), $0.bpm) }
     }
 
-    private func stretch(from start: Double, to end: Double, between from: Double, and to: Double, _ heartRate: HeartRateTrack) -> Stretch {
+    private func stretch(from start: Double, to end: Double, between from: Double, and to: Double) -> Stretch {
         let climb = elevation?.climb(from: start, to: end)
         let pulse = heartRate.stats(from: from, to: to)
         return Stretch(
@@ -210,10 +218,10 @@ struct Tracks: Sendable {
     private static let shortestStop = 58.0
 
     /// Rests of a minute or more. Hikers rarely pause their watch for one.
-    private static func stops(in distance: Curve, until end: Double) -> [Span] {
+    private static func stops(in distance: Curve, from begin: Double = 0, until end: Double, without unknown: [Span]) -> [Span] {
         func moved(_ start: Double, _ end: Double) -> Double { distance.value(at: end) - distance.value(at: start) }
         var stops: [Span] = []
-        for start in stride(from: 0, to: end, by: 1) {
+        for start in stride(from: begin, to: end, by: 1) {
             let stop = min(start + 1, end)
             guard moved(start, stop) < 0.2 * (stop - start) else { continue }
             // Shuffling a step doesn't end a rest, but slow climbing isn't one.
@@ -224,6 +232,8 @@ struct Tracks: Sendable {
             }
         }
         return stops.filter { $0.end - $0.start >= shortestStop && moved($0.start, $0.end) < 0.2 * ($0.end - $0.start) }
+            .flatMap { Coverage.cut(unknown, from: $0) }
+            .filter { $0.end - $0.start >= shortestStop }
     }
 
     private static func estimatedEnergy(

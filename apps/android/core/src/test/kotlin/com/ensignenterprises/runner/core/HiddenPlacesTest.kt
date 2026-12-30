@@ -1,10 +1,12 @@
 package com.ensignenterprises.runner.core
 
 import com.ensignenterprises.runner.core.analysis.RunAnalysis
+import com.ensignenterprises.runner.core.analysis.Tracks
 import com.ensignenterprises.runner.core.friends.SharedOuting
 import com.ensignenterprises.runner.core.friends.SigningKey
 import com.ensignenterprises.runner.core.map.Place
 import com.ensignenterprises.runner.core.map.metersToLine
+import com.ensignenterprises.runner.core.recording.Activity
 import com.ensignenterprises.runner.core.recording.Measured
 import com.ensignenterprises.runner.core.recording.RoutePoint
 import com.ensignenterprises.runner.core.recording.RunRecording
@@ -190,10 +192,23 @@ class HiddenPlacesTest {
         assertTrue(sent(flat).hasMap)
         assertEquals(150.0, sent(flat).heartRate)
         assertEquals(sent(flat), sent(hill))
+        // The phone counted more meters than GPS, and only where nothing shows. Best times may be from there.
+        val more = hill.copy(totalDistance = 6120.0)
+        assertEquals(sent(flat).copy(bests = emptyList()), sent(more).copy(bests = emptyList()))
         // A hill that shows still counts.
         val middle = (from + to) / 2
         val real = flat.copy(route = flat.route.map { it.copy(altitude = it.altitude + 0.05 * 3 * (it.time - middle + 200).coerceIn(0.0, 200.0)) })
         assertEquals(30.0, assertNotNull(sent(real).climb), 3.0)
+    }
+
+    /** Half of a rest is hidden, and the other half is too short to be one. */
+    @Test
+    fun `a rest counts only as far as it shows`() {
+        val hike = SyntheticRun(listOf(Leg(900.0, 0.0, 1.5), Leg(900.0, 0.0, 1.5)), Activity.HIKE, restAfterLeg = mapOf(0 to 80.0)).recording()
+        val tracks = RunAnalysis(hike).tracks
+        fun moving(from: Double) = tracks.measure(hike, listOf(Tracks.Part(tracks.distance.value(from), 1800.0, from, 1280.0))).single().stretch.let { it.time - it.movingTime }
+        assertEquals(80.0, moving(300.0), 3.0)
+        assertEquals(0.0, moving(640.0))
     }
 
     /** A red light at every corner. */

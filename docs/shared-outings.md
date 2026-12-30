@@ -40,7 +40,8 @@ the phone, under every id that the run has or had, and only forgets it when the
 share sheet says that nothing was sent. Android doesn't say that, so there a run counts
 as sent once its share sheet opens.
 
-Heights, climb and heart rate of a line come only from readings on that line. Only the
+Distance, rests, heights, climb and heart rate of a line come only from readings on that
+line. Only the
 barometer's starting height uses the whole run: it is the usual difference to the GPS, so
 it has the error of the GPS in it and nothing about the ground.
 
