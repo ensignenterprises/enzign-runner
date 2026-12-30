@@ -5,7 +5,7 @@ trail-maps workflow runs it when a hike or these tools change.
 
     tools/trails/publish.py
 
-Afterwards, --copies keeps what they were made from in the release
+Before that, --copies keeps what they were made from in the release
 "trail-sources", for when the host of the map data is away.
 """
 import argparse
