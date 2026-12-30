@@ -423,10 +423,14 @@ class Downloading(unittest.TestCase):
         with self.assertRaises(urllib.error.URLError):
             build.patiently(away, "https://x.org/a")
         self.assertEqual(away.call_count, len(build.WAITS) + 1)
+        words = "TURNED AWAY"
+        self.assertEqual(self.errors.getvalue().count(words), 1)
+        self.assertIn(words, (build.ROOT / ".github/workflows/trail-maps-again.yml").read_text())
         gone = unittest.mock.Mock(side_effect=urllib.error.HTTPError("", 404, "gone", {}, None))
         with self.assertRaises(urllib.error.HTTPError):
             build.patiently(gone, "https://x.org/a")
         self.assertEqual(gone.call_count, 1)
+        self.assertEqual(self.errors.getvalue().count(words), 1)
 
     def test_a_map_that_is_gone_stops_at_once(self):
         failed = subprocess.CalledProcessError(1, "pmtiles")

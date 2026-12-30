@@ -89,5 +89,7 @@ build to a wider track is done in Play Console.
 
 Merging a change to a hike or the trail tools runs the `trail-maps` workflow. It makes
 every published state again and puts it in the release, without an app update. People get
-it when they refresh the state in the app. Run it by hand for newer trails, or with a
-state's path on download.geofabrik.de, such as `north-america/us/idaho`, to add one.
+it when they refresh the state in the app. If the host of the map data turns GitHub's
+computer away, `trail-maps-again` starts it again on another one. Run it by hand for
+newer trails, or with a state's path on download.geofabrik.de, such as
+`north-america/us/idaho`, to add one.
