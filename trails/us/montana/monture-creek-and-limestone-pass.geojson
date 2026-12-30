@@ -1,0 +1,13 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Monture Creek and Limestone Pass"
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-113.14509, 47.12634],
+      [-113.11993, 47.27778]
+    ]
+  }
+}

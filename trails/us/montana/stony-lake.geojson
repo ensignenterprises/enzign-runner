@@ -1,0 +1,13 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Stony Lake"
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-113.68028, 46.29428],
+      [-113.74447, 46.2767]
+    ]
+  }
+}

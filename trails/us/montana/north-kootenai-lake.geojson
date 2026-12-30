@@ -1,0 +1,13 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "North Kootenai Lake"
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-114.15092, 46.53792],
+      [-114.32357, 46.55714]
+    ]
+  }
+}

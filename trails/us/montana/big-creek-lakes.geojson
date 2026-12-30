@@ -1,0 +1,13 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Big Creek Lakes"
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-114.21307, 46.46512],
+      [-114.35229, 46.49412]
+    ]
+  }
+}

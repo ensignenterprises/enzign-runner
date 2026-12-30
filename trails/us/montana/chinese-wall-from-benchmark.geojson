@@ -1,0 +1,15 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Chinese Wall from Benchmark",
+    "notes": "Far from any road, and grizzly bears are common."
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-112.88867, 47.50299],
+      [-113.08067, 47.64728],
+      [-113.12467, 47.66312]
+    ]
+  }
+}

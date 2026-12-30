@@ -1,0 +1,13 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Moon Lake in the Spanish Peaks"
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-111.20394, 45.29891],
+      [-111.27287, 45.3249]
+    ]
+  }
+}

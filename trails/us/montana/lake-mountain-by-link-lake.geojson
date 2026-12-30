@@ -1,0 +1,13 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Lake Mountain by Link Lake"
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-114.59128, 48.76125],
+      [-114.59088, 48.77773]
+    ]
+  }
+}

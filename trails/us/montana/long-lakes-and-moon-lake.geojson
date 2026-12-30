@@ -1,0 +1,15 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Long Lakes and Moon Lake",
+    "notes": "On the Flathead Reservation, where visitors need a tribal permit."
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-113.98855, 47.42557],
+      [-113.90934, 47.42519],
+      [-113.90821, 47.43008]
+    ]
+  }
+}

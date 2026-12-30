@@ -1,0 +1,14 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Ward Mountain",
+    "notes": "Climbs almost 5,000 ft, with little water."
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-114.22181, 46.1911],
+      [-114.2857, 46.16912]
+    ]
+  }
+}

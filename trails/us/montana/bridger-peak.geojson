@@ -1,0 +1,13 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Bridger Peak"
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-110.92982, 45.81677],
+      [-110.93849, 45.77934]
+    ]
+  }
+}

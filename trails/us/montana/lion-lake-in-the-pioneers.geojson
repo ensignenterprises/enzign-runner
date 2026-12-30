@@ -1,0 +1,13 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Lion Lake in the Pioneers"
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-112.94328, 45.62604],
+      [-112.98465, 45.57492]
+    ]
+  }
+}

@@ -1,0 +1,13 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Lake of the Isle"
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-113.21115, 46.13295],
+      [-113.18896, 46.07214]
+    ]
+  }
+}

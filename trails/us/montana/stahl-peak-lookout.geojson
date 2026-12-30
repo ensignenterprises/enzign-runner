@@ -1,0 +1,13 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Stahl Peak Lookout"
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-114.87663, 48.93654],
+      [-114.84682, 48.92131]
+    ]
+  }
+}

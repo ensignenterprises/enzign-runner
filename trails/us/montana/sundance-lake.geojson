@@ -1,0 +1,13 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Sundance Lake"
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-109.49592, 45.16865],
+      [-109.57846, 45.11084]
+    ]
+  }
+}

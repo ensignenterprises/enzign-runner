@@ -1,0 +1,15 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Mount Aeneas and Picnic Lakes Loop"
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-113.9481, 48.16104],
+      [-113.9195, 48.14836],
+      [-113.9286, 48.15598],
+      [-113.9481, 48.16104]
+    ]
+  }
+}

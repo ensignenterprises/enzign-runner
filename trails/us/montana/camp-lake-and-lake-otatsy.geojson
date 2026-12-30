@@ -1,0 +1,14 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Camp Lake and Lake Otatsy"
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-112.9682, 47.12005],
+      [-113.03214, 47.17388],
+      [-113.03621, 47.18014]
+    ]
+  }
+}

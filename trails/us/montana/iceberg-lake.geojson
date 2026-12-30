@@ -1,0 +1,14 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Iceberg Lake",
+    "notes": "Grizzly bears are common here, and the park sometimes closes the trail for them. Ice can float on the lake well into summer."
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-113.67931, 48.79974],
+      [-113.74219, 48.8156]
+    ]
+  }
+}

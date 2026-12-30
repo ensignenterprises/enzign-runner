@@ -1,0 +1,13 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Huntsberger Lake"
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-114.67435, 48.82882],
+      [-114.67162, 48.81021]
+    ]
+  }
+}

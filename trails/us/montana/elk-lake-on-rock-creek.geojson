@@ -1,0 +1,13 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Elk Lake on Rock Creek"
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-114.24792, 46.06608],
+      [-114.44097, 46.05113]
+    ]
+  }
+}

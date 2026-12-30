@@ -1,0 +1,14 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Shelf Lake by Specimen Creek",
+    "notes": "In Yellowstone, where grizzly bears are common."
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-111.08073, 45.01264],
+      [-111.01431, 45.09129]
+    ]
+  }
+}

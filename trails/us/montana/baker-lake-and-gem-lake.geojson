@@ -1,0 +1,14 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Baker Lake and Gem Lake"
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-114.242, 45.89502],
+      [-114.26184, 45.89188],
+      [-114.27747, 45.8935]
+    ]
+  }
+}

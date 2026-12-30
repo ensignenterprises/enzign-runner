@@ -1,0 +1,13 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Crystal Lake near De Borgia"
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-115.40554, 47.31494],
+      [-115.41967, 47.29834]
+    ]
+  }
+}

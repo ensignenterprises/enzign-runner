@@ -1,0 +1,16 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Sundance Pass from Lake Fork to West Fork",
+    "notes": "Snow can block the pass until about mid-July. The two ends are far apart by road."
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-109.41137, 45.07902],
+      [-109.54178, 45.09685],
+      [-109.56913, 45.10355],
+      [-109.49592, 45.16865]
+    ]
+  }
+}

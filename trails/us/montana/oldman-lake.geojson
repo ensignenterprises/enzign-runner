@@ -1,0 +1,13 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Oldman Lake"
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-113.36554, 48.49209],
+      [-113.45733, 48.51203]
+    ]
+  }
+}

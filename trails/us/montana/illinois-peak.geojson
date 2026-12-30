@@ -1,0 +1,13 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Illinois Peak"
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-115.02284, 47.03024],
+      [-115.07173, 47.0263]
+    ]
+  }
+}

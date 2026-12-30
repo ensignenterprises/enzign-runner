@@ -1,0 +1,13 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Boulder Lakes in the Flint Creek Range"
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-113.11578, 46.37841],
+      [-113.12648, 46.34951]
+    ]
+  }
+}

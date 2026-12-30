@@ -1,0 +1,14 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "University Mountain over Mount Sentinel"
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-113.98041, 46.86212],
+      [-113.96328, 46.8522],
+      [-113.92915, 46.85303]
+    ]
+  }
+}

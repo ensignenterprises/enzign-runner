@@ -1,0 +1,13 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Hollowtop Lake"
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-111.92221, 45.63909],
+      [-111.9804, 45.60265]
+    ]
+  }
+}

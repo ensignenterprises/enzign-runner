@@ -1,0 +1,13 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Upper Seymour Lake"
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-113.18298, 45.99108],
+      [-113.26594, 46.0363]
+    ]
+  }
+}

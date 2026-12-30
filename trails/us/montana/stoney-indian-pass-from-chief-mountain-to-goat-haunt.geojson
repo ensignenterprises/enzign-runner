@@ -1,0 +1,17 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Stoney Indian Pass from Chief Mountain to Goat Haunt",
+    "notes": "Goat Haunt has no road. Leave by the boat to Waterton in Canada, if it runs, or on foot, and carry a passport. Camping needs a permit."
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-113.65968, 48.99591],
+      [-113.74553, 48.92744],
+      [-113.77739, 48.91508],
+      [-113.86513, 48.88173],
+      [-113.88834, 48.95934]
+    ]
+  }
+}

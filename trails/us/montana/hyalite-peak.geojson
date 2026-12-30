@@ -1,0 +1,15 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Hyalite Peak",
+    "notes": "Snow stays in the high basin well into July."
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-110.96232, 45.44745],
+      [-110.95244, 45.39173],
+      [-110.9611, 45.38105]
+    ]
+  }
+}

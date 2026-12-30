@@ -1,0 +1,13 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Star Falls on the East Fork Bitterroot"
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-113.704, 45.9078],
+      [-113.59798, 45.91193]
+    ]
+  }
+}

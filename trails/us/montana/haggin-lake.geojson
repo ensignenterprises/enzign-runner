@@ -1,0 +1,13 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Haggin Lake"
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-113.04641, 46.15453],
+      [-113.09165, 46.10412]
+    ]
+  }
+}

@@ -1,0 +1,13 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Mount Thompson-Seton"
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-114.59936, 48.85957],
+      [-114.65119, 48.87013]
+    ]
+  }
+}

@@ -1,0 +1,14 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Kootenai Lakes from Goat Haunt",
+    "notes": "Goat Haunt has no road and is reached by boat or on foot."
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-113.88834, 48.95934],
+      [-113.90193, 48.9266]
+    ]
+  }
+}

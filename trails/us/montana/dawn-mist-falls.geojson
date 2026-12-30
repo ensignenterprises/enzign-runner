@@ -1,0 +1,13 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Dawn Mist Falls"
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-113.65968, 48.99591],
+      [-113.7222, 48.90837]
+    ]
+  }
+}

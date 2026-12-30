@@ -1,0 +1,13 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "French Lake"
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-114.97833, 46.98352],
+      [-114.93902, 46.96518]
+    ]
+  }
+}

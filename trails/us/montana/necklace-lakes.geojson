@@ -1,0 +1,13 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Necklace Lakes"
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-113.60246, 47.45203],
+      [-113.55448, 47.47956]
+    ]
+  }
+}

@@ -1,0 +1,13 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Livingston Peak"
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-110.49641, 45.5932],
+      [-110.45932, 45.58974]
+    ]
+  }
+}

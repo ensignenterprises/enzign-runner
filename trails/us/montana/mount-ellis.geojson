@@ -1,0 +1,13 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Mount Ellis"
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-110.92421, 45.60901],
+      [-110.95607, 45.5777]
+    ]
+  }
+}

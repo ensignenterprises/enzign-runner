@@ -1,0 +1,13 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Bryan Lake"
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-114.25286, 46.37981],
+      [-114.37714, 46.41795]
+    ]
+  }
+}

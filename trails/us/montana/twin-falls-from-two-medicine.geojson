@@ -1,0 +1,13 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Twin Falls from Two Medicine"
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-113.36554, 48.49209],
+      [-113.42809, 48.47816]
+    ]
+  }
+}

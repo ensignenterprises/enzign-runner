@@ -1,0 +1,13 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Sawtooth Lake in the Pioneers"
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-113.08455, 45.42477],
+      [-113.03418, 45.43404]
+    ]
+  }
+}

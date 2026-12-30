@@ -1,0 +1,13 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Buck Lake in the Cabinets"
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-115.47978, 47.95987],
+      [-115.57261, 48.00721]
+    ]
+  }
+}

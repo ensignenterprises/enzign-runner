@@ -1,0 +1,13 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Widewater Lake"
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-109.86837, 45.01773],
+      [-109.77968, 45.009]
+    ]
+  }
+}

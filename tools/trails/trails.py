@@ -96,10 +96,14 @@ def read_towns(lines):
 def is_open(tags):
     """Whether people may walk there. Unmarked paths count as open, as on
     other hiking maps."""
-    foot = tags.get("foot")
+    foot, access = tags.get("foot"), tags.get("access")
     if foot in CLOSED:
         return False
-    return foot in OPEN or (tags.get("access") not in CLOSED and tags.get("motorroad") != "yes")
+    # Some trails into a wilderness ask hikers for a permit. Anything else with
+    # one can be a base, a ranch or a path for motorcycles.
+    if access == "permit" and tags.get("motor_vehicle") == "no" and tags.get("highway") == "path" and ENDS_AS_TRAIL.search(tags.get("name", "")):
+        access = None
+    return foot in OPEN or (access not in CLOSED and tags.get("motorroad") != "yes")
 
 
 def is_ski_run(tags):

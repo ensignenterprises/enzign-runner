@@ -1,0 +1,13 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Glacier Lake in the Beartooths"
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-109.51374, 45.00302],
+      [-109.53252, 45.00484]
+    ]
+  }
+}

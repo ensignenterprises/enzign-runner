@@ -1,0 +1,13 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Upper Cold Lake"
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-113.85572, 47.56024],
+      [-113.89782, 47.55941]
+    ]
+  }
+}

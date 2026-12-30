@@ -1,0 +1,13 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Grayling Lake"
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-112.94328, 45.62604],
+      [-112.98222, 45.58047]
+    ]
+  }
+}

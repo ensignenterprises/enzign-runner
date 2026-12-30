@@ -1,0 +1,13 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Fuse Lake"
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-113.72962, 46.22641],
+      [-113.72162, 46.24824]
+    ]
+  }
+}

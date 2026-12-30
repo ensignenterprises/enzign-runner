@@ -1,0 +1,13 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "No Name Lake"
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-113.36554, 48.49209],
+      [-113.44586, 48.48016]
+    ]
+  }
+}

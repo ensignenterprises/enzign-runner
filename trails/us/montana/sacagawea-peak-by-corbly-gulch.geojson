@@ -1,0 +1,13 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Sacagawea Peak by Corbly Gulch"
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-111.01591, 45.86888],
+      [-110.96877, 45.89581]
+    ]
+  }
+}

@@ -1,0 +1,13 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Turquoise Lake"
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-113.79313, 47.38162],
+      [-113.84652, 47.35562]
+    ]
+  }
+}

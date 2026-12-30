@@ -1,0 +1,16 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Mokowanis Lake from Chief Mountain",
+    "notes": "Camping needs a permit."
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-113.65968, 48.99591],
+      [-113.74553, 48.92744],
+      [-113.77739, 48.91508],
+      [-113.81262, 48.8794]
+    ]
+  }
+}

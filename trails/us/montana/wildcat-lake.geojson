@@ -1,0 +1,14 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Wildcat Lake"
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-113.9481, 48.16104],
+      [-113.93549, 48.17783],
+      [-113.94857, 48.19587]
+    ]
+  }
+}

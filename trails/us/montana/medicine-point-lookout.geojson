@@ -1,0 +1,13 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Medicine Point Lookout"
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-114.08605, 45.83117],
+      [-114.11011, 45.80687]
+    ]
+  }
+}

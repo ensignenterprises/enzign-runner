@@ -1,0 +1,13 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Horseshoe Lake on the Lake Plateau"
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-110.24023, 45.29524],
+      [-110.18418, 45.26822]
+    ]
+  }
+}

@@ -1,0 +1,14 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Ashley Lakes",
+    "notes": "On the Flathead Reservation, where visitors need a tribal permit. Land around McDonald Peak is closed every summer for grizzly bears, so ask the tribes first."
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-114.02366, 47.3845],
+      [-113.96967, 47.37705]
+    ]
+  }
+}

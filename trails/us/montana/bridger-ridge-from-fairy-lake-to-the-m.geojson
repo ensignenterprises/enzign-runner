@@ -1,0 +1,18 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Bridger Ridge from Fairy Lake to the M",
+    "notes": "The whole ridge, with loose rock, no water and little shelter from storms. The two ends are far apart by road."
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-110.96056, 45.90679],
+      [-110.96877, 45.89581],
+      [-110.94957, 45.85131],
+      [-110.93661, 45.79347],
+      [-110.94375, 45.76739],
+      [-110.97708, 45.70996]
+    ]
+  }
+}

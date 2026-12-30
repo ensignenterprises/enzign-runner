@@ -1,0 +1,13 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Highwood Baldy"
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-110.66941, 47.40506],
+      [-110.631, 47.44244]
+    ]
+  }
+}

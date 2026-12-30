@@ -1,0 +1,13 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Trask Lakes"
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-113.03656, 46.30018],
+      [-113.04372, 46.3535]
+    ]
+  }
+}

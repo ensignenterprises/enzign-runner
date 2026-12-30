@@ -1,0 +1,13 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Logging Lake"
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-114.19339, 48.69923],
+      [-114.12475, 48.74323]
+    ]
+  }
+}

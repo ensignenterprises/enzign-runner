@@ -1,0 +1,13 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Lake Solitude near Jack Creek"
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-111.48969, 45.35867],
+      [-111.44506, 45.37681]
+    ]
+  }
+}

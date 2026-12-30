@@ -1,0 +1,13 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "September Morn Lake"
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-109.41137, 45.07902],
+      [-109.54178, 45.09685]
+    ]
+  }
+}

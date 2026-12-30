@@ -1,0 +1,13 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Sioux Charley Lake"
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-109.90307, 45.35065],
+      [-109.93533, 45.32909]
+    ]
+  }
+}

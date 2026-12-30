@@ -1,0 +1,13 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Meadow Creek Gorge to Big Salmon Lake"
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-113.4197, 47.83238],
+      [-113.36396, 47.62052]
+    ]
+  }
+}

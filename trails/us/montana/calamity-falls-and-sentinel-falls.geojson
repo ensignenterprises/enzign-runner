@@ -1,0 +1,14 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Calamity Falls and Sentinel Falls"
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-109.49592, 45.16865],
+      [-109.52137, 45.16202],
+      [-109.52865, 45.15651]
+    ]
+  }
+}

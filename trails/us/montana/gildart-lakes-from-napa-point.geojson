@@ -1,0 +1,13 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Gildart Lakes from Napa Point"
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-113.73361, 47.78632],
+      [-113.67075, 47.83174]
+    ]
+  }
+}

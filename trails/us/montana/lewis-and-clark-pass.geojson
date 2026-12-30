@@ -1,0 +1,13 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Lewis and Clark Pass"
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-112.4574, 47.13843],
+      [-112.42887, 47.14272]
+    ]
+  }
+}

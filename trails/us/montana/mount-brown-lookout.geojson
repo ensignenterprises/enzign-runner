@@ -1,0 +1,14 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Mount Brown Lookout",
+    "notes": "One of the steepest trails in the park, with no water."
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-113.87557, 48.61679],
+      [-113.83379, 48.62884]
+    ]
+  }
+}

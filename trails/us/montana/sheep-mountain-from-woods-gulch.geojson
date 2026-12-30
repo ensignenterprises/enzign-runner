@@ -1,0 +1,13 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Sheep Mountain from Woods Gulch"
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-113.94818, 46.92028],
+      [-113.80686, 46.94771]
+    ]
+  }
+}

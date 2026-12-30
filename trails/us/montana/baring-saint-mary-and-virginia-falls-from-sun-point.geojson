@@ -1,0 +1,15 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Baring, Saint Mary and Virginia Falls from Sun Point"
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-113.57949, 48.67602],
+      [-113.59363, 48.67685],
+      [-113.61502, 48.66791],
+      [-113.61331, 48.66068]
+    ]
+  }
+}

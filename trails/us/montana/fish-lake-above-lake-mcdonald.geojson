@@ -1,0 +1,13 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Fish Lake above Lake McDonald"
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-113.87557, 48.61679],
+      [-113.85976, 48.60208]
+    ]
+  }
+}

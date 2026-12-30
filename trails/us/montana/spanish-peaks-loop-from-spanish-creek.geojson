@@ -1,0 +1,18 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Spanish Peaks Loop from Spanish Creek",
+    "notes": "Two to three days. Snow stays on the high parts well into July."
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-111.37724, 45.44733],
+      [-111.39745, 45.3749],
+      [-111.41971, 45.39043],
+      [-111.42127, 45.36248],
+      [-111.46466, 45.39354],
+      [-111.37724, 45.44733]
+    ]
+  }
+}

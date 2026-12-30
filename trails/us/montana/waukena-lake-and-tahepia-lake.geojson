@@ -1,0 +1,14 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Waukena Lake and Tahepia Lake"
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-112.86594, 45.53292],
+      [-112.95068, 45.55302],
+      [-112.97496, 45.55324]
+    ]
+  }
+}

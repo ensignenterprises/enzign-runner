@@ -1,0 +1,13 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "McKinley Lake in the Rattlesnake"
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-113.99076, 46.95492],
+      [-113.92098, 47.01884]
+    ]
+  }
+}

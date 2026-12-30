@@ -1,0 +1,13 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Elk Lake in the Great Bear"
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-113.46297, 48.25297],
+      [-113.47622, 48.19687]
+    ]
+  }
+}

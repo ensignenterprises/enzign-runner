@@ -1,0 +1,14 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Eagle Pass in the Missions",
+    "notes": "On the Flathead Reservation, where visitors need a tribal permit."
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-114.01527, 47.45393],
+      [-113.94538, 47.44236]
+    ]
+  }
+}

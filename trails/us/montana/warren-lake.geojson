@@ -1,0 +1,14 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Warren Lake"
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-113.52842, 45.99746],
+      [-113.49229, 45.96299],
+      [-113.41618, 45.97478]
+    ]
+  }
+}

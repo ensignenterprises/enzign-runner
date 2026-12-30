@@ -1,0 +1,13 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Trespass Creek and Campfire Lake"
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-110.42042, 46.01434],
+      [-110.39581, 46.0703]
+    ]
+  }
+}

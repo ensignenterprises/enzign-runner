@@ -1,0 +1,14 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Continental Divide Trail from Homestake Pass to Pipestone Pass"
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-112.42185, 45.9196],
+      [-112.40794, 45.88577],
+      [-112.43929, 45.85664]
+    ]
+  }
+}

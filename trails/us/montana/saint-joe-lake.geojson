@@ -1,0 +1,13 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Saint Joe Lake"
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-115.02284, 47.03024],
+      [-115.08247, 47.01901]
+    ]
+  }
+}

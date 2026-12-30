@@ -1,0 +1,15 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Mount Helena Ridge"
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-112.12037, 46.54262],
+      [-112.12057, 46.55616],
+      [-112.09889, 46.57419],
+      [-112.06548, 46.58798]
+    ]
+  }
+}

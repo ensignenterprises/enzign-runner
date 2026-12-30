@@ -1,0 +1,14 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Crater Lake by Crater Notch"
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-113.97349, 48.13933],
+      [-113.92059, 48.13081],
+      [-113.89991, 48.1197]
+    ]
+  }
+}

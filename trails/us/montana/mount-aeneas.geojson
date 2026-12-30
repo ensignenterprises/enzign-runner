@@ -1,0 +1,13 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Mount Aeneas"
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-113.9481, 48.16104],
+      [-113.9195, 48.14836]
+    ]
+  }
+}

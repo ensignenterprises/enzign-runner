@@ -1,0 +1,14 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Lower Aero Lake"
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-109.91103, 45.04644],
+      [-109.89271, 45.06562],
+      [-109.86986, 45.10578]
+    ]
+  }
+}

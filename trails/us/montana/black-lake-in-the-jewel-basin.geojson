@@ -1,0 +1,14 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Black Lake in the Jewel Basin"
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-113.9481, 48.16104],
+      [-113.93032, 48.15762],
+      [-113.92154, 48.1647]
+    ]
+  }
+}

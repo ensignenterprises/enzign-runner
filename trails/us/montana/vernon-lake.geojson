@@ -1,0 +1,13 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Vernon Lake"
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-109.86837, 45.01773],
+      [-109.83351, 45.01076]
+    ]
+  }
+}

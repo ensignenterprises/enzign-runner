@@ -1,0 +1,13 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Hope Lake from Mussigbrod Lake"
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-113.6106, 45.79134],
+      [-113.6016, 45.85678]
+    ]
+  }
+}

@@ -1,0 +1,13 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Stuart Peak"
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-113.96156, 46.92497],
+      [-113.92031, 47.00647]
+    ]
+  }
+}

@@ -1,0 +1,13 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Saddle Peak by Middle Cottonwood"
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-110.98832, 45.76487],
+      [-110.93661, 45.79347]
+    ]
+  }
+}

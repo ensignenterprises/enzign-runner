@@ -1,0 +1,13 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Ajax Lake"
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-113.62151, 45.384],
+      [-113.72477, 45.33075]
+    ]
+  }
+}

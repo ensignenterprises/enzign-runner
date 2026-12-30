@@ -1,0 +1,13 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "North Fork Blackfoot Falls"
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-112.96644, 47.11895],
+      [-112.89587, 47.19418]
+    ]
+  }
+}

@@ -1,0 +1,13 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Targhee Pass to Lionhead"
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-111.27583, 44.67504],
+      [-111.32439, 44.72821]
+    ]
+  }
+}

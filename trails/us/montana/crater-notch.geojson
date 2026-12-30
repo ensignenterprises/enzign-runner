@@ -1,0 +1,13 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Crater Notch"
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-113.97349, 48.13933],
+      [-113.92059, 48.13081]
+    ]
+  }
+}

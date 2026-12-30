@@ -1,0 +1,13 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Morning Eagle Falls"
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-113.65601, 48.79494],
+      [-113.69618, 48.73698]
+    ]
+  }
+}

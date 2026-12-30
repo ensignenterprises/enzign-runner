@@ -1,0 +1,13 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Crystal Cascades"
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-109.50902, 46.79412],
+      [-109.48134, 46.78711]
+    ]
+  }
+}

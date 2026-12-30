@@ -1,0 +1,13 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Smith Creek Pass"
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-113.66751, 47.55328],
+      [-113.62453, 47.58407]
+    ]
+  }
+}

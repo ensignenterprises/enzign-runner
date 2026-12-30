@@ -1,0 +1,13 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Barker Lakes"
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-113.11488, 46.1614],
+      [-113.1228, 46.10508]
+    ]
+  }
+}

@@ -1,0 +1,14 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Rock Island Lake"
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-109.86837, 45.01773],
+      [-109.84721, 45.02472],
+      [-109.81352, 45.02006]
+    ]
+  }
+}

@@ -1,0 +1,14 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Glacier View Mountain",
+    "notes": "Short and very steep, with no water."
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-114.14125, 48.62162],
+      [-114.1766, 48.62571]
+    ]
+  }
+}

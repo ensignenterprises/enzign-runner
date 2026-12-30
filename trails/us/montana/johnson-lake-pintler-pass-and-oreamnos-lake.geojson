@@ -1,0 +1,15 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Johnson Lake, Pintler Pass and Oreamnos Lake"
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-113.52842, 45.99746],
+      [-113.49229, 45.96299],
+      [-113.48522, 45.94208],
+      [-113.50394, 45.94177]
+    ]
+  }
+}

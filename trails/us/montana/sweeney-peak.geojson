@@ -1,0 +1,13 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Sweeney Peak"
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-114.14851, 46.62236],
+      [-114.2214, 46.6481]
+    ]
+  }
+}

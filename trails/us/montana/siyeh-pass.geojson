@@ -1,0 +1,13 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Siyeh Pass"
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-113.66747, 48.70152],
+      [-113.62527, 48.71645]
+    ]
+  }
+}

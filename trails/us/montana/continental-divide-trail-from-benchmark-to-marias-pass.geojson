@@ -1,0 +1,21 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Continental Divide Trail from Benchmark to Marias Pass",
+    "notes": "Through the whole Bob Marshall, below the Chinese Wall. A week or more, far from any road. Snow stays on the passes well into July."
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-112.88867, 47.50299],
+      [-113.08067, 47.64728],
+      [-113.12467, 47.66312],
+      [-113.1613, 47.73088],
+      [-113.11982, 47.74134],
+      [-113.0999, 47.91062],
+      [-112.98064, 47.95508],
+      [-113.03725, 48.13058],
+      [-113.35372, 48.31938]
+    ]
+  }
+}

@@ -1,0 +1,15 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Fossil Lake from the Clarks Fork",
+    "notes": "Snow stays on the high plateau into July."
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-109.86837, 45.01773],
+      [-109.78944, 45.05891],
+      [-109.79418, 45.09401]
+    ]
+  }
+}

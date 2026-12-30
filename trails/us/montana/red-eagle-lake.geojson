@@ -1,0 +1,13 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Red Eagle Lake"
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-113.43771, 48.73838],
+      [-113.50169, 48.65501]
+    ]
+  }
+}

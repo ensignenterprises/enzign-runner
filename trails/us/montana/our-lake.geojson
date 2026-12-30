@@ -1,0 +1,13 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Our Lake"
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-112.78245, 47.84753],
+      [-112.80848, 47.83613]
+    ]
+  }
+}

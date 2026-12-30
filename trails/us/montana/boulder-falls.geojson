@@ -1,0 +1,13 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Boulder Falls"
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-114.25273, 45.82951],
+      [-114.30772, 45.85974]
+    ]
+  }
+}

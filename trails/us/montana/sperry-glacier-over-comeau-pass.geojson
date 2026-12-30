@@ -1,0 +1,14 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Sperry Glacier over Comeau Pass",
+    "notes": "The last stairs to the pass are cut into the cliff and can be full of snow into July."
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-113.87557, 48.61679],
+      [-113.77365, 48.62094]
+    ]
+  }
+}

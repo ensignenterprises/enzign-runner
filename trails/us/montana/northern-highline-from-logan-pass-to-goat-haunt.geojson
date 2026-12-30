@@ -1,0 +1,16 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Northern Highline from Logan Pass to Goat Haunt",
+    "notes": "Steep snow at Ahern Drift can stop you into July or later. Goat Haunt has no road. Leave by the boat to Waterton in Canada, if it runs, or on foot, and carry a passport."
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-113.71813, 48.6966],
+      [-113.778, 48.77167],
+      [-113.86139, 48.85266],
+      [-113.88834, 48.95934]
+    ]
+  }
+}

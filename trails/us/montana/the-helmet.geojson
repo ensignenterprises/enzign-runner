@@ -1,0 +1,14 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "The Helmet",
+    "notes": "The last bit to the top is a scramble."
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-111.55359, 45.15677],
+      [-111.49906, 45.16602]
+    ]
+  }
+}

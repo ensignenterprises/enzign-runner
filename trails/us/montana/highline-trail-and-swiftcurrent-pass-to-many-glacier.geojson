@@ -1,0 +1,15 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Highline Trail and Swiftcurrent Pass to Many Glacier",
+    "notes": "The two ends are far apart by road."
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-113.71813, 48.6966],
+      [-113.76433, 48.77834],
+      [-113.67864, 48.79766]
+    ]
+  }
+}

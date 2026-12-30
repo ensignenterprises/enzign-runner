@@ -1,0 +1,14 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Lost Lake and Black Canyon Lake"
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-109.41137, 45.07902],
+      [-109.50302, 45.08078],
+      [-109.52886, 45.07506]
+    ]
+  }
+}

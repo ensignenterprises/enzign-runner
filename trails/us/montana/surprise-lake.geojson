@@ -1,0 +1,13 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Surprise Lake"
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-113.72942, 45.80476],
+      [-113.70216, 45.83444]
+    ]
+  }
+}

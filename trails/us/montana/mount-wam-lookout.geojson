@@ -1,0 +1,13 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Mount Wam Lookout"
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-114.7608, 48.94834],
+      [-114.81106, 48.95528]
+    ]
+  }
+}

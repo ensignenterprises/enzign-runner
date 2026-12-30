@@ -1,0 +1,13 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Blue Mountain Lookout"
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-114.0879, 46.82678],
+      [-114.18627, 46.81587]
+    ]
+  }
+}

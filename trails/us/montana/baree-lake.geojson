@@ -1,0 +1,13 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Baree Lake"
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-115.49157, 47.95197],
+      [-115.53893, 47.96036]
+    ]
+  }
+}

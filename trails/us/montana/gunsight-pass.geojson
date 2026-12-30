@@ -1,0 +1,14 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Gunsight Pass",
+    "notes": "Steep snow can cross the trail below the pass into July."
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-113.65224, 48.67743],
+      [-113.74392, 48.60629]
+    ]
+  }
+}

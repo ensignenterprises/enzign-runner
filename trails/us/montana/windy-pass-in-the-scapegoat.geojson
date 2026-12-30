@@ -1,0 +1,13 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Windy Pass in the Scapegoat"
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-112.94635, 47.06953],
+      [-112.90111, 47.1263]
+    ]
+  }
+}

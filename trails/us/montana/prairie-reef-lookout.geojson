@@ -1,0 +1,13 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Prairie Reef Lookout"
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-112.88867, 47.50299],
+      [-113.01535, 47.59438]
+    ]
+  }
+}

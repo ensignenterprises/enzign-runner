@@ -1,0 +1,13 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Muskrat Pass by North Fork Birch Creek"
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-112.90315, 48.16088],
+      [-113.07572, 48.1445]
+    ]
+  }
+}

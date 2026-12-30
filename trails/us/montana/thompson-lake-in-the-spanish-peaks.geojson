@@ -1,0 +1,13 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Thompson Lake in the Spanish Peaks"
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-111.33744, 45.29227],
+      [-111.37401, 45.37362]
+    ]
+  }
+}

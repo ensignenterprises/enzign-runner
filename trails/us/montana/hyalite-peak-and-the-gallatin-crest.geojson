@@ -1,0 +1,16 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Hyalite Peak and the Gallatin Crest",
+    "notes": "Two days or more high on the ridge, with little water and no shelter from storms. The two ends are far apart by road."
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-110.96232, 45.44745],
+      [-110.9611, 45.38105],
+      [-111.09972, 45.25678],
+      [-111.12776, 45.25815]
+    ]
+  }
+}

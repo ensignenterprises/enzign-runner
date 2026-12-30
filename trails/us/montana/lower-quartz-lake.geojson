@@ -1,0 +1,13 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Lower Quartz Lake"
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-114.20023, 48.82904],
+      [-114.17294, 48.79819]
+    ]
+  }
+}

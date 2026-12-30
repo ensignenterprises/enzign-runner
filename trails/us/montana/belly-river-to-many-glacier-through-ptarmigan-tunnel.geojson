@@ -1,0 +1,16 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Belly River to Many Glacier through Ptarmigan Tunnel",
+    "notes": "Only while the doors of Ptarmigan Tunnel are open, usually from about mid-July to late September."
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-113.65968, 48.99591],
+      [-113.72458, 48.89141],
+      [-113.70773, 48.84962],
+      [-113.67931, 48.79974]
+    ]
+  }
+}

@@ -1,0 +1,14 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Heart Lake, Webb Lake and Parker Lake"
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-112.61361, 47.09015],
+      [-112.64682, 47.13739],
+      [-112.73815, 47.1547]
+    ]
+  }
+}

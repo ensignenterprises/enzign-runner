@@ -1,0 +1,17 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Swan Crest from Columbia Mountain to Jewel Basin",
+    "notes": "Two to four days high on the crest, with long stretches without water. The two ends are far apart by road."
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-114.11579, 48.38157],
+      [-114.09803, 48.34671],
+      [-113.93812, 48.17959],
+      [-113.97796, 48.2068],
+      [-113.9481, 48.16104]
+    ]
+  }
+}

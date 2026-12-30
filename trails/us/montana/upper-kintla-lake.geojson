@@ -1,0 +1,13 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Upper Kintla Lake"
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-114.34571, 48.9357],
+      [-114.20376, 48.97728]
+    ]
+  }
+}

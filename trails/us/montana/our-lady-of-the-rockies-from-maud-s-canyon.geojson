@@ -1,0 +1,13 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Our Lady of the Rockies from Maud S Canyon"
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-112.46397, 45.96651],
+      [-112.44471, 46.00058]
+    ]
+  }
+}

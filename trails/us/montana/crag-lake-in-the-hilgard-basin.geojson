@@ -1,0 +1,13 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Crag Lake in the Hilgard Basin"
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-111.36031, 44.92721],
+      [-111.4444, 44.95715]
+    ]
+  }
+}

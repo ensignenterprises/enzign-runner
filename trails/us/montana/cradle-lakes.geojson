@@ -1,0 +1,13 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Cradle Lakes"
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-111.57502, 44.89762],
+      [-111.46129, 44.88358]
+    ]
+  }
+}

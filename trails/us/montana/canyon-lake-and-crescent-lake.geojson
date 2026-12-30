@@ -1,0 +1,14 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Canyon Lake and Crescent Lake"
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-112.94328, 45.62604],
+      [-112.99587, 45.58752],
+      [-113.00182, 45.58155]
+    ]
+  }
+}

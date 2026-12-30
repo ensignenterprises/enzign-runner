@@ -1,0 +1,17 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Pintler Highline from Storm Lake to Moose Lake",
+    "notes": "Three to four days along the crest of the Pintlers. The last mile of road to Storm Lake is very rough, and the two ends are far apart by road."
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-113.26691, 46.0746],
+      [-113.26967, 46.05742],
+      [-113.41415, 45.9761],
+      [-113.48588, 45.9589],
+      [-113.52842, 45.99746]
+    ]
+  }
+}

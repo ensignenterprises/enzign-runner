@@ -1,0 +1,15 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Scenic Point from Two Medicine to East Glacier",
+    "notes": "The part outside the park is on the Blackfeet Reservation and needs a tribal permit."
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-113.36156, 48.48513],
+      [-113.32221, 48.48501],
+      [-113.21939, 48.44265]
+    ]
+  }
+}

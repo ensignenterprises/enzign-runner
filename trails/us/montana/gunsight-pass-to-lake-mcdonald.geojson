@@ -1,0 +1,16 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Gunsight Pass to Lake McDonald",
+    "notes": "Over two passes and by Sperry Chalet. Often split over two or three days, with a permit for the camps. The two ends are far apart by road."
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-113.65224, 48.67743],
+      [-113.74392, 48.60629],
+      [-113.78342, 48.59965],
+      [-113.87557, 48.61679]
+    ]
+  }
+}

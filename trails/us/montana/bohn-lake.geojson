@@ -1,0 +1,13 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Bohn Lake"
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-112.8702, 46.30824],
+      [-112.9611, 46.31321]
+    ]
+  }
+}

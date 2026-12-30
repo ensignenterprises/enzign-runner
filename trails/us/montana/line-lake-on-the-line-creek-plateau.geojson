@@ -1,0 +1,14 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Line Lake on the Line Creek Plateau",
+    "notes": "High and open, with no shelter from storms."
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-109.40801, 45.00785],
+      [-109.3773, 45.00582]
+    ]
+  }
+}

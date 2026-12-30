@@ -1,0 +1,14 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Porcupine Lake near Thompson Falls"
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-115.26351, 47.70343],
+      [-115.27011, 47.71095],
+      [-115.28063, 47.69916]
+    ]
+  }
+}

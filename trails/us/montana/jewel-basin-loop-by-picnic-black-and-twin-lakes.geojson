@@ -1,0 +1,16 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Jewel Basin Loop by Picnic, Black and Twin Lakes"
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-113.9481, 48.16104],
+      [-113.93032, 48.15762],
+      [-113.92154, 48.1647],
+      [-113.93549, 48.17783],
+      [-113.9481, 48.16104]
+    ]
+  }
+}

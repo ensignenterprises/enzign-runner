@@ -1,0 +1,14 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Bond Lake and Trinkus Lake"
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-113.81648, 47.91789],
+      [-113.73837, 47.93609],
+      [-113.74845, 47.94423]
+    ]
+  }
+}

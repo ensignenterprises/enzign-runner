@@ -1,0 +1,13 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Palisade Mountain"
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-113.87802, 46.31686],
+      [-113.872, 46.29914]
+    ]
+  }
+}
