@@ -168,7 +168,7 @@ public struct RouteTrack: Equatable, Sendable {
     /// Distance places this close to the end of a line still belong to it.
     private static let slack = 10.0
 
-    private static func place(at distance: Double, in lines: [[Place]]) -> Place? {
+    static func place(at distance: Double, in lines: [[Place]]) -> Place? {
         var closest: (line: [Place], off: Double)?
         for line in lines {
             guard let first = line.first, let last = line.last else { continue }

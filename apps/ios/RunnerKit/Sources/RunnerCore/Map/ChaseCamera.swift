@@ -60,11 +60,15 @@ public struct ChaseCamera: Equatable, Sendable {
         }
         (latitude, longitude) = (center.latitude, center.longitude)
 
-        guard let target = moment.heading else { return }
+        if let target = moment.heading { heading = Self.turned(heading, to: target, seconds: seconds) }
+    }
+
+    /// The heading after turning towards another one for some seconds.
+    static func turned(_ heading: Double, to target: Double, seconds: Double) -> Double {
         // The short way around, from -180 to 180.
         let turn = (target - heading + 540).truncatingRemainder(dividingBy: 360) - 180
-        let most = Self.fastestTurn * seconds
+        let most = fastestTurn * seconds
         let eased = min(most, max(-most, turn * (1 - exp(-seconds / 0.5))))
-        heading = (heading + eased + 360).truncatingRemainder(dividingBy: 360)
+        return (heading + eased + 360).truncatingRemainder(dividingBy: 360)
     }
 }

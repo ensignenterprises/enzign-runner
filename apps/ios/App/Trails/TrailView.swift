@@ -13,6 +13,8 @@ struct TrailView: View {
     let start: (TrailChoice) -> Void
     /// The owner's own time over the whole trail.
     @State private var best: OwnTrailTime?
+    /// Everybody who shared how they went, once it is opened.
+    @State private var flyover: Flyover?
     @State private var isAsking = false
     @State private var isMapOpen = false
     @State private var isSharing = false
@@ -105,6 +107,9 @@ struct TrailView: View {
         .fullScreenCover(isPresented: $isMapOpen) {
             FullTrailMap(trail: trail, saved: saved, whereabouts: model.whereabouts)
         }
+        .fullScreenCover(isPresented: Binding { flyover != nil } set: { if !$0 { flyover = nil } }) { [flyover] in
+            if let flyover { FlyoverView(flyover, of: .hike, format: format) }
+        }
     }
 
     /// On one line, or with a long name of a park below the rest.
@@ -158,7 +163,17 @@ struct TrailView: View {
         let theirs = friends.book.times(on: trail.id, and: groups.outings)
         if !theirs.isEmpty {
             VStack(alignment: .leading, spacing: 0) {
-                SectionWord(icon: "trophy", word: "Best times")
+                HStack {
+                    SectionWord(icon: "trophy", word: "Best times")
+                    Spacer(minLength: 8)
+                    // More would only hide each other.
+                    let shared = Array(friends.book.flyovers(on: trail.id, and: groups.outings).prefix(4))
+                    if !shared.isEmpty, shared.count > 1 || best != nil {
+                        MapToggle(icon: "play", label: "Fly together") {
+                            Task { flyover = await history.flyover(on: trail, shared, with: best, me: friends.book.me) }
+                        }
+                    }
+                }
                 let ahead = theirs.filter { $0.seconds < best?.seconds ?? .infinity }
                 ForEach(Array(ahead.enumerated()), id: \.element.id) { index, time in friend(time, rank: index + 1) }
                 if let best {

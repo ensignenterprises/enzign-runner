@@ -15,6 +15,8 @@ struct FriendOutingView: View {
     @State private var isAsking = false
     /// The owner's own best time on the same trail.
     @State private var mine: OwnTrailTime?
+    @State private var flyover: Flyover?
+    @State private var isFlying = false
     @Environment(\.dismiss) private var dismiss
     private let format = RunFormat.current
 
@@ -30,6 +32,11 @@ struct FriendOutingView: View {
         .background(Theme.paper)
         .navigationTitle(Text(verbatim: ""))
         .navigationBarTitleDisplayMode(.inline)
+    }
+
+    /// What the flyover and the own time are made of.
+    private struct Sources: Equatable {
+        let outing: SharedOuting, compared: Int
     }
 
     private var outing: SharedOuting? {
@@ -60,8 +67,30 @@ struct FriendOutingView: View {
                 dismiss()
             }
         }
-        .task(id: hikes.trails.count) {
-            if let trail = outing.trail { mine = await history.bestTime(on: trail, by: hikes) }
+        .safeAreaInset(edge: .bottom) {
+            if flyover != nil {
+                Button { isFlying = true } label: { MainCircle(icon: "play", size: 60) }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("Flyover")
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 12)
+                    .background(Theme.paper)
+            }
+        }
+        .fullScreenCover(isPresented: $isFlying) { [flyover] in
+            if let flyover { FlyoverView(flyover, of: outing.activity, format: format) }
+        }
+        .task(id: Sources(outing: outing, compared: hikes.trails.count)) {
+            // Its sender can take the flyover back at any time.
+            if !outing.hasFlyover { (flyover, isFlying) = (nil, false) }
+            if let trail = outing.trail {
+                mine = await history.bestTime(on: trail, by: hikes)
+                let new = await history.flyover(on: trail, [outing], with: mine, me: friends.book.me)
+                if !Task.isCancelled { flyover = new }
+            } else {
+                let new = await Flyover.make(outing)
+                if !Task.isCancelled { (mine, flyover) = (nil, new) }
+            }
         }
     }
 
