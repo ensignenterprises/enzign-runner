@@ -41,9 +41,9 @@ VERSION = 1
 WAITS = (5, 20, 60, 120, 240)
 
 
-def ask(url, method="GET"):
+def ask(url, method="GET", timeout=120):
     # Some hosts turn away Python's own name.
-    return urllib.request.urlopen(urllib.request.Request(url, method=method, headers={"User-Agent": "trail-map-builder"}), timeout=120)
+    return urllib.request.urlopen(urllib.request.Request(url, method=method, headers={"User-Agent": "trail-map-builder"}), timeout=timeout)
 
 
 def addresses(url):
@@ -57,7 +57,7 @@ def addresses(url):
     said = []
     for family, kind, _, _, address in found:
         with socket.socket(family, kind) as one:
-            one.settimeout(10)
+            one.settimeout(3)
             try:
                 one.connect(address)
                 said.append(f"{address[0]}: answers")
@@ -66,9 +66,9 @@ def addresses(url):
     return ", ".join(said)
 
 
-def is_away(error):
-    """Whether a host is away or busy, and didn't just say no."""
-    return not isinstance(error, urllib.error.HTTPError) or error.code == 429 or error.code >= 500
+def is_no(error):
+    """Whether a host answered that it won't, so asking again is no use."""
+    return isinstance(error, urllib.error.HTTPError) and error.code != 429 and error.code < 500
 
 
 def patiently(work, url, waits=WAITS):
@@ -77,17 +77,17 @@ def patiently(work, url, waits=WAITS):
         try:
             return work()
         except (OSError, http.client.HTTPException) as error:
-            if not is_away(error) or wait is None:
+            if is_no(error) or wait is None:
                 raise
             reason = error if isinstance(error, urllib.error.HTTPError) else f"{error} ({addresses(url)})"
             print(f"{url}: {reason}. Trying again in {wait} s", file=sys.stderr, flush=True)
             time.sleep(wait)
 
 
-def fetch(url, file, waits=WAITS):
+def fetch(url, file, waits=WAITS, timeout=120):
     """Downloads once. A file is only there when it is complete."""
     def download():
-        with ask(url) as response, open(part, "wb") as out:
+        with ask(url, timeout=timeout) as response, open(part, "wb") as out:
             while chunk := response.read(1 << 20):
                 out.write(chunk)
             size = response.headers.get("Content-Length")
@@ -162,21 +162,30 @@ def source(path, end, file):
     """Downloads one of the files of a state. Its host turns some computers away
     for longer than it makes sense to wait, and then a copy will do: a hike goes
     along the paths of last week just as well."""
-    try:
-        # There is a copy, so there's no need to wait for long.
-        return fetch(f"{STATES}/{path}{end}", file, WAITS[:3])
-    except (OSError, http.client.HTTPException) as error:
-        if not is_away(error):
-            raise
-        copy = f"{COPIES}/{slug(path)}{file.name.removeprefix('state')}"
+    away = None
+    # Both files from the same place, and only one wait for a host that is away.
+    if not any(file.parent.glob("*.copied")):
         try:
-            fetch(copy, file)
-        except urllib.error.HTTPError:
-            # A new state has none yet.
-            raise error from None
+            return fetch(f"{STATES}/{path}{end}", file, WAITS[:2], timeout=30)
+        # Not every OSError: a full disk is no reason to take older paths.
+        except (urllib.error.URLError, http.client.HTTPException, ConnectionError, TimeoutError) as error:
+            if is_no(error):
+                raise
+            away = error
+    name = f"{slug(path)}{file.name.removeprefix('state')}"
+    # The second is there when the last publishing stopped while it changed the names.
+    for copy in (name, f"next-{name}"):
+        try:
+            fetch(f"{COPIES}/{copy}", file)
+        except urllib.error.HTTPError as error:
+            if not is_no(error):
+                raise
+            continue
         copied(file).touch()
-        print(f"{STATES} is away, so this uses {copy}", file=sys.stderr, flush=True)
+        print(f"{STATES} is away, so this uses the copy {copy}", file=sys.stderr, flush=True)
         return file
+    # A new state has none yet.
+    raise away or FileNotFoundError(f"There is no copy of {name}")
 
 
 def copied(file):

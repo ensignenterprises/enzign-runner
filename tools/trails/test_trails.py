@@ -1,8 +1,10 @@
 """Run with: python3 -m unittest discover tools/trails"""
 import array
 import contextlib
+import datetime
 import io
 import json
+import os
 import pathlib
 import subprocess
 import tempfile
@@ -452,55 +454,58 @@ class Downloading(unittest.TestCase):
             self.assertEqual(build.fetch("https://x.org/a", pathlib.Path(folder) / "a").read_bytes(), b"abcd")
 
 
-    def test_takes_the_copy_when_the_host_is_away(self):
-        def answer(url, method="GET"):
+    def source(self, answers, end="-latest.osm.pbf", folder=None):
+        """What build.source does when each host, or the end of an address, gives this
+        error or text: the file, whether it is a copy, and the addresses it asked."""
+        asked = []
+
+        def answer(url, method="GET", timeout=120):
             asked.append(url)
-            if (error := errors.get(url.split("/")[2])) is not None:
-                raise error
+            says = next((says for part, says in answers.items() if part in url), "")
+            if isinstance(says, Exception):
+                raise says
             response = unittest.mock.MagicMock(headers={})
             response.__enter__.return_value = response
-            response.read.side_effect = [b"copy", b""]
+            response.read.side_effect = [says.encode(), b""]
             return response
-        host, copies = "download.geofabrik.de", "github.com"
-        refused, busy, gone = urllib.error.URLError("refused"), urllib.error.HTTPError("", 503, "busy", {}, None), urllib.error.HTTPError("", 404, "gone", {}, None)
+        file = folder / f"state{end.removeprefix('-latest')}"
         with unittest.mock.patch("build.ask", side_effect=answer):
-            for errors, raised, is_copy in [({}, None, False), ({host: refused}, None, True), ({host: busy}, None, True),
-                                            ({host: gone}, gone, False), ({host: refused, copies: gone}, refused, False)]:
-                with self.subTest(errors), tempfile.TemporaryDirectory() as folder:
-                    asked, file = [], pathlib.Path(folder) / "state.osm.pbf"
-                    if raised:
-                        with self.assertRaises(OSError) as caught:
-                            build.source("north-america/us/new-hampshire", "-latest.osm.pbf", file)
-                        self.assertIs(caught.exception, raised)
-                    else:
-                        build.source("north-america/us/new-hampshire", "-latest.osm.pbf", file)
-                        self.assertEqual(file.read_bytes(), b"copy")
-                    self.assertEqual(build.copied(file).exists(), is_copy)
-                    self.assertEqual(asked[0], "https://download.geofabrik.de/north-america/us/new-hampshire-latest.osm.pbf")
-                    self.assertEqual(asked[-1] == f"{build.COPIES}/us-new-hampshire.osm.pbf", host in errors and errors[host] is not gone)
+            build.source("north-america/us/new-hampshire", end, file)
+        return file.read_text(), build.copied(file).exists(), asked
+
+    def test_takes_the_copy_when_the_host_is_away(self):
+        def error(code):
+            return urllib.error.HTTPError("", code, "", {}, None)
+        host, copy, following = "geofabrik.de", "/us-new-hampshire", "/next-us-new-hampshire"
+        refused, gone = urllib.error.URLError("refused"), error(404)
+
+        def folder():
+            return pathlib.Path(self.enterContext(tempfile.TemporaryDirectory()))
+        self.assertEqual(self.source({host: "new"}, folder=folder()),
+                         ("new", False, ["https://download.geofabrik.de/north-america/us/new-hampshire-latest.osm.pbf"]))
+        for away in [refused, error(503), TimeoutError(), ConnectionResetError()]:
+            text, is_copy, asked = self.source({host: away, copy: "old"}, folder=folder())
+            self.assertEqual((text, is_copy, asked[-1]), ("old", True, f"{build.COPIES}/us-new-hampshire.osm.pbf"), away)
+        # Publishing stopped while it changed the names.
+        self.assertEqual(self.source({host: refused, following: "next", copy: gone}, folder=folder())[:2], ("next", True))
+        # A mistyped state, a new one without a copy, and a full disk.
+        for answers, raised in [({host: gone, copy: "old"}, gone), ({host: refused, copy: gone, following: gone}, refused)]:
+            with self.assertRaises(OSError) as caught:
+                self.source(answers, folder=folder())
+            self.assertIs(caught.exception, raised)
+        full = OSError(28, "No space left on device")
+        with self.assertRaises(OSError) as caught:
+            self.source({host: full, copy: "old"}, folder=folder())
+        self.assertIs(caught.exception, full)
+
+    def test_waits_only_once_for_a_host_that_is_away(self):
+        with tempfile.TemporaryDirectory() as folder:
+            answers = {"geofabrik.de": urllib.error.URLError("refused"), "/us-new-hampshire": "old"}
+            self.assertEqual(len(self.source(answers, folder=pathlib.Path(folder))[2]), 4)
+            self.assertEqual(self.source(answers, ".poly", pathlib.Path(folder)), ("old", True, [f"{build.COPIES}/us-new-hampshire.poly"]))
 
 
 class Publishing(unittest.TestCase):
-    def test_keeps_a_copy_of_what_came_from_the_host(self):
-        with tempfile.TemporaryDirectory() as folder:
-            work = pathlib.Path(folder)
-            for name, text in [("us-maine/20261201/state.osm.pbf", "old"), ("us-maine/20261202/state.osm.pbf", "new"), ("us-maine/20261202/state.poly", "edge"),
-                               ("us-vermont/20261202/state.osm.pbf", "copy"), ("us-vermont/20261202/state.poly", "fresh"), ("release/a.region.json", "{}")]:
-                (work / name).parent.mkdir(parents=True, exist_ok=True)
-                (work / name).write_text(text)
-            build.copied(work / "us-vermont/20261202/state.osm.pbf").touch()
-            kept = {}
-
-            def gh(*command):
-                if command[:2] == ("release", "upload"):
-                    self.assertEqual(command[2], publish.SOURCES)
-                    kept[pathlib.Path(command[3]).name] = pathlib.Path(command[3]).read_text()
-                return "[]"
-            with unittest.mock.patch.object(publish, "gh", gh), contextlib.redirect_stdout(io.StringIO()):
-                publish.keep_copies(work)
-            self.assertEqual(kept, {"us-maine.osm.pbf": "new", "us-maine.poly": "edge", "us-vermont.poly": "fresh"})
-            self.assertTrue(build.COPIES.endswith(f"/{publish.REPO}/releases/download/{publish.SOURCES}"))
-
     def test_keeps_other_states_and_the_newest_of_each(self):
         def state(name, made, file):
             return {"id": f"us/{name.lower()}", "name": name, "made": made, "trails": {"name": file}}
@@ -521,17 +526,19 @@ class Release:
     """Stands in for GitHub. `breaks` is the command that fails, such as "PATCH"."""
 
     def __init__(self, files, breaks=None):
-        self.files, self.breaks, self.parts = dict(files), breaks, set()
+        self.files, self.breaks, self.parts, self.created = dict(files), breaks, set(), "2026-12-02T00:00:00Z"
 
     def __call__(self, *command):
         name = next((name for name in self.files if f"api/{name}" in command), None)
         if self.breaks in command or any(str(self.breaks) == pathlib.Path(part).name for part in command):
             raise subprocess.CalledProcessError(1, command)
         if "view" in command:
-            return json.dumps({"assets": [{"name": name, "size": len(text), "apiUrl": f"api/{name}",
+            return json.dumps({"assets": [{"name": name, "size": len(text), "apiUrl": f"api/{name}", "createdAt": self.created,
                                            "state": "starter" if name in self.parts else "uploaded"} for name, text in self.files.items()]})
         if "download" in command:
             (pathlib.Path(command[command.index("--dir") + 1]) / "catalog.json").write_text(self.files["catalog.json"])
+        elif "list" in command:
+            return "[]"
         elif "upload" in command:
             file = pathlib.Path(command[3])
             self.files[file.name] = file.read_text()
@@ -604,6 +611,58 @@ class Replacing(unittest.TestCase):
         release = Release({})
         self.publish(release, self.state("Maine", 2))
         self.assertEqual(self.made(release), ["2"])
+
+
+
+class Keeping(unittest.TestCase):
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.work = pathlib.Path(folder.name)
+
+    def download(self, name, text, day=3):
+        """A file that was downloaded that day. The release has copies from day 2."""
+        file = self.work / name
+        file.parent.mkdir(parents=True, exist_ok=True)
+        file.write_text(text)
+        at = datetime.datetime(2026, 12, day, 12, tzinfo=datetime.UTC).timestamp()
+        os.utime(file, (at, at))
+        return file
+
+    def keep(self, release):
+        with unittest.mock.patch.object(publish, "gh", release), unittest.mock.patch("time.sleep"), contextlib.redirect_stdout(io.StringIO()):
+            publish.keep_copies(self.work)
+        return release.files
+
+    def test_keeps_the_newest_download_of_each_state(self):
+        self.download("us-maine/20261201/state.osm.pbf", "old")
+        self.download("us-maine/20261203/state.osm.pbf", "new")
+        self.download("us-maine/20261203/state.poly", "edge")
+        self.download("release/a.region.json", "{}")
+        # A copy says nothing new.
+        build.copied(self.download("us-vermont/20261203/state.osm.pbf", "copy")).touch()
+        self.assertEqual(self.keep(Release({"us-maine.osm.pbf": "older"})), {"us-maine.osm.pbf": "new", "us-maine.poly": "edge"})
+        self.assertTrue(build.COPIES.endswith(f"/{publish.REPO}/releases/download/{publish.SOURCES}"))
+
+    def test_an_older_download_replaces_nothing(self):
+        self.download("us-maine/20261201/state.osm.pbf", "old", day=1)
+        self.assertEqual(self.keep(Release({"us-maine.osm.pbf": "newer"})), {"us-maine.osm.pbf": "newer"})
+
+    def test_there_is_a_whole_copy_wherever_it_stops(self):
+        self.download("us-maine/20261203/state.osm.pbf", "new")
+        for breaks in ("next-us-maine.osm.pbf", "DELETE", "PATCH"):
+            release = Release({"us-maine.osm.pbf": "old"}, breaks)
+            with self.assertRaises(subprocess.CalledProcessError):
+                self.keep(release)
+            self.assertIn(release.files.get("us-maine.osm.pbf", release.files.get("next-us-maine.osm.pbf")), ("old", "new"))
+            release.breaks = None
+            self.assertIn(self.keep(release)["us-maine.osm.pbf"], ("old", "new"), breaks)
+            self.assertNotIn("next-us-maine.osm.pbf" if breaks == "PATCH" else "", release.files)
+        release = Release({"us-maine.osm.pbf": "old"})
+        release.parts.add("next-us-maine.osm.pbf")
+        with self.assertRaises(SystemExit):
+            self.keep(release)
+        self.assertEqual(release.files["us-maine.osm.pbf"], "old")
 
 
 if __name__ == "__main__":

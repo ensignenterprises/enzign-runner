@@ -9,6 +9,7 @@ Afterwards, --copies keeps what they were made from in the release
 "trail-sources", for when the host of the map data is away.
 """
 import argparse
+import datetime
 import json
 import pathlib
 import subprocess
@@ -54,18 +55,18 @@ def gh(*command):
     return subprocess.run(["gh", *command], check=True, capture_output=True, text=True).stdout
 
 
-def in_release():
-    return {one["name"]: one for one in json.loads(gh("release", "view", TAG, "--json", "assets", "--repo", REPO))["assets"]}
+def in_release(tag=TAG):
+    return {one["name"]: one for one in json.loads(gh("release", "view", tag, "--json", "assets", "--repo", REPO))["assets"]}
 
 
-def swap(assets):
+def swap(assets, name=CATALOG):
     """Makes the next catalog the one the app reads. GitHub can't replace a
     file, and an upload in between could fail, so this only changes names."""
-    if CATALOG in assets:
-        gh("api", "-X", "DELETE", assets[CATALOG]["apiUrl"])
+    if name in assets:
+        gh("api", "-X", "DELETE", assets[name]["apiUrl"])
     for wait in (1, 5, 15, 30, None):
         try:
-            gh("api", "-X", "PATCH", assets[NEXT]["apiUrl"], "-f", f"name={CATALOG}")
+            gh("api", "-X", "PATCH", assets[f"next-{name}"]["apiUrl"], "-f", f"name={name}")
             return
         except subprocess.CalledProcessError:
             if wait is None:
@@ -124,17 +125,31 @@ def keep_copies(work):
     looks for them."""
     import build
     make_release(SOURCES, "Trail sources", SOURCE_NOTES)
+    there = in_release(SOURCES)
     for state in sorted(work.iterdir()):
         for name in ("state.osm.pbf", "state.poly"):
             files = sorted(state.glob(f"*/{name}"))
+            kept = f"{state.name}{name.removeprefix('state')}"
             if not files or build.copied(files[-1]).exists():
                 continue
+            if kept not in there and there.get(f"next-{kept}", {}).get("state") == "uploaded":
+                # The last time stopped between the two steps of the swap.
+                swap(there, kept)
+                there = in_release(SOURCES)
+            size, made = files[-1].stat().st_size, files[-1].stat().st_mtime
+            # Someone else can have kept a newer one since this download.
+            if kept in there and datetime.datetime.fromisoformat(there[kept]["createdAt"]).timestamp() > made:
+                continue
             with tempfile.TemporaryDirectory() as folder:
-                # GitHub takes the name of the file.
-                file = pathlib.Path(folder) / f"{state.name}{name.removeprefix('state')}"
+                # GitHub takes the name of the file. The old copy stays until this one is complete.
+                file = pathlib.Path(folder) / f"next-{kept}"
                 file.symlink_to(files[-1].resolve())
-                print(f"Keeping {file.name}")
+                print(f"Keeping {kept}")
                 gh("release", "upload", SOURCES, str(file), "--clobber", "--repo", REPO)
+            assets = in_release(SOURCES)
+            if (assets[file.name]["state"], assets[file.name]["size"]) != ("uploaded", size):
+                sys.exit(f"The copy {kept} is not complete. The old one stays.")
+            swap(assets, kept)
 
 
 def main():
