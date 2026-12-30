@@ -128,9 +128,11 @@ public struct GroupState: Codable, Equatable, Identifiable, Sendable {
 
     private func covers(_ outing: SharedOuting, _ mine: Mine) -> Bool {
         if let start = mine.starts[outing.id] { return covers(start) }
-        // One that was sent before the start was kept. Its day can be the next one
-        // already, when the phone was further east.
-        return mine.originals[outing.id] == nil ? outing.day > since : outing.day >= since
+        if mine.originals[outing.id] != nil { return outing.day >= since }
+        // One that was sent before the start was kept. The same moment can be two days
+        // later elsewhere: 23:30 in Samoa is 0:30 after the next day in Kiribati.
+        guard let joined = SharedOuting.date(since) else { return false }
+        return outing.day > SharedOuting.day(of: joined + 86_400)
     }
 
     // MARK: Members

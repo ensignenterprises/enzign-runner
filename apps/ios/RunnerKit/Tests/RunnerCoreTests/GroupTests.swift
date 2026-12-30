@@ -333,6 +333,30 @@ private func cards(_ people: [UUID], key: UInt8 = 1, back: [UUID] = []) -> [(car
         #expect(joined.tasks(.init([], kept: [run])).allSatisfy { $0.content == nil })
     }
 
+    /// The evening before joining in Samoa is two days later in Kiribati.
+    @Test func aDayCanBeTwoAhead() throws {
+        let samoa = try #require(TimeZone(identifier: "Pacific/Pago_Pago")), kiribati = try #require(TimeZone(identifier: "Pacific/Kiritimati"))
+        // 23:30 on January 14.
+        let start = Date(timeIntervalSince1970: 1_800_009_000), before = SharedOuting.day(of: start, in: samoa), label = SharedOuting.day(of: start, in: kiribati)
+        var recording = CourseRun(course: .loop, startedAt: start).recording()
+        func run(_ day: Double) throws -> SharedOuting {
+            var there = Calendar(identifier: .gregorian)
+            (there.timeZone, recording.startedAt) = (kiribati, start + day * 86_400)
+            return try #require(SharedOuting.make(recording, RunAnalysis(recording), choice: ShareChoice(map: true), by: .init(id: me, name: "X"), id: UUID(), key: PrivacyKey(value: 7), calendar: there))
+        }
+        let since = SharedOuting.day(of: start + 3600, in: samoa)
+        #expect(before < since && SharedOuting.day(of: start + 86_400, in: samoa) == since && label > since)
+        var state = GroupState(id: UUID(), name: "", address: "", me: me, since: since, zone: samoa)
+        state.update(name: "", isIn: true, members: cards([me, maya]), today: since)
+        state.choice = .init(run: ShareChoice(map: true))
+        let old = try run(0), later = try run(1)
+        for task in state.tasks([old, later]) { state.finish(task, revision: state.begin(task)) }
+        // The owner shows less, and the phone can't read its runs.
+        state.choice = .init(run: ShareChoice())
+        let less = state.tasks(.init([], kept: [old, later]))
+        #expect(less.first { $0.outing == old.id }?.content == nil && less.first { $0.outing == later.id }?.content?.hasMap == false && less.count == 2)
+    }
+
     /// Groups from before the time zone was kept.
     @Test func anOldGroupTakesTheLatestBeginningOfTheDay() throws {
         var file = try #require(JSONSerialization.jsonObject(with: JSONEncoder().encode(GroupState(id: UUID(), name: "", address: "", me: me, since: "2027-01-15"))) as? [String: Any])
