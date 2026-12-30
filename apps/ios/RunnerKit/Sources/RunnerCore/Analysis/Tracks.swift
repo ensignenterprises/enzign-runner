@@ -72,9 +72,17 @@ struct Tracks: Sendable {
     private static let enoughEnergy = 0.9
 
     func stretch(from start: Double, to end: Double) -> Stretch {
-        let from = start <= 0 ? 0 : distance.position(of: start)
         // Standing still after the last meter still counts as running time.
-        let to = end >= distance.last ? duration : distance.position(of: end)
+        stretch(from: start, to: end, between: start <= 0 ? 0 : distance.position(of: start), and: end >= distance.last ? duration : distance.position(of: end))
+    }
+
+    /// A line on a map, by its own times. Someone can stand still where it begins,
+    /// and that may be hidden.
+    func stretch(along line: (start: (distance: Double, time: Double), end: (distance: Double, time: Double))) -> Stretch {
+        stretch(from: line.start.distance, to: line.end.distance, between: line.start.time, and: line.end.time)
+    }
+
+    private func stretch(from start: Double, to end: Double, between from: Double, and to: Double) -> Stretch {
         let climb = elevation?.climb(from: start, to: end)
         let pulse = heartRate.stats(from: from, to: to)
         return Stretch(

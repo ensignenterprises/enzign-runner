@@ -439,6 +439,8 @@ class GroupsModel(
         /** What this is a part of. */
         internal val original: SharedOuting,
         val outing: SharedOuting,
+        /** What it was made for. */
+        val choice: ShareChoice,
         /** Meters of the run that the numbers leave out, around its start and finish. */
         val hidden: Double,
         /** Whether there is a map to choose. */
@@ -461,7 +463,7 @@ class GroupsModel(
             if (original == null) return@withContext null
             val whole = analysis.knownDistance ?: 0.0
             Parcel(
-                run, original, original.showing(choice, SharedOuting.Person(me, book.name)), hidden = (whole - (original.meters ?: whole)).coerceAtLeast(0.0),
+                run, original, original.showing(choice, SharedOuting.Person(me, book.name)), choice, hidden = (whole - (original.meters ?: whole)).coerceAtLeast(0.0),
                 canShowMap = mapped?.hasMap == true, isMapLocked = known?.hasMap == false,
             )
         }
@@ -475,16 +477,16 @@ class GroupsModel(
      * good: Android doesn't say whether the file went out. Null when that can't be saved,
      * or when a group got other numbers in the meantime.
      */
-    suspend fun file(parcel: Parcel, called: String, choice: ShareChoice): String? {
+    suspend fun file(parcel: Parcel, called: String): String? {
         val keys = keys ?: return null
         val name = cleaned(called.replace('\n', ' ')) ?: return null
         try {
-            remember { it.copy(name = name).choosing(choice, parcel.run.activity).give(parcel.run, parcel.original) }
+            remember { it.copy(name = name).choosing(parcel.choice, parcel.run.activity).give(parcel.run, parcel.original) }
         } catch (_: IOException) {
             return null
         }
         if (book.original(parcel.run)?.outing != parcel.original) return null
-        return withContext(files) { parcel.original.showing(choice, SharedOuting.Person(keys.me, name)).file(keys.signing) }
+        return withContext(files) { parcel.original.showing(parcel.choice, SharedOuting.Person(keys.me, name)).file(keys.signing) }
     }
 
     enum class FileProblem { UNREADABLE, OWN, STORAGE }

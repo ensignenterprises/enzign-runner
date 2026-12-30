@@ -73,10 +73,14 @@ internal class Tracks(recording: RunRecording, bodyMass: Double?) {
         }
     }
 
-    fun stretch(start: Double, end: Double): Stretch {
-        val from = if (start <= 0) 0.0 else distance.position(start)
+    fun stretch(start: Double, end: Double) = stretch(
+        start, end, from = if (start <= 0) 0.0 else distance.position(start),
         // Standing still after the last meter still counts as running time.
-        val to = if (end >= distance.last) duration else distance.position(end)
+        to = if (end >= distance.last) duration else distance.position(end),
+    )
+
+    /** The same between two known times. Someone can stand still where a part begins, and that may not be a part of it. */
+    fun stretch(start: Double, end: Double, from: Double, to: Double): Stretch {
         val climb = elevation?.climb(start, end)
         val pulse = heartRate.stats(from, to)
         val hasEnergy = energySource != null && energyCoverage.covers(from, to, ENOUGH_ENERGY, ignoring = stops)

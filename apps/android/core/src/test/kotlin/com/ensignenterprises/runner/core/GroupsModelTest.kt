@@ -379,12 +379,12 @@ class GroupsModelTest {
         assertFalse(whole.outing.hasMap)
         val parcel = assertNotNull(rae.groups.parcel(run, choice))
         assertTrue(parcel.outing.hasMap && parcel.canShowMap && !parcel.isMapLocked && parcel.hidden > 400)
-        assertNull(rae.groups.file(parcel, "  ", choice), "Nobody knows who it is from")
-        val file = assertNotNull(rae.groups.file(parcel, "Rae", choice))
+        assertNull(rae.groups.file(parcel, "  "), "Nobody knows who it is from")
+        val file = assertNotNull(rae.groups.file(parcel, "Rae"))
         assertEquals("Rae", rae.view.name)
         assertEquals(choice, rae.groups.lastChoice(Activity.RUN))
         // An older page is still open, with the numbers of the whole run.
-        assertNull(rae.groups.file(whole, "Rae", ShareChoice()))
+        assertNull(rae.groups.file(whole, "Rae"))
 
         assertEquals(null to GroupsModel.FileProblem.OWN, rae.groups.open(file))
         assertEquals(null to GroupsModel.FileProblem.UNREADABLE, theo.groups.open("{}"))

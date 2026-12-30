@@ -170,6 +170,29 @@ class HiddenPlacesTest {
         assertTrue(assertNotNull(straight.meters) < 4100)
     }
 
+    /** Someone waits at home, pauses, and starts again far away. The distance is the same all along, but the wait is hidden. */
+    @Test
+    fun `a stop where nothing shows stays out`() {
+        val route = mutableListOf<RoutePoint>()
+        val distance = mutableListOf<Measured>()
+        var time = 0.0
+        fun add(north: Double, meters: Double) {
+            route += point(time, north to 0.0)
+            distance += Measured(time, time + 1, meters)
+            time += 1
+        }
+        for (second in 0..<30) add(second * 3.0, 3.0)
+        repeat(300) { add(90.0, 0.0) }
+        val pause = Span(time, time + 600)
+        time = pause.end
+        for (second in 0..<1500) add(3000 + second * 3.0, 3.0)
+        val run = RunRecording(Instant.ofEpochSecond(1_800_000_000), time, route = route, distance = distance, pauses = listOf(pause))
+        val sent = assertNotNull(SharedOuting.make(run, RunAnalysis(run), SharedOuting.Person(UUID(0, 0), "Theo"), UUID(0, 0), PrivacyKey(7)))
+        assertTrue(sent.hasMap)
+        // At 3 m/s all along.
+        assertEquals(assertNotNull(sent.meters) / 3, sent.seconds, 2.0)
+    }
+
     @Test
     fun `the key moves a circle, always the same way`() {
         val key = PrivacyKey()

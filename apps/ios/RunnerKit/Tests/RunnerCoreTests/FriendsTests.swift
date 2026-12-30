@@ -86,6 +86,25 @@ private func length(_ outing: SharedOuting) -> Double {
         }
     }
 
+    /// Someone waits at home, pauses, and starts again far away. The distance is the
+    /// same all along, but the wait is hidden.
+    @Test func aStopWhereNothingShowsStaysOut() throws {
+        var run = RunRecording(startedAt: Date(timeIntervalSince1970: 1_800_000_000), elapsed: 0)
+        func add(_ north: Double, _ meters: Double) {
+            run.route.append(RoutePoint(time: run.elapsed, latitude: 30 + north / 111_195, longitude: -40, altitude: 0, accuracy: 5, altitudeAccuracy: 3))
+            run.distance.append(Measured(start: run.elapsed, end: run.elapsed + 1, amount: meters))
+            run.elapsed += 1
+        }
+        for second in 0..<30 { add(Double(second) * 3, 3) }
+        for _ in 0..<300 { add(90, 0) }
+        run.pauses = [Span(start: run.elapsed, end: run.elapsed + 600)]
+        run.elapsed += 600
+        for second in 0..<1500 { add(3000 + Double(second) * 3, 3) }
+        let sent = try #require(SharedOuting.make(run, RunAnalysis(run), choice: ShareChoice(flyover: true), by: theo, id: UUID(), key: key))
+        let last = try #require(sent.route.last?.last?.time)
+        #expect(sent.hasMap && abs(sent.seconds - last) <= 1 && abs(sent.movingSeconds - last) <= 1, "\(sent.seconds) s, and the line takes \(last) s")
+    }
+
     @Test func theNumbersAreAboutTheMap() throws {
         for seed in UInt64(1)...6 {
             for run in [CourseRun(course: .loop, seed: seed), CourseRun(course: .loop.laps(3), seed: seed), CourseRun(course: .loop, pause: (2000, 300), seed: seed)] {

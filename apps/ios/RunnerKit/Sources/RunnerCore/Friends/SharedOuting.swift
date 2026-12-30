@@ -187,7 +187,7 @@ extension SharedOuting {
         init?(_ recording: RunRecording, _ run: RunAnalysis, key: PrivacyKey) {
             guard let track = RouteTrack(recording, run, hidingEndsWith: key) else { return nil }
             places = track.lines.filter { ($0.last?.distance ?? 0) > ($0.first?.distance ?? 0) }
-            parts = places.map { run.tracks.stretch(from: $0[0].distance, to: $0[$0.count - 1].distance) }
+            parts = places.map { run.tracks.stretch(along: (($0[0].distance, $0[0].time), ($0[$0.count - 1].distance, $0[$0.count - 1].time))) }
             guard !parts.isEmpty else { return nil }
         }
 
@@ -202,7 +202,7 @@ extension SharedOuting {
                   }) else { return nil }
             // Only from what shows, or it would tell more than that.
             (self.walk, trailTime) = (walk, walk.bestTime(climb: trail.climb, descent: trail.descent))
-            parts = walk.parts.map { run.tracks.stretch(from: $0[0].distance, to: $0[$0.count - 1].distance) }
+            parts = walk.parts.map { run.tracks.stretch(along: (($0[0].distance, $0[0].time), ($0[$0.count - 1].distance, $0[$0.count - 1].time))) }
         }
 
         /// Fewer places, but at least one every 50 m, so a flyover keeps its pace.

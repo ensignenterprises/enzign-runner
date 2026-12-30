@@ -75,7 +75,8 @@ suspend fun Context.readShared(file: Uri): String? = withContext(Dispatchers.IO)
         bytes?.takeIf { it.size <= SharedOuting.LARGEST }?.decodeToString()
     } catch (_: IOException) {
         null
-    } catch (_: SecurityException) {
+    } catch (_: RuntimeException) {
+        // The other app's fault, such as a link that isn't good or allowed anymore.
         null
     }
 }

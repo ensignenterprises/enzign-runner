@@ -198,7 +198,10 @@ data class SharedOuting(
             if (run.total.time < 1) return null
             val track = mapKey?.takeIf { run.activity == Activity.RUN && run.tracks.canPlaceDistance }?.let { RouteTrack.of(recording, run, it) }
             val shown = track?.lines?.filter { it.last().distance > it.first().distance }?.ifEmpty { null }
-            val parts = shown?.map { run.tracks.stretch(it.first().distance, it.last().distance) } ?: listOf(run.total)
+            val parts = shown?.map { line ->
+                // By its own times. A stop just before the line begins is hidden, too.
+                run.tracks.stretch(line.first().distance, line.last().distance, line.first().time, line.last().time)
+            } ?: listOf(run.total)
             fun sum(of: (Stretch) -> Double) = parts.fold(0.0) { sum, part -> sum + of(part) }
             val seconds = sum { it.time }
             if (seconds < 1) return null

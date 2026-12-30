@@ -60,6 +60,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.IOException
+import java.util.UUID
 
 /** Chooses what a friend sees of a run, and shows exactly that. */
 @Composable
@@ -82,12 +83,12 @@ fun SendScreen(run: SavedRun?, groups: GroupsModel, view: GroupsView, onBack: ()
     }
 
     fun send() {
-        val ready = parcel ?: return
-        val shown = choice ?: return
+        // Never what the switches said a moment ago: the first version that goes out is for good.
+        val ready = parcel?.takeIf { it.choice == choice } ?: return
         focus.clearFocus()
         isSending = true
         scope.launch {
-            val file = groups.file(ready, called, shown)
+            val file = groups.file(ready, called)
             problem = when {
                 file == null -> "Try again"
                 !context.send(file, "${called.trim()} ${ready.outing.title(format)}") -> "Can't save on this phone"
@@ -122,7 +123,8 @@ fun SendScreen(run: SavedRun?, groups: GroupsModel, view: GroupsView, onBack: ()
         problem?.let { Figure(R.drawable.ic_triangle_alert, "Problem", it) }
         Box(Modifier.align(Alignment.CenterHorizontally), Alignment.Center) {
             GoldButton(
-                R.drawable.ic_send, "Send", Modifier.size(64.dp), CircleShape, isEnabled = parcel != null && cleaned(called) != null && !isSending, onClick = ::send,
+                R.drawable.ic_send, "Send", Modifier.size(64.dp), CircleShape, isEnabled = parcel?.choice == choice && choice != null && cleaned(called) != null && !isSending,
+                onClick = ::send,
             )
             if (isSending) CircularProgressIndicator(Modifier.size(64.dp).padding(2.dp), Warm.ink)
         }
@@ -151,9 +153,11 @@ private const val TYPE = "application/vnd.ensignenterprises.runner+json"
 private suspend fun Context.send(text: String, name: String): Boolean {
     val file = try {
         withContext(Dispatchers.IO) {
-            val folder = File(cacheDir, "sending")
-            // What was sent before is with whoever got it.
-            folder.deleteRecursively()
+            val all = File(cacheDir, "sending")
+            // Whoever got one has read it by now.
+            all.listFiles()?.filter { it.lastModified() < System.currentTimeMillis() - 86_400_000 }?.forEach { it.deleteRecursively() }
+            // Each has a place of its own, because an app that got one may open that link again.
+            val folder = File(all, "${UUID.randomUUID()}")
             if (!folder.mkdirs()) throw IOException("Can't make the folder")
             // Some letters can't be in the name of a file.
             File(folder, "${name.replace(Regex("[^\\p{L}\\p{N} .,'-]"), " ").take(80).trim()}.enzignrun").apply { writeText(text) }
