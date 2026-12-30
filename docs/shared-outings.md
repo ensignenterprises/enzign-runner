@@ -43,7 +43,9 @@ as sent once its share sheet opens.
 Distance, rests, heights, climb and heart rate of a line come only from readings on that
 line. Only the
 barometer's starting height uses the whole run: it is the usual difference to the GPS, so
-it has the error of the GPS in it and nothing about the ground.
+it has the error of the GPS in it and nothing about the ground. The whole run also says
+whether the GPS or the steps measure its distance, and how far apart two points of a line
+can be. Neither says where someone was.
 
 Something is left. A friend who gets the same way on one day without a map and on
 another day with one can compare the two, if they guess that it was the same way.

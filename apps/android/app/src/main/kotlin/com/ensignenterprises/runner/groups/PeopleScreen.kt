@@ -1,6 +1,7 @@
 package com.ensignenterprises.runner.groups
 
 import android.content.Intent
+import android.widget.Toast
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -127,7 +128,9 @@ private fun ColumnScope.People(group: GroupState, groups: GroupsModel, view: Gro
     removing?.let { member -> Ask("Remove ${member.name}?", "Remove", onNo = { removing = null }) { scope.launch { groups.remove(member.id, group.id) } } }
     if (isRenamingMe) {
         // Outlives this page, or going back right away could lose it.
-        Rename(group.myName, "Your name", "In all your groups, and on what you send to friends", onDone = { isRenamingMe = false }) { name -> app.scope.launch { groups.callMe(name) } }
+        Rename(group.myName, "Your name", "In all your groups, and on what you send to friends", onDone = { isRenamingMe = false }) { name ->
+            app.scope.launch { if (!groups.callMe(name)) Toast.makeText(app, "Can't save this name", Toast.LENGTH_LONG).show() }
+        }
     }
     if (isRenaming) Rename(group.name, "Name of the group", onDone = { isRenaming = false }) { scope.launch { groups.rename(group.id, it) } }
 }

@@ -53,7 +53,8 @@ public struct RouteTrack: Equatable, Sendable {
                     distance: run.tracks.distance.value(at: time), time: time
                 )
                 // Ran far but ended up close by, such as out and back through a tunnel.
-                let ran = run.tracks.canPlaceDistance ? place.distance - (lines.last?.last?.distance ?? 0) : 0
+                // Without the scale of the whole run, which nothing on a shared line may show.
+                let ran = run.tracks.canPlaceDistance ? (place.distance - (lines.last?.last?.distance ?? 0)) / run.tracks.distanceStretch : 0
                 if let previous, max(previous.distance(to: point), ran) <= longest,
                    !clock.hasPause(from: previous.time, to: point.time) {
                     lines[lines.count - 1].append(place)

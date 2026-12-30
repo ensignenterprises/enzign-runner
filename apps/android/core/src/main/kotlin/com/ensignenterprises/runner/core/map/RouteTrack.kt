@@ -44,7 +44,8 @@ class RouteTrack private constructor(
                     val time = clock.active(point.time)
                     val place = Place(point.latitude, point.longitude, run.tracks.distance.value(time), time)
                     // Ran far but ended up close by, such as out and back through a tunnel.
-                    val ran = if (run.tracks.canPlaceDistance) place.distance - (lines.lastOrNull()?.last()?.distance ?: 0.0) else 0.0
+                    // Without the scale of the whole run, which nothing on a shared line may show.
+                    val ran = if (run.tracks.canPlaceDistance) (place.distance - (lines.lastOrNull()?.last()?.distance ?: 0.0)) / run.tracks.distanceStretch else 0.0
                     val continues = previous != null && max(previous.distance(point), ran) <= longest &&
                         !clock.hasPause(previous.time, point.time)
                     if (continues) lines.last() += place else lines += mutableListOf(place)

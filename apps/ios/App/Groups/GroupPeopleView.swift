@@ -15,6 +15,8 @@ struct GroupPeopleView: View {
     @State private var name = ""
     @State private var isRenamingMe = false
     @State private var myName = ""
+    /// The new name couldn't be saved.
+    @State private var isFull = false
 
     var body: some View {
         Group {
@@ -48,7 +50,7 @@ struct GroupPeopleView: View {
                         }
                     }
                 }
-                if let problem = groups.problems[id] { Figure(icon: "triangle-alert", label: "Problem", value: problem.text) }
+                if let problem = isFull ? .storage : groups.problems[id] { Figure(icon: "triangle-alert", label: "Problem", value: problem.text) }
                 if group.isHost { invite }
                 ForEach(groups.waiting[id] ?? []) { person in waiting(person) }
                 SectionWord(icon: "users", word: "\(group.members.count)")
@@ -95,8 +97,8 @@ struct GroupPeopleView: View {
 
     private func callMe(_ name: String) {
         guard let new = HikeFile.cleaned(name.replacingOccurrences(of: "\n", with: " "), longest: SharedOuting.longestName) else { return }
-        friends.call(me: new)
-        Task { await groups.call(me: new) }
+        isFull = !friends.call(me: new)
+        if !isFull { Task { await groups.call(me: new) } }
     }
 
     @ViewBuilder private var invite: some View {

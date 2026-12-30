@@ -89,7 +89,8 @@ final class FriendsModel {
 
     func remove(_ outing: SharedOuting.Key) { change { $0.remove(outing) } }
     func remove(person: UUID) { change { $0.remove(person: person) } }
-    func call(me name: String) { change { $0.call(me: name) } }
+    /// False when it can't be saved.
+    @discardableResult func call(me name: String) -> Bool { change { $0.call(me: name) } }
 
     // MARK: Sending
 
