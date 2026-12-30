@@ -15,6 +15,8 @@ internal class SavedFile<T>(private val file: File, private val kind: KSerialize
         class Value<T>(val value: T) : Content<T>
     }
 
+    val exists get() = file.exists()
+
     /** Throws when there is a file that can't be read right now. Don't write then. */
     @Throws(IOException::class)
     fun read(): Content<T> {

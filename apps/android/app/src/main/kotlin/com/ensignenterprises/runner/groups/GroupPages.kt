@@ -20,7 +20,7 @@ fun NavGraphBuilder.groupPages(pages: NavHostController, groups: GroupsModel, in
     fun open(page: String) = pages.navigate(page) { launchSingleTop = true }
     composable("join") {
         val view by groups.view.collectAsStateWithLifecycle()
-        JoinScreen(groups, view, invite, back) { id -> pages.navigate("group/$id/${Activity.RUN}") { popUpTo("home") } }
+        JoinScreen(groups, view, invite, back)
     }
     composable("group/{id}/{activity}") { entry ->
         val view by groups.view.collectAsStateWithLifecycle()

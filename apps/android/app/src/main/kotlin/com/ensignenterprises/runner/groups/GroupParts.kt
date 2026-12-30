@@ -182,3 +182,9 @@ fun JoinRow(onClick: () -> Unit) = OpenRow("Join a group", onClick) {
     Text("Join a group", Modifier.weight(1f), style = Warm.serif, fontSize = 18.sp)
     Glyph(R.drawable.ic_chevron_right, size = 16.dp, color = Warm.muted)
 }
+
+/** The phone can't open its keys. It tries again each time the app opens. */
+@Composable
+fun LockedRow() = Figure(
+    R.drawable.ic_triangle_alert, "Problem", "Groups can't be opened right now", Modifier.padding(horizontal = 12.dp, vertical = 16.dp),
+)

@@ -51,7 +51,9 @@ data class Trail(
             // trail. That also keeps its map from covering half the world.
             return places.size > 1 && distance in 1.0..LONGEST && abs(drawn - distance) < 100 + distance / 4 &&
                 extra <= max(FARTHEST_ASIDE, distance) &&
-                others.all { side -> side.firstOrNull()?.let { it.away(places) <= FARTHEST_ASIDE } ?: true } &&
+                // More than any trail has, and enough to keep a phone busy for minutes.
+                others.size.toLong() * places.size <= 20_000_000 &&
+                others.all { side -> side.firstOrNull()?.isNear(places, FARTHEST_ASIDE) ?: true } &&
                 heights.size < 10_000 && heights.all { it in -1000.0..100_000.0 } && listOfNotNull(climb, descent).all { it >= 0 } &&
                 id.isNotEmpty() && name.isNotEmpty()
         }
@@ -132,17 +134,20 @@ private fun Place.offset(to: Place): Pair<Double, Double> {
 
 internal fun Place.meters(to: Place): Double = offset(to).let { hypot(it.first, it.second) }
 
-/** Meters to the closest part of a line. */
-private fun Place.away(line: List<Place>): Double {
-    var best = line.firstOrNull()?.meters(this) ?: return Double.POSITIVE_INFINITY
-    for ((a, b) in line.zipWithNext()) {
-        // Too far away to matter, which saves most of the work.
-        if (a.meters(this) - (b.distance - a.distance) > best) continue
-        val along = a.offset(b)
+/** Whether some part of a line is at most so many meters away. */
+private fun Place.isNear(line: List<Place>, limit: Double): Boolean {
+    for (index in line.indices) {
+        val a = line[index]
         val here = a.offset(this)
+        val away = hypot(here.first, here.second)
+        if (away <= limit) return true
+        val b = line.getOrNull(index + 1) ?: return false
+        // Too far away to matter, which saves most of the work.
+        if (away - (b.distance - a.distance) > limit) continue
+        val along = a.offset(b)
         val length = along.first * along.first + along.second * along.second
         val share = if (length > 0) min(1.0, max(0.0, (along.first * here.first + along.second * here.second) / length)) else 0.0
-        best = min(best, hypot(here.first - share * along.first, here.second - share * along.second))
+        if (hypot(here.first - share * along.first, here.second - share * along.second) <= limit) return true
     }
-    return best
+    return false
 }

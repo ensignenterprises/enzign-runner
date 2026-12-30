@@ -5,6 +5,7 @@ import com.ensignenterprises.runner.core.friends.Id
 import com.ensignenterprises.runner.core.friends.SavedFile
 import com.ensignenterprises.runner.core.friends.ShareChoice
 import com.ensignenterprises.runner.core.friends.SharedOuting
+import com.ensignenterprises.runner.core.friends.idOf
 import com.ensignenterprises.runner.core.friends.wire
 import com.ensignenterprises.runner.core.recording.Activity
 import kotlinx.coroutines.CoroutineDispatcher
@@ -15,7 +16,9 @@ import kotlinx.serialization.Serializable
 import java.io.File
 import java.io.IOException
 import java.security.MessageDigest
+import java.time.DateTimeException
 import java.time.Instant
+import java.time.ZoneId
 import java.util.Base64
 import java.util.UUID
 import kotlin.math.max
@@ -38,6 +41,11 @@ data class GroupState(
      * group's business.
      */
     val since: String,
+    /**
+     * The time zone that [since] is a day in. In another one, a run from the evening
+     * before could look like one from that day.
+     */
+    val zone: String = ZoneId.systemDefault().id,
     /**
      * The day the owner left. Only what a server could use against them if they come
      * back is still here then.
@@ -111,6 +119,16 @@ data class GroupState(
         val isPast: Boolean = false,
     )
 
+    /** Whether something happened after the owner came in. The same wherever the phone is now. */
+    fun covers(at: Instant): Boolean {
+        val zone = try {
+            ZoneId.of(zone)
+        } catch (_: DateTimeException) {
+            ZoneId.systemDefault()
+        }
+        return SharedOuting.day(at, zone) >= since
+    }
+
     // Members
 
     fun member(id: UUID) = members.firstOrNull { it.id == id }
@@ -157,7 +175,7 @@ data class GroupState(
     private fun forgotten(all: Map<UUID, Sent>) = all.mapValues { it.value.copy(has = null) }
 
     private fun startedOver(today: String) = copy(
-        since = today, sent = sent.mapValues { (_, all) -> all.mapValues { it.value.copy(has = null, isPast = true) } },
+        since = today, zone = ZoneId.systemDefault().id, sent = sent.mapValues { (_, all) -> all.mapValues { it.value.copy(has = null, isPast = true) } },
     )
 
     // Leaving
@@ -368,14 +386,26 @@ class GroupKeeper(
         @Throws(IOException::class)
         fun save(state: GroupState, folder: File) = file(state.id, folder).write(state)
 
+        class Found(
+            val groups: List<GroupState>,
+            /** What was in these is lost, such as what the owner chose not to share. */
+            val damaged: Set<UUID>,
+        )
+
         /** Every group the owner is in or was in. Throws when they can't be read right now. */
         @Throws(IOException::class)
-        fun all(folder: File): List<GroupState> {
-            if (!folder.exists()) return emptyList()
-            return (folder.listFiles() ?: throw IOException("Can't read the folder"))
-                .filter { it.name.startsWith("group-") && it.extension == "json" }
-                .mapNotNull { (SavedFile(it, GroupState.serializer()).read() as? SavedFile.Content.Value)?.value }
-                .sortedWith(compareBy({ it.name }, { it.id.toString() }))
+        fun all(folder: File): Found {
+            if (!folder.exists()) return Found(emptyList(), emptySet())
+            val groups = mutableListOf<GroupState>()
+            val damaged = mutableSetOf<UUID>()
+            for (file in folder.listFiles() ?: throw IOException("Can't read the folder")) {
+                if (!file.name.startsWith("group-") || file.extension != "json") continue
+                when (val content = SavedFile(file, GroupState.serializer()).read()) {
+                    is SavedFile.Content.Value -> groups += content.value
+                    else -> idOf(file.nameWithoutExtension.removePrefix("group-"))?.let { damaged += it }
+                }
+            }
+            return Found(groups.sortedWith(compareBy({ it.name }, { it.id.toString() })), damaged)
         }
     }
 }

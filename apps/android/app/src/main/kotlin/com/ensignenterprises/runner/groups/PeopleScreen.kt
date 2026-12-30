@@ -112,8 +112,7 @@ private fun ColumnScope.People(group: GroupState, groups: GroupsModel, view: Gro
         val question = if (group.isHost) "Forget the group on this phone? Its server keeps running." else "Leave the group? What the others have of you stays with them."
         Ask(question, if (group.isHost) "Forget" else "Leave", onNo = { isLeaving = false }) {
             scope.launch {
-                groups.leave(group.id)
-                onLeft()
+                if (groups.leave(group.id)) onLeft()
             }
         }
     }

@@ -109,6 +109,12 @@ class SharedOutingTest {
         assertNull(hike(good.replace("1112", "9000")), "Its line is much shorter")
         assertNull(hike(good.replace("120.5", "-3")))
         assertNull(hike(good.replace("Ridge", "Ri\\ndge\\u0007")))
+        // Side paths near and far. Thousands of them can't keep the phone busy.
+        fun sides(all: String) = good.replace("\"level\"", "\"sides\":[$all],\"level\"")
+        assertNotNull(hike(sides("\"_c`|@~reqF??\"")))
+        assertNull(hike(sides("\"????\"")))
+        val zigzag = "\"line\":\"_c`|@~reqF" + "?A?@".repeat(20_000) + "o}@?\""
+        assertNull(hike(sides(List(2000) { "\"_c`|@~reqF??\"" }.joinToString(",")).replace(Regex("\"line\":\"[^\"]*\""), Regex.escapeReplacement(zigzag))))
     }
 
     /** Someone who has a file knows the ids in it, and can write another one. */

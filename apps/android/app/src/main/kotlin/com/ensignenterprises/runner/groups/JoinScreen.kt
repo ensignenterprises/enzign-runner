@@ -46,15 +46,13 @@ import com.ensignenterprises.runner.ui.GoldButton
 import com.ensignenterprises.runner.ui.Warm
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
-import java.util.UUID
 
 /** Uses an invite, from a link that was opened or copied. */
 @Composable
-fun JoinScreen(groups: GroupsModel, view: GroupsView, opened: MutableStateFlow<String?>, onBack: () -> Unit, onJoined: (UUID) -> Unit) {
+fun JoinScreen(groups: GroupsModel, view: GroupsView, opened: MutableStateFlow<String?>, onBack: () -> Unit) {
     // Not saved for later: whoever has it can use it.
     var invite by remember { mutableStateOf<GroupInvite?>(null) }
     var name by rememberSaveable { mutableStateOf<String?>(null) }
-    var isJoining by remember { mutableStateOf(false) }
     var problem by remember { mutableStateOf<String?>(null) }
     val scope = rememberCoroutineScope()
     val clipboard = LocalClipboard.current
@@ -69,17 +67,15 @@ fun JoinScreen(groups: GroupsModel, view: GroupsView, opened: MutableStateFlow<S
 
     fun join() {
         val link = invite ?: return
-        if (isJoining || cleaned(called) == null) return
-        isJoining = true
+        if (view.isJoining || cleaned(called) == null) return
         problem = null
         focus.clearFocus()
         scope.launch {
             try {
-                onJoined(groups.join(link, called))
+                // The group's page opens by itself, also when this one is gone by then.
+                groups.join(link, called)
             } catch (failed: GroupException) {
                 problem = failed.problem.text
-            } finally {
-                isJoining = false
             }
         }
     }
@@ -121,9 +117,9 @@ fun JoinScreen(groups: GroupsModel, view: GroupsView, opened: MutableStateFlow<S
             Box(contentAlignment = Alignment.Center) {
                 GoldButton(
                     R.drawable.ic_check, "Join", Modifier.size(64.dp), CircleShape,
-                    isEnabled = invite != null && cleaned(called) != null && !isJoining, onClick = ::join,
+                    isEnabled = invite != null && cleaned(called) != null && !view.isJoining, onClick = ::join,
                 )
-                if (isJoining) CircularProgressIndicator(Modifier.size(64.dp).padding(2.dp), Warm.ink)
+                if (view.isJoining) CircularProgressIndicator(Modifier.size(64.dp).padding(2.dp), Warm.ink)
             }
         }
     }

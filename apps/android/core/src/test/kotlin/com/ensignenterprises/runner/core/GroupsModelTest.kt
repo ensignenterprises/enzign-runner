@@ -16,6 +16,8 @@ import com.ensignenterprises.runner.core.recording.RoutePoint
 import com.ensignenterprises.runner.core.recording.RunRecorder
 import com.ensignenterprises.runner.core.recording.SavedRun
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runTest
@@ -33,7 +35,9 @@ import org.junit.jupiter.api.io.TempDir
 import java.io.File
 import java.io.IOException
 import java.time.Instant
+import java.time.ZoneOffset
 import java.util.Base64
+import java.util.TimeZone
 import java.util.UUID
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -221,9 +225,9 @@ class GroupsModelTest {
         suspend fun join() = groups.join(invite, name)
 
         /** A finished run of 40 minutes, now or in the past. */
-        fun run(daysAgo: Long = 0, activity: Activity = Activity.RUN): SavedRun {
+        fun run(daysAgo: Long = 0, hoursAgo: Long = 0, activity: Activity = Activity.RUN): SavedRun {
             val id = UUID.randomUUID()
-            val start = Instant.now().minusSeconds(daysAgo * 86_400)
+            val start = Instant.now().minusSeconds(daysAgo * 86_400 + hoursAgo * 3600)
             shelf.journal(id).use { journal ->
                 journal.add(RunRecorder.Event.Started(activity, start.toEpochMilli()))
                 for (second in 0..2400) {
@@ -417,6 +421,18 @@ class GroupsModelTest {
         phone.secrets.isLocked = false
         assertTrue(phone.groups.load())
         assertEquals(before, phone.secrets.all)
+        phone.join()
+        // Losing one isn't the first use of the app.
+        for (name in listOf("signing", "locking")) {
+            phone.restart()
+            val lost = assertNotNull(phone.secrets.all.remove(name))
+            assertFalse(phone.groups.load())
+            assertTrue(phone.view.isLocked)
+            assertFalse(name in phone.secrets.all)
+            phone.secrets.all[name] = lost
+            assertTrue(phone.groups.load())
+            assertFalse(phone.view.isLocked)
+        }
         phone.restart()
         phone.secrets.all["signing"] = ByteArray(97)
         assertFalse(phone.groups.load())
@@ -446,5 +462,100 @@ class GroupsModelTest {
         maya.groups.syncAll()
         host.groups.syncAll()
         assertEquals(SharedOuting.day(Instant.now()), host.outings.single().day)
+    }
+
+    /** Late in the evening, someone records a run. They join the next day, and travel east. */
+    @Test
+    fun `another time zone brings no run from before`() = runTest {
+        val before = TimeZone.getDefault()
+        try {
+            // A zone where it is just after midnight, so an hour ago was yesterday.
+            val now = Instant.now().atOffset(ZoneOffset.UTC)
+            val minutes = now.hour * 60 + now.minute
+            fun zone(shift: Int) = TimeZone.getTimeZone(ZoneOffset.ofTotalSeconds(((shift - minutes + 720).mod(1440) - 720) * 60))
+            TimeZone.setDefault(zone(5))
+            val (host, maya) = two()
+            maya.run(hoursAgo = 1)
+            maya.groups.syncAll()
+            assertTrue(maya.view.sent.isEmpty())
+            // Three hours to the east, an hour ago was today.
+            TimeZone.setDefault(zone(185))
+            maya.groups.syncAll()
+            assertTrue(maya.view.sent.isEmpty())
+            // What was shared stays, wherever they go.
+            maya.run()
+            maya.groups.syncAll()
+            assertEquals(1, maya.view.sent.size)
+            TimeZone.setDefault(zone(-300))
+            maya.groups.syncAll()
+            host.groups.syncAll()
+            assertEquals(1, host.outings.size)
+        } finally {
+            TimeZone.setDefault(before)
+        }
+    }
+
+    /** The goodbye of the last time must not take the new key with it. */
+    @Test
+    fun `coming back while the goodbye is on its way`() = runTest {
+        val (_, maya) = two()
+        val id = maya.group.id
+        server.isOff = true
+        maya.groups.leave(id)
+        testScheduler.runCurrent()
+        server.isOff = false
+        backgroundScope.launch { maya.groups.syncAll() }
+        assertEquals(id, maya.join())
+        testScheduler.runCurrent()
+        assertTrue("tunnel-$id" in maya.secrets.all)
+        maya.restart()
+        maya.groups.syncAll()
+        assertNull(maya.view.problems[id])
+        assertEquals(1, maya.view.groups.size)
+    }
+
+    @Test
+    fun `joining goes on when its page closes`() = runTest {
+        val phone = Phone("Maya", this)
+        val page = backgroundScope.launch(start = CoroutineStart.UNDISPATCHED) { phone.join() }
+        assertTrue(phone.view.isJoining)
+        page.cancel()
+        testScheduler.runCurrent()
+        assertFalse(phone.view.isJoining)
+        assertEquals(phone.group.id, phone.groups.joined.value)
+    }
+
+    @Test
+    fun `leaving without room changes nothing`() = runTest {
+        val (host, maya) = two()
+        val id = maya.group.id
+        val groups = File(maya.home, "groups")
+        val aside = File(maya.home, "aside")
+        assertTrue(groups.renameTo(aside) && groups.createNewFile())
+        assertFalse(maya.groups.leave(id))
+        assertEquals(GroupProblem.STORAGE, maya.view.problems[id])
+        assertTrue(groups.delete() && aside.renameTo(groups))
+        // It still works, and can be left later.
+        maya.run()
+        maya.groups.syncAll()
+        host.groups.syncAll()
+        assertEquals(1, host.outings.size)
+        assertTrue(maya.groups.leave(id))
+        assertTrue(maya.view.groups.isEmpty())
+    }
+
+    /** Nobody knows anymore what was switched off. */
+    @Test
+    fun `a group whose file is damaged shares nothing until its owner chooses`() = runTest {
+        val (_, maya) = two()
+        val id = maya.group.id
+        maya.groups.change(id) { it.copy(choice = GroupState.Choice(run = null)) }
+        File(maya.home, "groups/group-$id.json").writeText("{")
+        maya.run()
+        maya.restart()
+        maya.join()
+        maya.groups.syncAll()
+        assertEquals(GroupState.Choice(null, null), maya.group.choice)
+        assertTrue(maya.view.sent.isEmpty() && server.boxes.isEmpty())
     }
 }

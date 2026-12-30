@@ -12,6 +12,7 @@ import com.ensignenterprises.runner.core.recording.RecordingShelf
 import com.ensignenterprises.runner.core.recording.SavedRun
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -42,6 +43,9 @@ interface SecretStore {
 /** What the group screens show. */
 data class GroupsView(
     val isLoaded: Boolean = false,
+    /** The phone's keys or files can't be read. The next look tries again. */
+    val isLocked: Boolean = false,
+    val isJoining: Boolean = false,
     /** What the owner is called. */
     val name: String = "",
     val groups: List<GroupState> = emptyList(),
@@ -89,13 +93,29 @@ class GroupsModel(
 
     /** Groups that were left while their server was off. It hears it later. */
     private val goodbyes = mutableSetOf<UUID>()
+
+    /** Groups whose file was damaged. */
+    private val damaged = mutableSetOf<UUID>()
+
+    private val _joined = MutableStateFlow<UUID?>(null)
+
+    /** A group that was just joined, until its page shows. The page for joining can be gone by then. */
+    val joined: StateFlow<UUID?> = _joined.asStateFlow()
+
+    fun openedJoined() {
+        _joined.value = null
+    }
+
     private var keys: PhoneKeys? = null
     private var book = SentBook()
     private val bookFile = SavedFile(File(folder, "sent.json"), SentBook.serializer())
     private val loading = Mutex()
     private val writing = Mutex()
 
-    private class Loaded(val keys: PhoneKeys, val book: SentBook, val groups: List<GroupState>, val clients: Map<UUID, GroupClient>, val goodbyes: Set<UUID>)
+    /** Only one at a time changes the key of a way to a group. */
+    private val tunnels = Mutex()
+
+    private class Loaded(val keys: PhoneKeys, val book: SentBook, val groups: List<GroupState>, val clients: Map<UUID, GroupClient>, val goodbyes: Set<UUID>, val damaged: Set<UUID>)
 
     /** Again later when it didn't work, such as when the phone's key store is busy. */
     suspend fun load(): Boolean = loading.withLock {
@@ -103,9 +123,11 @@ class GroupsModel(
         val loaded = try {
             withContext(files) { read() }
         } catch (_: IOException) {
+            _view.update { it.copy(isLocked = true) }
             return false
         }
         book = loaded.book
+        damaged += loaded.damaged
         for (state in loaded.groups) {
             if (state.leftOn != null) {
                 past[state.id] = state
@@ -116,15 +138,17 @@ class GroupsModel(
             }
         }
         keys = loaded.keys
-        _view.update { it.copy(isLoaded = true, name = book.name, sent = book.outings) }
+        _view.update { it.copy(isLoaded = true, isLocked = false, name = book.name, sent = book.outings) }
         true
     }
 
     @Throws(IOException::class)
     private fun read(): Loaded {
-        // One of the two that can't be read must not make this phone someone else.
-        val signing = secret("signing", { SigningKey.of(it) }) { SigningKey().let { it to it.saved } }
-        val locking = secret("locking", { LockingKey.of(it) }) { LockingKey().let { it to it.saved } }
+        // Once there is a group, a new key would make this phone someone else, or leave
+        // what others locked for it unread.
+        val isNew = !bookFile.exists && (!folder.exists() || folder.list()?.isEmpty() == true)
+        val signing = secret("signing", isNew, { SigningKey.of(it) }) { SigningKey().let { it to it.saved } }
+        val locking = secret("locking", isNew, { LockingKey.of(it) }) { LockingKey().let { it to it.saved } }
         val keys = PhoneKeys(signing, locking)
         val book = when (val saved = bookFile.read()) {
             is SavedFile.Content.Value -> saved.value
@@ -135,17 +159,19 @@ class GroupsModel(
                 SentBook(lostAt = Instant.now().toEpochMilli()).also(bookFile::write)
             }
         }
-        val groups = GroupKeeper.all(folder)
+        val found = GroupKeeper.all(folder)
+        val groups = found.groups
         val clients = groups.mapNotNull { state -> client(state, keys)?.let { state.id to it } }.toMap()
         val (left, current) = groups.partition { it.leftOn != null }
         // Each opens another one when it is needed.
         for (state in left) clients[state.id]?.close()
-        return Loaded(keys, book, groups, clients.filterKeys { id -> current.any { it.id == id } }, left.map { it.id }.filterTo(mutableSetOf()) { it in clients })
+        return Loaded(keys, book, groups, clients.filterKeys { id -> current.any { it.id == id } }, left.map { it.id }.filterTo(mutableSetOf()) { it in clients }, found.damaged)
     }
 
-    private fun <T> secret(name: String, of: (ByteArray) -> T?, make: () -> Pair<T, ByteArray>): T {
+    private fun <T> secret(name: String, isNew: Boolean, of: (ByteArray) -> T?, make: () -> Pair<T, ByteArray>): T {
         val saved = secrets.read(name)
         if (saved != null) return of(saved) ?: throw IOException("The $name key is damaged")
+        if (!isNew) throw IOException("The $name key is missing")
         val (new, bytes) = make()
         secrets.write(name, bytes)
         return new
@@ -193,8 +219,26 @@ class GroupsModel(
         }
     }
 
-    /** Uses an invite, and returns the group's id. Throws a [GroupException]. */
+    /**
+     * Uses an invite, and returns the group's id. Throws a [GroupException]. It goes on
+     * when the page for it closes: the server may have used the invite up already.
+     */
     suspend fun join(invite: GroupInvite, called: String): UUID {
+        if (view.value.isJoining) throw GroupException(GroupProblem.REFUSED)
+        _view.update { it.copy(isJoining = true) }
+        val (id, problem) = scope.async {
+            try {
+                enter(invite, called).also { _joined.value = it } to null
+            } catch (problem: GroupException) {
+                null to problem
+            } finally {
+                _view.update { it.copy(isJoining = false) }
+            }
+        }.await()
+        return id ?: throw problem ?: GroupException(GroupProblem.BROKEN)
+    }
+
+    private suspend fun enter(invite: GroupInvite, called: String): UUID {
         val name = cleaned(called.replace('\n', ' '))
         val keys = if (load()) keys else null
         if (keys == null || name == null) throw GroupException(GroupProblem.STORAGE)
@@ -251,14 +295,24 @@ class GroupsModel(
         // there now, because the owner can have left in the meantime.
         val old = open[id]
         val new = old?.let { Open(it.keeper, client, it.number) }
-            ?: opened(if (before == null) joined else view.value.group(id) ?: past[id] ?: joined, client)
+            ?: opened(
+                when {
+                    before != null -> view.value.group(id) ?: past[id] ?: joined
+                    // Nobody knows what the owner had switched off here, so they choose again.
+                    id in damaged -> joined.copy(choice = GroupState.Choice(run = null, hike = null))
+                    else -> joined
+                },
+                client,
+            )
         try {
-            withContext(files) { secrets.write(tunnel(id), secret.encodeToByteArray()) }
-            // From here on the key is for the group, and not for saying goodbye.
-            goodbyes -= id
+            tunnels.withLock {
+                // From here on the key is for the group, and not for saying goodbye.
+                goodbyes -= id
+                withContext(files) { secrets.write(tunnel(id), secret.encodeToByteArray()) }
+            }
             if (before == null) new.keeper.save() else new.keeper.change { it.cameBack(joined.since) to Unit }
         } catch (_: IOException) {
-            if (view.value.group(id) == null) withContext(files) { secrets.remove(tunnel(id)) }
+            if (view.value.group(id) == null) tunnels.withLock { withContext(files) { secrets.remove(tunnel(id)) } }
             throw GroupException(GroupProblem.STORAGE)
         } catch (_: GroupKeeper.Retired) {
             throw GroupException(GroupProblem.REFUSED)
@@ -267,6 +321,7 @@ class GroupsModel(
         old?.client?.close()
         open[id] = new
         past -= id
+        damaged -= id
         tell(id, null)
         show(new.keeper.state)
     }
@@ -330,7 +385,7 @@ class GroupsModel(
         for (run in runs) {
             // The group may have a forgotten one under a name that is lost. It is taken
             // back there, because nobody could do that later.
-            if (SharedOuting.day(run.startedAt) < group.since || book.isForgotten(run)) continue
+            if (!group.covers(run.startedAt) || book.isForgotten(run)) continue
             val known = book.original(run)
             // Nobody would get it. Then its numbers don't have to be decided either.
             if (known == null && group.others.none { group.choice(it.id)[run.activity] != null }) continue
@@ -387,31 +442,34 @@ class GroupsModel(
 
     /**
      * Leaves a group. It is over on this phone at once, and the server hears it as soon
-     * as it answers.
+     * as it answers. False when the phone couldn't save that.
      */
-    suspend fun leave(id: UUID) = scope.launch {
-        val shown = view.value.group(id) ?: return@launch
-        if (!leaving.add(id)) return@launch
+    suspend fun leave(id: UUID): Boolean = scope.async {
+        val shown = view.value.group(id) ?: return@async true
+        if (!leaving.add(id)) return@async false
         try {
             // First, so that what still runs can't send more or bring the group back.
             val left = open.remove(id)
             left?.keeper?.retire()
-            left?.client?.close()
             val state = (left?.keeper?.state ?: shown).left(SharedOuting.day(Instant.now()))
             try {
                 withContext(files) { GroupKeeper.save(state, folder) }
             } catch (_: IOException) {
                 // It stays when there is no room, and the owner can try again.
-                return@launch tell(id, GroupProblem.STORAGE)
+                if (left != null) open[id] = opened(left.keeper.state, left.client)
+                tell(id, GroupProblem.STORAGE)
+                return@async false
             }
+            left?.client?.close()
             past[id] = state
             _view.update { it.copy(groups = it.groups.filter { group -> group.id != id }, waiting = it.waiting - id, problems = it.problems - id) }
             goodbyes += id
             scope.launch { sayGoodbye(id) }
+            true
         } finally {
             leaving -= id
         }
-    }.join()
+    }.await()
 
     /**
      * Asks the server of a group that was left to forget this phone. It tries for a
@@ -420,9 +478,9 @@ class GroupsModel(
     private suspend fun sayGoodbye(id: UUID) {
         val keys = keys ?: return
         val state = past[id] ?: return
-        if (id !in goodbyes) return
         val client = try {
-            withContext(files) { client(state, keys) }
+            // Never with the key of someone who is back by now.
+            tunnels.withLock { if (id in goodbyes) withContext(files) { client(state, keys) } else return }
         } catch (_: IOException) {
             return
         }
@@ -436,7 +494,7 @@ class GroupsModel(
             client?.close()
         }
         // The owner may be back by now, with another key.
-        if (isDone && goodbyes.remove(id)) withContext(files) { secrets.remove(tunnel(id)) }
+        if (isDone) tunnels.withLock { if (goodbyes.remove(id)) withContext(files) { secrets.remove(tunnel(id)) } }
     }
 
     /** The owner chose something. It counts from the next time things go out. */

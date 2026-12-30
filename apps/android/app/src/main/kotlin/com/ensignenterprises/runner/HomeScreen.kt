@@ -47,6 +47,7 @@ import com.ensignenterprises.runner.core.recording.Activity
 import com.ensignenterprises.runner.core.recording.SavedRun
 import com.ensignenterprises.runner.groups.GroupRow
 import com.ensignenterprises.runner.groups.JoinRow
+import com.ensignenterprises.runner.groups.LockedRow
 import com.ensignenterprises.runner.ui.Glyph
 import com.ensignenterprises.runner.ui.GoldButton
 import com.ensignenterprises.runner.ui.Warm
@@ -79,7 +80,10 @@ fun HomeScreen(
                 items(groups.groups, key = { it.id }) { group ->
                     GroupRow(group, activity, groups) { onGroup(group.id, activity) }
                 }
-                if (groups.groups.isEmpty()) item(key = "join") { JoinRow(onJoin) }
+                // Also with a group already. Someone can be in several, or need a new invite.
+                item(key = "join") { JoinRow(onJoin) }
+            } else if (groups.isLocked) {
+                item(key = "locked") { LockedRow() }
             }
             items(shown.orEmpty(), key = { it.id }) { run -> RunRow(run, format) { onOpen(run.id) } }
         }
