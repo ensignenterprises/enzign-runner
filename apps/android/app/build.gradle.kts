@@ -90,6 +90,8 @@ val buildTunnel = tasks.register<Exec>("buildTunnel") {
     workingDir = repository
     val sdk = androidComponents.sdkComponents.sdkDirectory
     doFirst { environment("ANDROID_HOME", sdk.get().asFile.absolutePath) }
+    // Newer phones have pages of 16 KB. An NDK before 28 makes a library for them only when told.
+    environment("CGO_LDFLAGS", "-Wl,-z,max-page-size=16384")
     commandLine("bash", "tools/build-tunnel.sh", tunnelLibrary.get().asFile.absolutePath)
 }
 
