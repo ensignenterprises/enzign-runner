@@ -70,8 +70,9 @@ def patiently(work, url):
             return work()
         except (OSError, http.client.HTTPException) as error:
             busy = not isinstance(error, urllib.error.HTTPError) or error.code == 429 or error.code >= 500
-            if busy and wait is None:
-                # trail-maps-again.yml looks for these words, and tries on another computer.
+            if wait is None and isinstance(error, urllib.error.URLError) and not isinstance(error, urllib.error.HTTPError):
+                # No connection at all. trail-maps-again.yml looks for these words,
+                # and tries on another computer. A full disk would be full there too.
                 print(f"TURNED AWAY by {url}: {addresses(url)}", file=sys.stderr, flush=True)
             if not busy or wait is None:
                 raise

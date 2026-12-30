@@ -430,6 +430,10 @@ class Downloading(unittest.TestCase):
         with self.assertRaises(urllib.error.HTTPError):
             build.patiently(gone, "https://x.org/a")
         self.assertEqual(gone.call_count, 1)
+        # Another computer doesn't help against these.
+        for error in [urllib.error.HTTPError("", 503, "busy", {}, None), OSError("pmtiles stopped with 1")]:
+            with self.assertRaises(OSError):
+                build.patiently(unittest.mock.Mock(side_effect=error), "https://x.org/a")
         self.assertEqual(self.errors.getvalue().count(words), 1)
 
     def test_a_map_that_is_gone_stops_at_once(self):
