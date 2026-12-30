@@ -110,11 +110,11 @@ final class GroupsModel {
     func join(_ invite: GroupInvite, as name: String) async throws(GroupProblem) -> UUID {
         load()
         guard let keys else { throw .storage }
-        let secret: String, joined: GroupState
+        let secret: String, joined: GroupState, zone = TimeZone.current
         do {
             let key = try door.newKey(), link = try door.link(to: invite.address, with: key.secret)
             secret = key.secret
-            joined = try await GroupClient.join(invite, as: name, today: SharedOuting.day(of: .now), tunnel: key.open, over: link, keys: keys)
+            joined = try await GroupClient.join(invite, as: name, today: SharedOuting.day(of: .now), zone: zone, tunnel: key.open, over: link, keys: keys)
         } catch let problem as GroupProblem { throw problem } catch { throw .broken }
         let id = joined.id, today = joined.since
         guard let client = client(to: joined.address, with: secret) else { throw .broken }
@@ -138,7 +138,7 @@ final class GroupsModel {
         // From here on the key is for the group, and not for saying goodbye.
         goodbyes[id] = nil
         do {
-            if before == nil { try await new.keeper.save() } else { try await new.keeper.change { $0.comeBack(today: today) } }
+            if before == nil { try await new.keeper.save() } else { try await new.keeper.change { $0.comeBack(today: today, zone: zone) } }
         } catch {
             if group(id) == nil { KeychainStore.remove("group-tunnel", id.uuidString) }
             throw .storage
@@ -230,9 +230,10 @@ final class GroupsModel {
     }
 
     /// Leaves a group. It is over on this phone at once, and the server hears it as
-    /// soon as it answers.
-    func leave(_ id: UUID) async {
-        guard let shown = group(id), leaving.insert(id).inserted else { return }
+    /// soon as it answers. False when the phone couldn't save that.
+    func leave(_ id: UUID) async -> Bool {
+        guard let shown = group(id) else { return true }
+        guard leaving.insert(id).inserted else { return false }
         defer { leaving.remove(id) }
         // First, so that what still runs can't send more or bring the group back.
         let left = open.removeValue(forKey: id)
@@ -243,13 +244,15 @@ final class GroupsModel {
         do { try GroupKeeper.save(state, in: folder) } catch {
             // It stays when there is no room, and the owner can try again.
             if let left { open[id] = opened(last, left.client) }
-            return problems[id] = .storage
+            problems[id] = .storage
+            return false
         }
         past[id] = state
         groups.removeAll { $0.id == id }
         (waiting[id], problems[id]) = (nil, nil)
         goodbyes[id] = UUID()
         Task { await sayGoodbye(id) }
+        return true
     }
 
     /// Asks the server of a group that was left to forget this phone. It tries for a

@@ -118,7 +118,17 @@ data class GroupState(
          * kept of it stays theirs.
          */
         val isPast: Boolean = false,
+        /** What isn't known while no answer came. Null also when the server forgot what they had. */
+        val doubt: Doubt? = null,
     )
+
+    enum class Doubt {
+        /** They have one, and maybe not the last version of it. */
+        WHICH,
+
+        /** They may have one or not. */
+        WHETHER,
+    }
 
     /** Whether something happened after the owner came in. The same wherever the phone is now. */
     fun covers(at: Instant): Boolean {
@@ -146,7 +156,7 @@ data class GroupState(
     internal class Listed(val card: GroupCard, val isHost: Boolean, val since: String)
 
     /** Takes the list from the server. Cards that aren't right are left out before. */
-    internal fun updated(name: String, isIn: Boolean, new: List<Listed>, today: String): GroupState {
+    internal fun updated(name: String, isIn: Boolean, new: List<Listed>, today: String, zone: ZoneId = ZoneId.systemDefault()): GroupState {
         // Before the first look, nobody is news.
         val isFirst = !this.isIn
         if (!isIn) return copy(name = name, isIn = false)
@@ -157,7 +167,7 @@ data class GroupState(
         val newKey = new.filter { one -> member(one.card.id)?.let { it.box != one.card.box } ?: false }.mapTo(mutableSetOf()) { it.card.id }
         val ids = new.mapTo(mutableSetOf()) { it.card.id }
         val names = new.associate { it.card.id to it.card.name }
-        val start = if (me in beenAway) startedOver(today) else this
+        val start = if (me in beenAway) startedOver(today, zone) else this
         return start.copy(
             name = name, isIn = true, wasRemoved = false, isHost = new.any { it.card.id == me && it.isHost },
             members = new.map { one ->
@@ -173,10 +183,10 @@ data class GroupState(
     }
 
     /** Nobody knows what they have. The revisions stay. */
-    private fun forgotten(all: Map<UUID, Sent>) = all.mapValues { it.value.copy(has = null) }
+    private fun forgotten(all: Map<UUID, Sent>) = all.mapValues { it.value.copy(has = null, doubt = null) }
 
-    private fun startedOver(today: String) = copy(
-        since = today, zone = ZoneId.systemDefault().id, sent = sent.mapValues { (_, all) -> all.mapValues { it.value.copy(has = null, isPast = true) } },
+    private fun startedOver(today: String, zone: ZoneId) = copy(
+        since = today, zone = zone.id, sent = sent.mapValues { (_, all) -> all.mapValues { it.value.copy(has = null, doubt = null, isPast = true) } },
     )
 
     // Leaving
@@ -195,8 +205,8 @@ data class GroupState(
      * Uses another invite of the same group. Unless the owner was in it all the time,
      * sharing starts today. They may have been turned away before.
      */
-    fun cameBack(today: String) =
-        (if (leftOn != null || wasRemoved || members.isEmpty()) startedOver(today) else this).copy(leftOn = null, wasRemoved = false)
+    fun cameBack(today: String, zone: ZoneId = ZoneId.systemDefault()) =
+        (if (leftOn != null || wasRemoved || members.isEmpty()) startedOver(today, zone) else this).copy(leftOn = null, wasRemoved = false)
 
     /** The owner saw who is new. */
     fun seen() = copy(members = members.map { it.copy(isNew = false) })
@@ -242,12 +252,18 @@ data class GroupState(
             it[outing] ?: return null
         }
         val isCovered = original != null && covers(Instant.ofEpochMilli(original.at))
-        val content = original?.outing?.takeIf { isCovered }?.let { choice(member)[it.activity]?.let(it::showing) }
+        var content = original?.outing?.takeIf { isCovered }?.let { choice(member)[it.activity]?.let(it::showing) }
+        // Out of sight, it only stays with those who have it. It may have been deleted, and
+        // must not go out again.
+        if (content != null && outing !in mine.originals && (known?.has ?: NOTHING) == NOTHING) {
+            when {
+                known?.has != null || known?.doubt == null -> return null
+                // They may have more of it than they should now.
+                known.doubt == Doubt.WHETHER -> content = null
+            }
+        }
         val mark = content?.let(::mark) ?: NOTHING
         if (known?.has == mark) return null
-        // Out of sight, it only stays with those who have it. It may have been deleted and taken
-        // back, or be on its way back without an answer, and must not go out again.
-        if (content != null && outing !in mine.originals && (known?.has ?: NOTHING) == NOTHING) return null
         if (content == null) {
             // From before the owner was away, unless they changed their mind now.
             if (known == null || known.isPast && !isCovered) return null
@@ -258,12 +274,19 @@ data class GroupState(
     private fun with(task: Task, sent: Sent) =
         copy(sent = this.sent + (task.member to this.sent[task.member].orEmpty() + (task.outing to sent)))
 
+    /** No answer came yet. */
+    private fun waiting(task: Task, revision: Long): GroupState {
+        val old = sent[task.member]?.get(task.outing)
+        val hadOne = old?.has?.let { it != NOTHING } ?: (old?.doubt == Doubt.WHICH)
+        return with(task, Sent(revision, doubt = if (task.content != null && hadOne) Doubt.WHICH else Doubt.WHETHER))
+    }
+
     private fun revision(task: Task) = sent[task.member]?.get(task.outing)?.revision ?: 0
 
     /** The revision to send something with. Save the state before sending. */
     fun begun(task: Task, now: Instant = Instant.now()): Pair<GroupState, Long> {
         val revision = max(max(1, now.toEpochMilli()), revision(task) + 1)
-        return with(task, Sent(revision)) to revision
+        return waiting(task, revision) to revision
     }
 
     /** The server took it. */
@@ -277,7 +300,7 @@ data class GroupState(
      * phone has to stop there.
      */
     fun skipped(task: Task, latest: Long, now: Instant = Instant.now()): GroupState? =
-        if (latest > max(1, now.toEpochMilli() + 86_400_000)) null else with(task, Sent(max(revision(task), latest)))
+        if (latest > max(1, now.toEpochMilli() + 86_400_000)) null else waiting(task, max(revision(task), latest))
 
     /**
      * Those of the owner's outings that somebody here has. The others can't see the

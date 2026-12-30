@@ -63,10 +63,7 @@ struct GroupPeopleView: View {
             isPresented: $leaving, titleVisibility: .visible
         ) {
             Button(group.isHost ? "Forget" : "Leave", role: .destructive) {
-                Task {
-                    await groups.leave(id)
-                    onLeft()
-                }
+                Task { if await groups.leave(id) { onLeft() } }
             }
         }
         .confirmationDialog(

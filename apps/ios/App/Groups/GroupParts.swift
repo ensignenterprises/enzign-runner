@@ -21,10 +21,10 @@ struct GroupRow: View {
                 HStack(spacing: -6) { ForEach(group.others.prefix(3)) { Avatar($0.name, size: 24) } }
                 if !group.isIn {
                     Icon("hourglass", size: 16).foregroundStyle(Theme.muted)
-                } else if waiting > 0 {
-                    Figure(icon: "user-plus", label: "Waiting", value: "\(waiting)")
                 } else if problem != nil {
                     Icon("triangle-alert", size: 16)
+                } else if waiting > 0 {
+                    Figure(icon: "user-plus", label: "Waiting", value: "\(waiting)")
                 } else if let rank, !group.others.isEmpty {
                     Figure(icon: "trophy", label: "Rank this month", value: "\(rank)/\(group.members.count)")
                 }
@@ -36,7 +36,7 @@ struct GroupRow: View {
             .contentShape(.rect)
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(group.title)
-            .accessibilityValue(!group.isIn ? "Waiting for the host" : waiting > 0 ? "\(waiting) waiting to join" : rank.map { "Rank \($0) of \(group.members.count) this month" } ?? "")
+            .accessibilityValue(!group.isIn ? "Waiting for the host" : problem != nil ? "Problem" : waiting > 0 ? "\(waiting) waiting to join" : rank.map { "Rank \($0) of \(group.members.count) this month" } ?? "")
             .accessibilityIdentifier("group")
         }
         .buttonStyle(.plain)

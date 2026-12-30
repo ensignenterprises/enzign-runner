@@ -25,6 +25,7 @@ import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.IOException
 import java.time.Instant
+import java.time.ZoneId
 import java.util.UUID
 
 /** This phone's own secrets. They stay on it, and never go into a backup. */
@@ -252,7 +253,6 @@ class GroupsModel(
         } catch (_: IOException) {
             throw GroupException(GroupProblem.STORAGE)
         }
-        val today = SharedOuting.day(Instant.now())
         val secret: String
         val joined: GroupState
         try {
@@ -260,7 +260,7 @@ class GroupsModel(
             secret = made
             val link = withContext(files) { door.link(invite.address, secret) }
             joined = try {
-                GroupClient.join(invite, name, today, public, link, keys)
+                GroupClient.join(invite, name, public, link, keys)
             } finally {
                 link.close()
             }
@@ -315,7 +315,7 @@ class GroupsModel(
                 goodbyes -= id
                 withContext(files) { secrets.write(tunnel(id), secret.encodeToByteArray()) }
             }
-            if (before == null) new.keeper.save() else new.keeper.change { it.cameBack(joined.since) to Unit }
+            if (before == null) new.keeper.save() else new.keeper.change { it.cameBack(joined.since, ZoneId.of(joined.zone)) to Unit }
         } catch (_: IOException) {
             if (view.value.group(id) == null) tunnels.withLock { withContext(files) { secrets.remove(tunnel(id)) } }
             throw GroupException(GroupProblem.STORAGE)

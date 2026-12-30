@@ -67,7 +67,7 @@ public struct GroupClient: Sendable {
     /// Uses an invite. `link` goes to the invite's address, and `tunnel` is the
     /// public key it uses, which stays the same for the group.
     public static func join(
-        _ invite: GroupInvite, as name: String, today: String, tunnel: String, over link: any GroupLink, keys: any GroupKeys
+        _ invite: GroupInvite, as name: String, today: String, zone: TimeZone = .current, tunnel: String, over link: any GroupLink, keys: any GroupKeys
     ) async throws(GroupProblem) -> GroupState {
         struct Request: Encodable { let code: String, card: Card, proof: Data }
         struct Card: Codable { let version: Int, card: String, key: Data, signature: Data }
@@ -89,7 +89,7 @@ public struct GroupClient: Sendable {
         default: throw .broken
         }
         let joined = try read(Joined.self, answer.body)
-        return GroupState(id: joined.group, name: "", address: joined.address, me: keys.me, since: today)
+        return GroupState(id: joined.group, name: "", address: joined.address, me: keys.me, since: today, zone: zone)
     }
 
     // MARK: Members
@@ -112,7 +112,9 @@ public struct GroupClient: Sendable {
     }
 
     /// Asks who is in the group. The host also learns who waits.
-    @discardableResult public func refresh(_ store: some GroupStore, today: String = SharedOuting.day(of: .now)) async throws(GroupProblem) -> [Waiting] {
+    @discardableResult public func refresh(
+        _ store: some GroupStore, today: String = SharedOuting.day(of: .now), zone: TimeZone = .current
+    ) async throws(GroupProblem) -> [Waiting] {
         let answer: Data
         do { answer = try await ask("GET", "/v1/group") } catch {
             // For when they come back. Not worth another problem now.
@@ -123,7 +125,7 @@ public struct GroupClient: Sendable {
         let members = (group.members ?? []).compactMap { entry in card(entry).map { (card: $0, isHost: entry.host == true, since: entry.since ?? "") } }
         let isRight = try await change(store) { state in
             guard state.id == group.id else { return false }
-            state.update(name: HikeFile.cleaned(group.name.replacingOccurrences(of: "\n", with: " "), longest: SharedOuting.longestName) ?? "", isIn: group.isIn, members: members, today: today)
+            state.update(name: HikeFile.cleaned(group.name.replacingOccurrences(of: "\n", with: " "), longest: SharedOuting.longestName) ?? "", isIn: group.isIn, members: members, today: today, zone: zone)
             return true
         }
         guard isRight else { throw .broken }

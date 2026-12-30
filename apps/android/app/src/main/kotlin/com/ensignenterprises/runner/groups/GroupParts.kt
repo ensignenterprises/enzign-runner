@@ -159,6 +159,7 @@ fun GroupRow(group: GroupState, activity: Activity, groups: GroupsView, onClick:
     val waiting = groups.waiting[group.id].orEmpty().size
     val state = when {
         !group.isIn -> "waiting for the host"
+        groups.problems[group.id] != null -> "problem"
         waiting > 0 -> "$waiting waiting to join"
         rank != null -> "rank $rank of ${group.members.size} this month"
         else -> ""
