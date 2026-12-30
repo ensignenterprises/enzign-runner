@@ -368,7 +368,7 @@ class Drawing(unittest.TestCase):
 
     def test_says_what_looks_wrong(self):
         self.assertIn("instead of 5", self.draw("Square", "Round Lake", miles=5)[3][0])
-        self.assertEqual(self.draw("trail: West Trail", "Square", "trail: West Trail", name="Out and Back")[3], [])
+        self.assertEqual(self.draw("trail: West Trail", "Square", "trail: West Trail")[3], ["0.3 mi of the loop go back over the same path"])
         self.assertIn("the list already has it as 'Summit Trail'", self.draw("Round Lake", "Big Peak")[3])
         with self.assertRaisesRegex(ValueError, "nothing is called 'Nowhere'"):
             self.draw("Square", "Nowhere")

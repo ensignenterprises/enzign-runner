@@ -301,7 +301,7 @@ def drawn(atlas, hike, spots, heights, areas):
     road = sum(trails.meters(links.places[a], links.places[b]) for a, b in itertools.pairwise(again) if frozenset((a, b)) not in paths)
     if road > 0.15 * total:
         warnings.append(f"{100 * road / total:.0f}% is along roads")
-    twice = total - sum({piece: trails.meters(*(links.places[node] for node in piece)) for piece in pieces}.values())
+    twice = total - sum(corners(line).values())
     if entry["loop"] and twice > 0.3 * total:
         warnings.append(f"{twice / 1609.344:.1f} mi of the loop go back over the same path")
     own = corners([links.places[node] for node in again if node >= 0])
