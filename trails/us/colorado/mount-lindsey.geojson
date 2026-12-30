@@ -1,0 +1,14 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Mount Lindsey",
+    "notes": "Partly on private land. The owner asks everyone to sign a waiver online first."
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-105.47295, 37.62229],
+      [-105.4449, 37.5839]
+    ]
+  }
+}

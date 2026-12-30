@@ -1,0 +1,13 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Bergen Peak"
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-105.36605, 39.6553],
+      [-105.39516, 39.66612]
+    ]
+  }
+}

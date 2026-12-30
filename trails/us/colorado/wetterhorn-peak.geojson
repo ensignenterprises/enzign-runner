@@ -1,0 +1,14 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Wetterhorn Peak",
+    "notes": "The last part is an exposed scramble."
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-107.49128, 38.03065],
+      [-107.51101, 38.0608]
+    ]
+  }
+}

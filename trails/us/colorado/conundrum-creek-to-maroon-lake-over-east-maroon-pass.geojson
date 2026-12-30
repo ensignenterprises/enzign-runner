@@ -1,0 +1,18 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Conundrum Creek to Maroon Lake over East Maroon Pass",
+    "notes": "Over Triangle, Copper and East Maroon Passes. Camping at the hot springs needs a permit. The two ends are several miles apart by road."
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-106.85608, 39.11919],
+      [-106.89145, 39.01164],
+      [-106.90802, 38.99465],
+      [-106.91296, 38.99972],
+      [-106.9422, 39.01178],
+      [-106.94855, 39.09562]
+    ]
+  }
+}

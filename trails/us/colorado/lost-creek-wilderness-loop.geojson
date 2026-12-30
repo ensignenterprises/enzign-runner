@@ -1,0 +1,17 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Lost Creek Wilderness Loop",
+    "notes": "Two or more days around the heart of the wilderness, past granite domes and a creek that goes underground."
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-105.37559, 39.17312],
+      [-105.44243, 39.23086],
+      [-105.43481, 39.19021],
+      [-105.39417, 39.159],
+      [-105.37559, 39.17312]
+    ]
+  }
+}

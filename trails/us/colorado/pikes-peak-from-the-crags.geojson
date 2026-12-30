@@ -1,0 +1,13 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Pikes Peak from the Crags"
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-105.11974, 38.87127],
+      [-105.04398, 38.84039]
+    ]
+  }
+}

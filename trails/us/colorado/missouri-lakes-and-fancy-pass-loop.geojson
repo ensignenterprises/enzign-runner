@@ -1,0 +1,17 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Missouri Lakes and Fancy Pass Loop",
+    "notes": "Two passes above 12,000 ft. Snow can stay on Fancy Pass well into July."
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-106.47078, 39.39001],
+      [-106.48757, 39.38764],
+      [-106.5189, 39.40793],
+      [-106.49836, 39.40774],
+      [-106.47078, 39.39001]
+    ]
+  }
+}

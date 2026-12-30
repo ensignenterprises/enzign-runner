@@ -1,0 +1,13 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Taylor Lake from Kennebec Pass"
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-108.01154, 37.45206],
+      [-108.03026, 37.4552]
+    ]
+  }
+}

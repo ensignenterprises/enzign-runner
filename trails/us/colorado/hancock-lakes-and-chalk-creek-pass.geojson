@@ -1,0 +1,14 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Hancock Lakes and Chalk Creek Pass"
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-106.36169, 38.63944],
+      [-106.35466, 38.61709],
+      [-106.35087, 38.6064]
+    ]
+  }
+}

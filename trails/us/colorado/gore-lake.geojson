@@ -1,0 +1,13 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Gore Lake"
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-106.27402, 39.62856],
+      [-106.20855, 39.64223]
+    ]
+  }
+}

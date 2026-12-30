@@ -1,0 +1,16 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Mohawk Lakes",
+    "notes": "Past Continental Falls and old mining cabins."
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-106.05068, 39.43701],
+      [-106.0666, 39.42419],
+      [-106.08609, 39.42123],
+      [-106.08961, 39.41907]
+    ]
+  }
+}

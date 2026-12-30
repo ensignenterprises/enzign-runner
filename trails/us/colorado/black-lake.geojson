@@ -1,0 +1,15 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Black Lake",
+    "notes": "Past Alberta Falls, Mills Lake and Jewel Lake to the head of Glacier Gorge."
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-105.64035, 40.3104],
+      [-105.64323, 40.29194],
+      [-105.64051, 40.26637]
+    ]
+  }
+}

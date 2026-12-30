@@ -1,0 +1,13 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Marvine Lakes"
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-107.4253, 40.00898],
+      [-107.38518, 39.94275]
+    ]
+  }
+}

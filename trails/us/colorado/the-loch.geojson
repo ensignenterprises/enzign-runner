@@ -1,0 +1,14 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "The Loch",
+    "notes": "Past Alberta Falls."
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-105.64035, 40.3104],
+      [-105.65464, 40.29383]
+    ]
+  }
+}

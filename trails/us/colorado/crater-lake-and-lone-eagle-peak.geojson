@@ -1,0 +1,15 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Crater Lake and Lone Eagle Peak",
+    "notes": "To the lake below the sharp point of Lone Eagle Peak. Camping needs a permit in summer."
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-105.7472, 40.11138],
+      [-105.74653, 40.11066],
+      [-105.66334, 40.07766]
+    ]
+  }
+}

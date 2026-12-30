@@ -1,0 +1,13 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Mount Belford"
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-106.37481, 38.99817],
+      [-106.36078, 38.96064]
+    ]
+  }
+}

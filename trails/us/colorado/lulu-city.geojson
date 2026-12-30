@@ -1,0 +1,14 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Lulu City",
+    "notes": "To the few remains of a mining town from the 1880s."
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-105.84876, 40.40178],
+      [-105.84792, 40.4469]
+    ]
+  }
+}

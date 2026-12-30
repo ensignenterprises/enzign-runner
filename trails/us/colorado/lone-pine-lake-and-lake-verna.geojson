@@ -1,0 +1,14 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Lone Pine Lake and Lake Verna"
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-105.79992, 40.23941],
+      [-105.73305, 40.23104],
+      [-105.71478, 40.22825]
+    ]
+  }
+}

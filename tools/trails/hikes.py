@@ -157,27 +157,31 @@ def entries(folder, region, paths, links, heights, areas, mapped=(), scales=None
             found.append((file, read(file)))
         except ValueError as error:
             problems.append(f"{file.name}: {error}")
-    if not found:
-        return out, problems, replaced
-    lines, numbers = [hike["line"] for _, hike in found], {}
-    near = Near(trails.cut_everywhere(around(paths, lines), numbers))
-    fine = trails.cut_everywhere(around(links, lines), numbers)
+    # One area after the other, because a state full of hikes doesn't fit in memory.
+    groups = {}
     for file, hike in found:
-        try:
-            nodes = matched(hike["line"], fine, near)
-            line = [fine.places[node] for node in nodes]
-            hard = {scales[piece] for piece in pieces(nodes, numbers) if piece in scales} if scales else set()
-            entry = trails.described((f"{region}/{file.stem}", hike["name"], hard, line, []), heights, areas, turns=False)
-            if entry is None:
-                raise ValueError("is too short")
-        except ValueError as error:
-            problems.append(f"{file.name}: {error}")
-            continue
-        if hike["notes"]:
-            entry["notes"] = hike["notes"]
-        out.append(entry)
-        replaced |= {trail[0] for trail in mapped if covers(hike["name"], line, trail)}
-    return out, problems, replaced
+        x, y = hike["line"][0]
+        groups.setdefault((math.floor(y), math.floor(x)), []).append((file, hike))
+    for _, group in sorted(groups.items()):
+        lines, numbers = [hike["line"] for _, hike in group], {}
+        near = Near(trails.cut_everywhere(around(paths, lines), numbers))
+        fine = trails.cut_everywhere(around(links, lines), numbers)
+        for file, hike in group:
+            try:
+                nodes = matched(hike["line"], fine, near)
+                line = [fine.places[node] for node in nodes]
+                hard = {scales[piece] for piece in pieces(nodes, numbers) if piece in scales} if scales else set()
+                entry = trails.described((f"{region}/{file.stem}", hike["name"], hard, line, []), heights, areas, turns=False)
+                if entry is None:
+                    raise ValueError("is too short")
+            except ValueError as error:
+                problems.append(f"{file.name}: {error}")
+                continue
+            if hike["notes"]:
+                entry["notes"] = hike["notes"]
+            out.append(entry)
+            replaced |= {trail[0] for trail in mapped if covers(hike["name"], line, trail)}
+    return sorted(out, key=lambda entry: entry["id"]), problems, replaced
 
 
 def main():

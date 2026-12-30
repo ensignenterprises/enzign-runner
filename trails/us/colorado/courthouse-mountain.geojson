@@ -1,0 +1,13 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Courthouse Mountain"
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-107.55918, 38.13322],
+      [-107.57491, 38.13508]
+    ]
+  }
+}

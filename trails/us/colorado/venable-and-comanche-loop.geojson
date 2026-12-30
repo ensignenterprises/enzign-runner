@@ -1,0 +1,17 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Venable and Comanche Loop",
+    "notes": "Over two passes by the Phantom Terrace, a narrow path across a cliff."
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-105.56467, 38.08221],
+      [-105.61681, 38.06704],
+      [-105.62615, 38.05738],
+      [-105.603, 38.05304],
+      [-105.56467, 38.08221]
+    ]
+  }
+}

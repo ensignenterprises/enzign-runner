@@ -1,0 +1,14 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Mount Muscoco"
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-104.88724, 38.79187],
+      [-104.88286, 38.786],
+      [-104.88944, 38.78497]
+    ]
+  }
+}

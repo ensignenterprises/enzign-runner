@@ -1,0 +1,15 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Lake Haiyaha",
+    "notes": "Past Nymph and Dream Lakes. The last part goes over boulders."
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-105.64595, 40.31196],
+      [-105.65671, 40.30938],
+      [-105.66102, 40.30401]
+    ]
+  }
+}

@@ -1,0 +1,13 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Barr Camp"
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-104.9341, 38.85574],
+      [-105.00616, 38.84765]
+    ]
+  }
+}

@@ -1,0 +1,17 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Green Mountain Loop",
+    "notes": "Up by Saddle Rock and the E.M. Greenman Trail, down the Ranger Trail."
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-105.29281, 39.9974],
+      [-105.29656, 39.99261],
+      [-105.30161, 39.9822],
+      [-105.30809, 39.99453],
+      [-105.29281, 39.9974]
+    ]
+  }
+}

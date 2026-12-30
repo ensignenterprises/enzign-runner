@@ -1,0 +1,18 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Democrat, Cameron, Lincoln and Bross Loop",
+    "notes": "Also called the Decalibron. The top of Mount Bross is private and closed, so this goes around it. Check for closures of the others before you go."
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-106.13045, 39.32901],
+      [-106.13996, 39.33961],
+      [-106.11892, 39.34639],
+      [-106.11157, 39.35142],
+      [-106.10944, 39.33438],
+      [-106.13045, 39.32901]
+    ]
+  }
+}

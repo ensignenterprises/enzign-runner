@@ -1,0 +1,14 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Mount Sherman",
+    "notes": "Up an old mine road and then the ridge. Windy near the top."
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-106.13989, 39.19729],
+      [-106.17007, 39.22508]
+    ]
+  }
+}

@@ -1,0 +1,13 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "North Lake in the Zirkels"
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-106.73244, 40.75368],
+      [-106.69112, 40.72456]
+    ]
+  }
+}

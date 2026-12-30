@@ -1,0 +1,15 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "St. Mary's Glacier and James Peak",
+    "notes": "Up the snowfield and over open tundra. Parking has a fee."
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-105.64341, 39.82712],
+      [-105.64638, 39.83625],
+      [-105.69006, 39.85228]
+    ]
+  }
+}

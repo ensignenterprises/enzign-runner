@@ -1,0 +1,14 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Upper Cataract Lake"
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-106.31084, 39.837],
+      [-106.30293, 39.8092],
+      [-106.33442, 39.7953]
+    ]
+  }
+}

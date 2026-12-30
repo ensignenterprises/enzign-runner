@@ -1,0 +1,13 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Heart Lake from East Portal"
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-105.64416, 39.90301],
+      [-105.69091, 39.87509]
+    ]
+  }
+}

@@ -1,0 +1,19 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "401 Trail Loop",
+    "notes": "Up the road to Schofield Pass and back through famous fields of flowers. Shared with many bikes."
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-106.9901, 38.95889],
+      [-107.0142, 38.99406],
+      [-107.03833, 39.00691],
+      [-107.04269, 39.01157],
+      [-107.04705, 39.01531],
+      [-107.02937, 39.01018],
+      [-106.9901, 38.95889]
+    ]
+  }
+}

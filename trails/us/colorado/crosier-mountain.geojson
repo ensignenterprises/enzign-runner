@@ -1,0 +1,13 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Crosier Mountain"
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-105.42583, 40.45708],
+      [-105.42498, 40.43231]
+    ]
+  }
+}

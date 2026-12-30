@@ -1,0 +1,13 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Highland Mary Lakes"
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-107.57947, 37.78107],
+      [-107.57703, 37.76002]
+    ]
+  }
+}

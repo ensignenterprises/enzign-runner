@@ -1,0 +1,14 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Crystal Lake above Lawn Lake"
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-105.62623, 40.40712],
+      [-105.62863, 40.46452],
+      [-105.64692, 40.47099]
+    ]
+  }
+}

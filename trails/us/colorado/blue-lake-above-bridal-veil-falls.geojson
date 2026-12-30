@@ -1,0 +1,14 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Blue Lake above Bridal Veil Falls"
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-107.77563, 37.92902],
+      [-107.76938, 37.91895],
+      [-107.76397, 37.89253]
+    ]
+  }
+}

@@ -1,0 +1,14 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Wheeler Geologic Area from Hanson's Mill",
+    "notes": "To pale towers of volcanic ash."
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-106.73708, 37.81345],
+      [-106.78405, 37.88388]
+    ]
+  }
+}

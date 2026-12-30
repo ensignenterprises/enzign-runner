@@ -1,0 +1,14 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Chicago Basin from Needleton",
+    "notes": "Most people get to Needleton on the Durango and Silverton train. Hang your food and keep salt away from the mountain goats."
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-107.69286, 37.63351],
+      [-107.60797, 37.60607]
+    ]
+  }
+}

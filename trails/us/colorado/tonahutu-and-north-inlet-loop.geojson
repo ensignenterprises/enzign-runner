@@ -1,0 +1,17 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Tonahutu and North Inlet Loop",
+    "notes": "Two or more days. Camping needs a permit from the park."
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-105.81469, 40.25655],
+      [-105.77242, 40.31876],
+      [-105.69021, 40.30894],
+      [-105.76543, 40.27165],
+      [-105.81469, 40.25655]
+    ]
+  }
+}

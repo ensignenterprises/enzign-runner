@@ -1,0 +1,16 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Greyrock Loop",
+    "notes": "Up the direct trail and back over the meadows."
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-105.2849, 40.6954],
+      [-105.29248, 40.71554],
+      [-105.30298, 40.70405],
+      [-105.2849, 40.6954]
+    ]
+  }
+}

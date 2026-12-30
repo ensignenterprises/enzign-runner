@@ -1,0 +1,14 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "San Luis Peak from West Willow Creek"
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-106.96548, 37.96039],
+      [-106.9722, 37.97165],
+      [-106.93128, 37.9868]
+    ]
+  }
+}

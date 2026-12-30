@@ -1,0 +1,14 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Gem Lake",
+    "notes": "Short and steep, between domes of granite."
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-105.5132, 40.39652],
+      [-105.5037, 40.41065]
+    ]
+  }
+}

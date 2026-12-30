@@ -1,0 +1,13 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Lake Ann"
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-106.44083, 38.98335],
+      [-106.46348, 38.91885]
+    ]
+  }
+}

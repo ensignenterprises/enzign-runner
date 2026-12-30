@@ -1,0 +1,14 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Mount Audubon",
+    "notes": "Windy and open for most of the way. The road to the trailhead needs a reservation in summer."
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-105.58169, 40.0834],
+      [-105.61622, 40.09923]
+    ]
+  }
+}

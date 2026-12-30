@@ -1,0 +1,16 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Elk Falls Overlook"
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-105.3823, 39.49698],
+      [-105.38424, 39.50116],
+      [-105.38639, 39.50736],
+      [-105.40135, 39.51526],
+      [-105.4147, 39.50616]
+    ]
+  }
+}

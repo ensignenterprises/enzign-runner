@@ -1,0 +1,14 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Snowmass Lake",
+    "notes": "Camping needs a permit, and a bear canister is required."
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-106.99411, 39.2],
+      [-107.03014, 39.11715]
+    ]
+  }
+}

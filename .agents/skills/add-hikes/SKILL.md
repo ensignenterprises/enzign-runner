@@ -82,7 +82,8 @@ the numbers:
 - **is 9 mi instead of 5**: a stop is another place with that name, or the way goes along
   another trail. Add a kind or a stop. If the map is right and your number was wrong, look
   the number up again and correct it.
-- **the list already has it**: leave it out.
+- **the list already has it**: leave it out, unless that name says nothing to people who look
+  for this hike.
 - **of the loop go back over the same path**: fine for the way to a lake and back, and otherwise it
   needs a stop on the other side.
 - **is along roads**: fine for the last bit to a trailhead, and otherwise a wrong turn.

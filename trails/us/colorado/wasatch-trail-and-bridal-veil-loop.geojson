@@ -1,0 +1,17 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Wasatch Trail and Bridal Veil Loop",
+    "notes": "From Telluride up Bear Creek, over the high basins and down past Bridal Veil Falls."
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-107.81191, 37.93438],
+      [-107.81379, 37.90066],
+      [-107.78492, 37.8825],
+      [-107.76938, 37.91895],
+      [-107.77563, 37.92902]
+    ]
+  }
+}

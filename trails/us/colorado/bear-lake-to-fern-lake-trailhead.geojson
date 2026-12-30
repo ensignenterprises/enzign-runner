@@ -1,0 +1,16 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Bear Lake to Fern Lake Trailhead",
+    "notes": "Needs a way back between the two ends. In summer the park's shuttle covers most of it."
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-105.64595, 40.31196],
+      [-105.68407, 40.33088],
+      [-105.67725, 40.33692],
+      [-105.63112, 40.35486]
+    ]
+  }
+}

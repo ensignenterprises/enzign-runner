@@ -1,0 +1,14 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Independence Lake and Lost Man Lake"
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-106.58168, 39.12441],
+      [-106.56998, 39.14243],
+      [-106.56764, 39.15166]
+    ]
+  }
+}

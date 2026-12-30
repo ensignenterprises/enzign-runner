@@ -1,0 +1,13 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Oh-Be-Joyful Pass"
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-107.03359, 38.91447],
+      [-107.11526, 38.93952]
+    ]
+  }
+}

@@ -1,0 +1,14 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Finch Lake and Pear Lake"
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-105.56096, 40.20844],
+      [-105.5922, 40.18443],
+      [-105.62322, 40.17667]
+    ]
+  }
+}

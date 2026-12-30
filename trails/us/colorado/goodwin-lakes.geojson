@@ -1,0 +1,14 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Goodwin Lakes"
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-105.56466, 38.08263],
+      [-105.60627, 38.09221],
+      [-105.62047, 38.07834]
+    ]
+  }
+}

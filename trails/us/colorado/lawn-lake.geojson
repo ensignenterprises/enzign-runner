@@ -1,0 +1,14 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Lawn Lake",
+    "notes": "Along the Roaring River, which a broken dam washed out in 1982."
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-105.62623, 40.40712],
+      [-105.62863, 40.46452]
+    ]
+  }
+}

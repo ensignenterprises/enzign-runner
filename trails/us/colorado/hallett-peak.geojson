@@ -1,0 +1,15 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Hallett Peak",
+    "notes": "Over Flattop Mountain, then across rocks to the top."
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-105.64595, 40.31196],
+      [-105.69021, 40.30894],
+      [-105.68595, 40.30304]
+    ]
+  }
+}

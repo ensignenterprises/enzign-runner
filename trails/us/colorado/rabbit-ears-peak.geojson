@@ -1,0 +1,13 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Rabbit Ears Peak"
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-106.61794, 40.4078],
+      [-106.61086, 40.42683]
+    ]
+  }
+}

@@ -1,0 +1,23 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Monarch Crest from Monarch Pass to Marshall Pass",
+    "notes": "High along the Continental Divide, and very busy with bikes."
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-106.32696, 38.49642],
+      [-106.27282, 38.4521],
+      [-106.25485, 38.42758],
+      [-106.2561, 38.40796],
+      [-106.25249, 38.39847],
+      [-106.24803, 38.39595],
+      [-106.24759, 38.39586],
+      [-106.24742, 38.39526],
+      [-106.24759, 38.39487],
+      [-106.24783, 38.39477],
+      [-106.24684, 38.39237]
+    ]
+  }
+}

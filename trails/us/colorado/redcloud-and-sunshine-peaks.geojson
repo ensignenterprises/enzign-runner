@@ -1,0 +1,15 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Redcloud and Sunshine Peaks",
+    "notes": "Come back over Redcloud. The gully that looks shorter is loose and dangerous."
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-107.46047, 37.9371],
+      [-107.42184, 37.94092],
+      [-107.42535, 37.9228]
+    ]
+  }
+}

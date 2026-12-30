@@ -1,0 +1,15 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Boulder Mesa Trail from Chautauqua to Eldorado Springs",
+    "notes": "Along the foot of the Flatirons. The two ends are about 8 miles apart by road."
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-105.28303, 39.99881],
+      [-105.28415, 39.97318],
+      [-105.25822, 39.93885]
+    ]
+  }
+}

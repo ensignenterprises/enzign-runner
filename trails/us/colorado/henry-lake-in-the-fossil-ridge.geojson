@@ -1,0 +1,13 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Henry Lake in the Fossil Ridge"
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-106.57435, 38.65705],
+      [-106.61391, 38.69503]
+    ]
+  }
+}

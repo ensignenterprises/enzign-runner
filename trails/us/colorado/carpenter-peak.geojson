@@ -1,0 +1,14 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Carpenter Peak"
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-105.06866, 39.42971],
+      [-105.07056, 39.41797],
+      [-105.08479, 39.43024]
+    ]
+  }
+}

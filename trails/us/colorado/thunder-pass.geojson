@@ -1,0 +1,14 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Thunder Pass"
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-105.88874, 40.50224],
+      [-105.87908, 40.48472],
+      [-105.87155, 40.48009]
+    ]
+  }
+}

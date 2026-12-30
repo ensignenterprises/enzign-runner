@@ -1,0 +1,13 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Horn Peak"
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-105.53636, 38.05436],
+      [-105.58612, 38.03861]
+    ]
+  }
+}

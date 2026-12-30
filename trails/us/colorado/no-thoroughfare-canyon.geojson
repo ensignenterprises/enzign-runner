@@ -1,0 +1,14 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "No Thoroughfare Canyon"
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-108.63075, 39.03179],
+      [-108.63897, 39.02414],
+      [-108.69943, 38.98656]
+    ]
+  }
+}

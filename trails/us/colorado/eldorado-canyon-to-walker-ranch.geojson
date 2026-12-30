@@ -1,0 +1,14 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Eldorado Canyon to Walker Ranch"
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-105.31527, 39.94226],
+      [-105.29932, 39.94329],
+      [-105.33758, 39.95109]
+    ]
+  }
+}

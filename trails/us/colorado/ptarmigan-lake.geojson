@@ -1,0 +1,13 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Ptarmigan Lake"
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-106.37491, 38.80361],
+      [-106.38293, 38.77822]
+    ]
+  }
+}

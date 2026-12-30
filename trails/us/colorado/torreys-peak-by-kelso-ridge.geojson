@@ -1,0 +1,15 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Torreys Peak by Kelso Ridge",
+    "notes": "A scramble with a narrow, exposed ridge near the top. Not a way for a first fourteener."
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-105.7845, 39.66083],
+      [-105.81359, 39.64709],
+      [-105.82123, 39.64277]
+    ]
+  }
+}

@@ -1,0 +1,13 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Emerald Lake in the Weminuche"
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-107.50488, 37.44741],
+      [-107.44264, 37.54712]
+    ]
+  }
+}

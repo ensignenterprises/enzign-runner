@@ -1,0 +1,15 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Jud Wiebe Loop"
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-107.81252, 37.9408],
+      [-107.80077, 37.94258],
+      [-107.79628, 37.9396],
+      [-107.81252, 37.9408]
+    ]
+  }
+}

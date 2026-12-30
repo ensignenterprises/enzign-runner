@@ -1,0 +1,13 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Mount Harvard"
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-106.26614, 38.87088],
+      [-106.3208, 38.92442]
+    ]
+  }
+}

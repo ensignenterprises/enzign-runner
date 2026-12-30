@@ -1,0 +1,13 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Ypsilon Lake"
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-105.62623, 40.40712],
+      [-105.66214, 40.44297]
+    ]
+  }
+}

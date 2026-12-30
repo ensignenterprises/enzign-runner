@@ -1,0 +1,18 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Devils Thumb and King Lake Loop",
+    "notes": "Along the Continental Divide between two valleys. Snow below Devils Thumb Pass can stay into July."
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-105.60285, 39.95485],
+      [-105.65928, 39.97487],
+      [-105.67569, 39.97357],
+      [-105.68963, 39.97426],
+      [-105.68577, 39.94155],
+      [-105.60285, 39.95485]
+    ]
+  }
+}

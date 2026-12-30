@@ -1,0 +1,14 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Diamond Lake"
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-105.63429, 39.99517],
+      [-105.64885, 40.0043],
+      [-105.64894, 39.99434]
+    ]
+  }
+}

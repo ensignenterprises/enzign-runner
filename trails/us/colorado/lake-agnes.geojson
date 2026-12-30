@@ -1,0 +1,13 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Lake Agnes"
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-105.90297, 40.49048],
+      [-105.90258, 40.48425]
+    ]
+  }
+}

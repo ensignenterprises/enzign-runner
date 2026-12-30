@@ -1,0 +1,14 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Horsetooth Rock"
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-105.18166, 40.52385],
+      [-105.1879, 40.5315],
+      [-105.1986, 40.54535]
+    ]
+  }
+}

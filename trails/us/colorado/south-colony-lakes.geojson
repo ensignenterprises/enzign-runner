@@ -1,0 +1,15 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "South Colony Lakes",
+    "notes": "Under the Crestone Needle."
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-105.50579, 37.97625],
+      [-105.56143, 37.9647],
+      [-105.56881, 37.96935]
+    ]
+  }
+}

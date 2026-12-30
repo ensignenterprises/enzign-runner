@@ -1,0 +1,15 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Shadow Mountain Lookout",
+    "notes": "To an old stone fire tower."
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-105.82553, 40.24025],
+      [-105.83323, 40.22634],
+      [-105.81225, 40.22873]
+    ]
+  }
+}

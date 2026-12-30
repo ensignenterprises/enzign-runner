@@ -1,0 +1,14 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Green Mountain by Gregory Canyon"
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-105.29281, 39.9974],
+      [-105.30809, 39.99453],
+      [-105.30161, 39.9822]
+    ]
+  }
+}

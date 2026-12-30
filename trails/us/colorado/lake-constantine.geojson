@@ -1,0 +1,13 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Lake Constantine"
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-106.4766, 39.42035],
+      [-106.45634, 39.45191]
+    ]
+  }
+}

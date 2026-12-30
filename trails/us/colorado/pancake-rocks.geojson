@@ -1,0 +1,13 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Pancake Rocks"
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-105.1374, 38.83428],
+      [-105.11626, 38.81321]
+    ]
+  }
+}

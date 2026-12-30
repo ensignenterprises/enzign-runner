@@ -1,0 +1,13 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Three Island Lake"
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-106.74418, 40.76794],
+      [-106.70037, 40.76224]
+    ]
+  }
+}

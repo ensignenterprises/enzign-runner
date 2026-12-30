@@ -1,0 +1,14 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Palisade Rim Upper Loop"
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-108.31923, 39.11846],
+      [-108.31417, 39.09288],
+      [-108.31923, 39.11846]
+    ]
+  }
+}

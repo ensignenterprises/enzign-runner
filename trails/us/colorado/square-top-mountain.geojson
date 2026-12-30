@@ -1,0 +1,13 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Square Top Mountain"
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-105.71101, 39.59504],
+      [-105.76491, 39.59322]
+    ]
+  }
+}

@@ -1,0 +1,13 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Lake Helene"
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-105.64595, 40.31196],
+      [-105.68539, 40.32085]
+    ]
+  }
+}

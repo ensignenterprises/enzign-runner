@@ -1,0 +1,15 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Snowmass Lake from Maroon Lake",
+    "notes": "Getting to Maroon Lake needs a reservation from spring to fall. Camping needs a permit."
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-106.94855, 39.09562],
+      [-106.99258, 39.10166],
+      [-107.03048, 39.11655]
+    ]
+  }
+}

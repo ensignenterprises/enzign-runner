@@ -1,0 +1,13 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Browns Creek Falls"
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-106.1613, 38.67154],
+      [-106.19232, 38.65078]
+    ]
+  }
+}

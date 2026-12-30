@@ -1,0 +1,17 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Flowing Park and Indian Point Loop",
+    "notes": "Around the edge of Grand Mesa."
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-108.10431, 38.95501],
+      [-108.13161, 38.90748],
+      [-108.17593, 38.89728],
+      [-108.15308, 38.92436],
+      [-108.10431, 38.95501]
+    ]
+  }
+}

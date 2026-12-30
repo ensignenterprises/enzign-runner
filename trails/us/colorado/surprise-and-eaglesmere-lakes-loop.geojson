@@ -1,0 +1,16 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Surprise and Eaglesmere Lakes Loop",
+    "notes": "Around the valley of Cataract Creek by the Gore Range Trail."
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-106.31084, 39.837],
+      [-106.30293, 39.8092],
+      [-106.3571, 39.81692],
+      [-106.31386, 39.83951]
+    ]
+  }
+}

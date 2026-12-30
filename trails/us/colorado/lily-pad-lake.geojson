@@ -1,0 +1,13 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Lily Pad Lake"
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-106.10987, 39.6202],
+      [-106.11612, 39.60026]
+    ]
+  }
+}

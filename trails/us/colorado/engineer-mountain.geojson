@@ -1,0 +1,14 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Engineer Mountain",
+    "notes": "The way up the ridge at the end is a scramble."
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-107.77904, 37.69911],
+      [-107.80688, 37.69943]
+    ]
+  }
+}

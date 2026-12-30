@@ -1,0 +1,15 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Aspen to Crested Butte over West Maroon Pass",
+    "notes": "Ends near Schofield Pass, about 14 miles from Crested Butte. The way back by road is about 100 miles, so most people book a shuttle."
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-106.94855, 39.09562],
+      [-106.99719, 39.03593],
+      [-107.05095, 39.02443]
+    ]
+  }
+}

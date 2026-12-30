@@ -1,0 +1,13 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Twin Peaks above Ouray"
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-107.67753, 38.02349],
+      [-107.69197, 38.02804]
+    ]
+  }
+}

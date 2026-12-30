@@ -1,0 +1,14 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Navajo Lake from Woods Lake"
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-108.05513, 37.8812],
+      [-108.05021, 37.86702],
+      [-108.02781, 37.84842]
+    ]
+  }
+}

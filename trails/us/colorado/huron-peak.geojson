@@ -1,0 +1,14 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Huron Peak",
+    "notes": "The road past Winfield is rough, and only high four-wheel drives get further."
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-106.44083, 38.98335],
+      [-106.438, 38.94546]
+    ]
+  }
+}

@@ -1,0 +1,13 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Bridge of Heaven"
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-107.66619, 38.05729],
+      [-107.63621, 38.03853]
+    ]
+  }
+}

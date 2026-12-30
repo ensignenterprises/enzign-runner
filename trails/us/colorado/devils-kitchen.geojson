@@ -1,0 +1,13 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Devils Kitchen"
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-108.63075, 39.03179],
+      [-108.63318, 39.02687]
+    ]
+  }
+}

@@ -1,0 +1,14 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Ice Lake Basin to Fuller Lake"
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-107.77396, 37.80665],
+      [-107.80709, 37.81417],
+      [-107.81346, 37.80374]
+    ]
+  }
+}

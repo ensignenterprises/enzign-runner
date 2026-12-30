@@ -1,0 +1,14 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Maroon Lake to Crater Lake",
+    "notes": "Getting to Maroon Lake needs a reservation from spring to fall."
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-106.94855, 39.09562],
+      [-106.966, 39.08757]
+    ]
+  }
+}

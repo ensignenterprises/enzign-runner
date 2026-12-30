@@ -1,0 +1,16 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Bear Lake to Grand Lake over Flattop Mountain",
+    "notes": "Across the Continental Divide. The ends are about 50 miles apart by road."
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-105.64595, 40.31196],
+      [-105.69021, 40.30894],
+      [-105.76543, 40.27165],
+      [-105.81469, 40.25655]
+    ]
+  }
+}

@@ -1,0 +1,13 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "West Spanish Peak"
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-105.02461, 37.34853],
+      [-104.99381, 37.37579]
+    ]
+  }
+}

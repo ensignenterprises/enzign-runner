@@ -1,0 +1,19 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Cub Lake Loop",
+    "notes": "Back by The Pool and the Fern Lake road."
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-105.61577, 40.35622],
+      [-105.64133, 40.34624],
+      [-105.65955, 40.34943],
+      [-105.63112, 40.35486],
+      [-105.61923, 40.35731],
+      [-105.61728, 40.35672],
+      [-105.61577, 40.35622]
+    ]
+  }
+}

@@ -1,0 +1,16 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Fish Creek Falls to Long Lake",
+    "notes": "Past both falls."
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-106.77629, 40.48166],
+      [-106.77193, 40.48056],
+      [-106.75674, 40.47583],
+      [-106.69109, 40.47564]
+    ]
+  }
+}

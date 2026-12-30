@@ -1,0 +1,14 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Estes Cone",
+    "notes": "The last half mile is steep and rocky."
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-105.55719, 40.27246],
+      [-105.56718, 40.29523]
+    ]
+  }
+}

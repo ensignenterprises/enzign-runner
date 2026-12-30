@@ -1,0 +1,19 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Highline Loop in the La Platas",
+    "notes": "A National Recreation Trail with a long part high along Indian Trail Ridge."
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-108.09512, 37.46195],
+      [-108.07623, 37.45689],
+      [-108.05557, 37.47283],
+      [-108.04072, 37.5053],
+      [-108.03491, 37.47618],
+      [-108.07623, 37.45689],
+      [-108.09512, 37.46195]
+    ]
+  }
+}

@@ -1,0 +1,13 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Rawah Lakes"
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-105.85443, 40.67876],
+      [-105.95133, 40.68359]
+    ]
+  }
+}

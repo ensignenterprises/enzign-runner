@@ -1,0 +1,15 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Bear Peak and South Boulder Peak by Shadow Canyon",
+    "notes": "The two highest summits above Boulder, up a very steep canyon."
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-105.25822, 39.93885],
+      [-105.29944, 39.95375],
+      [-105.29522, 39.96024]
+    ]
+  }
+}

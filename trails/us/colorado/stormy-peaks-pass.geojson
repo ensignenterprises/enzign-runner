@@ -1,0 +1,13 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Stormy Peaks Pass"
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-105.58849, 40.57052],
+      [-105.58904, 40.51629]
+    ]
+  }
+}

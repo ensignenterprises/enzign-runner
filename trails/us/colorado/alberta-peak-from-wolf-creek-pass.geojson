@@ -1,0 +1,13 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Alberta Peak from Wolf Creek Pass"
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-106.80228, 37.48297],
+      [-106.79542, 37.45547]
+    ]
+  }
+}

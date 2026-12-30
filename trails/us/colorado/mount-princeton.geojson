@@ -1,0 +1,14 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Mount Princeton",
+    "notes": "From the parking area partway up the narrow road. The upper half is all boulders."
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-106.20067, 38.74533],
+      [-106.24249, 38.74924]
+    ]
+  }
+}

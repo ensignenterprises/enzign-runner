@@ -1,0 +1,13 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Kroenke Lake"
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-106.26614, 38.87088],
+      [-106.33145, 38.86599]
+    ]
+  }
+}

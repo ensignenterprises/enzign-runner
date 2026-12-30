@@ -1,0 +1,13 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Cottonwood Lake below Crestone Needle"
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-105.64358, 37.93456],
+      [-105.57903, 37.95879]
+    ]
+  }
+}
