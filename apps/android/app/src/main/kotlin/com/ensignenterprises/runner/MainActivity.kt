@@ -1,5 +1,6 @@
 package com.ensignenterprises.runner
 
+import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
@@ -14,12 +15,17 @@ import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
+import com.ensignenterprises.runner.core.recording.Activity
 import com.ensignenterprises.runner.core.recording.RecordState
 import com.ensignenterprises.runner.core.recording.SavedRun
+import com.ensignenterprises.runner.groups.groupPages
 import com.ensignenterprises.runner.record.RecordScreen
 import com.ensignenterprises.runner.run.RunScreen
 import com.ensignenterprises.runner.ui.RunnerTheme
@@ -31,11 +37,22 @@ import java.util.UUID
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // Not again when Android brings the screen back.
+        if (savedInstanceState == null) open(intent)
         val bars = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT)
         enableEdgeToEdge(bars, bars)
         setContent {
             RunnerTheme { Surface(color = Warm.paper, contentColor = Warm.ink) { Screens() } }
         }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        open(intent)
+    }
+
+    private fun open(intent: Intent) {
+        if (intent.action == Intent.ACTION_VIEW) runner.invite.value = intent.dataString
     }
 
     override fun onResume() {
@@ -58,9 +75,24 @@ private fun Screens() {
         app.record.wake()
     }
 
-    if (state.phase != RecordState.Phase.CLOSED) return RecordScreen(app.record, state)
+    val groups by app.groups.view.collectAsStateWithLifecycle()
+    val isRecording = state.phase != RecordState.Phase.CLOSED
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    LaunchedEffect(changes, isRecording) {
+        // During a run the groups are out of sight, and asking costs battery.
+        if (!isRecording) lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) { app.groups.syncAll() }
+    }
+
+    if (isRecording) return RecordScreen(app.record, state)
     NavHost(pages, startDestination = "home") {
-        composable("home") { HomeScreen(runs, onStart = app.record::open, onOpen = { pages.navigate("run/$it") { launchSingleTop = true } }) }
+        composable("home") { 
+            HomeScreen(
+                runs, groups, onStart = app.record::open, onOpen = { pages.navigate("run/$it") { launchSingleTop = true } },
+                onGroup = { id, activity -> pages.navigate("group/$id/$activity") { launchSingleTop = true } },
+                onJoin = { pages.navigate("join") { launchSingleTop = true } },
+            )
+        }
+        groupPages(pages, app.groups, app.invite)
         composable("run/{id}") { entry ->
             val id = UUID.fromString(entry.arguments?.getString("id"))
             RunScreen(id, app.shelf, onBack = { pages.popBackStack("home", inclusive = false) }) {
@@ -68,6 +100,16 @@ private fun Screens() {
                 pages.popBackStack("home", inclusive = false)
             }
         }
+    }
+    val invite by app.invite.collectAsStateWithLifecycle()
+    LaunchedEffect(invite) {
+        if (invite != null) pages.navigate("join") { popUpTo("home") }
+    }
+    val joined by app.groups.joined.collectAsStateWithLifecycle()
+    LaunchedEffect(joined) {
+        val id = joined ?: return@LaunchedEffect
+        pages.navigate("group/$id/${Activity.RUN}") { popUpTo("home") }
+        app.groups.openedJoined()
     }
     // After the pages above exist. A run finished from a cold start would have nowhere to open.
     val finished by app.record.finished.collectAsStateWithLifecycle()

@@ -47,7 +47,9 @@
 
 - [x] The same analysis in Kotlin, tested against the same sample runs as iOS
 - [x] Record with the phone's GPS, also with the screen locked, and see the hills afterwards
-- [ ] Import from Health Connect, history and records, and private sharing
+- [x] Groups, with the numbers of runs and hikes and without a map of them
+- [ ] Send a map to a group, and a run or hike to one friend
+- [ ] Import from Health Connect, history and records
 - [ ] Trails, offline maps, a page about hiking, drawing hikes and weather
 - [ ] Heart rate from a Bluetooth strap
 

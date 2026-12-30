@@ -2,12 +2,16 @@ package com.ensignenterprises.runner
 
 import android.app.Application
 import android.content.Context
+import com.ensignenterprises.runner.core.groups.GroupsModel
 import com.ensignenterprises.runner.core.recording.RecordModel
 import com.ensignenterprises.runner.core.recording.RecordingShelf
+import com.ensignenterprises.runner.groups.PhoneSecrets
+import com.ensignenterprises.runner.groups.TunnelDoor
 import com.ensignenterprises.runner.record.PhoneSensors
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.MutableStateFlow
 import java.io.File
 
 /** Holds what must outlive the screens: a recording goes on after they are closed. */
@@ -16,6 +20,12 @@ class RunnerApp : Application() {
     val shelf by lazy { RecordingShelf(File(filesDir, "runs")) }
     val sensors by lazy { PhoneSensors(this) }
     val record by lazy { RecordModel(sensors, shelf, scope, Dispatchers.IO) }
+    val groups by lazy {
+        GroupsModel(File(filesDir, "groups"), TunnelDoor, PhoneSecrets(File(noBackupFilesDir, "secrets")), shelf, scope, Dispatchers.IO)
+    }
+
+    /** An invite that was opened, until its page shows. */
+    val invite = MutableStateFlow<String?>(null)
 }
 
 val Context.runner get() = applicationContext as RunnerApp

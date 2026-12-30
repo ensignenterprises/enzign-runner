@@ -53,6 +53,8 @@ picture from before the app remembered what was sent.
 | Flyover, which needs the map | off | on |
 | Heart rate | off | off |
 
+The Android app doesn't send a map or a flyover yet. It shows the maps it gets.
+
 ## The file
 
 JSON in UTF-8, at most 1 MB, with the extension `enzignrun`. Unknown fields are

@@ -40,6 +40,21 @@ class RecordingShelf(private val folder: File) {
      */
     fun finished(): List<SavedRun> = ids(RUN).mapNotNull(::summary).sortedByDescending { it.at }
 
+    /** The same, or null when some can't be read right now. Then a missing one may still be there. */
+    fun all(): List<SavedRun>? {
+        if (!folder.exists()) return emptyList()
+        val names = folder.list() ?: return null
+        val ids = names.filter { it.endsWith(".$RUN") }.mapNotNull { attempt { UUID.fromString(it.removeSuffix(".$RUN")) } }
+        return ids.mapNotNull { id ->
+            summary(id) ?: run {
+                // One that was cut off or is being recorded isn't finished. That is no problem.
+                val file = file(id)
+                if (file.exists() && attempt { file.inputStream().use { it.read() } } == null) return null
+                null
+            }
+        }.sortedByDescending { it.at }
+    }
+
     private fun summary(id: UUID): SavedRun? {
         val file = file(id, SUMMARY)
         attempt { json.decodeFromString<SavedRun>(file.readText()) }?.let { return it }

@@ -24,6 +24,8 @@ android {
         targetSdk = 37
         versionCode = providers.environmentVariable("ANDROID_VERSION_CODE").orNull?.toInt() ?: 1
         versionName = "0.1.0"
+        // What tools/build-tunnel.sh makes. Without its part, a phone would crash.
+        ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a", "x86_64") }
     }
 
     if (signing.isNotEmpty()) {
@@ -50,7 +52,6 @@ android {
             versionNameSuffix = "-preview"
             signingConfig = signingConfigs.getByName("debug")
             matchingFallbacks += "release"
-            ndk { abiFilters += listOf("arm64-v8a", "x86_64") }
         }
     }
 
@@ -76,8 +77,27 @@ kotlin {
     }
 }
 
+// The way to groups, from server/phone. It needs Go, and the NDK in the Android SDK.
+val repository = rootProject.file("../..")
+val tunnelLibrary = layout.buildDirectory.file("tunnel/tunnel.aar")
+val buildTunnel = tasks.register<Exec>("buildTunnel") {
+    description = "Makes the library for reaching a group"
+    inputs.files(
+        fileTree(repository.resolve("server/phone")) { include("*.go") }, repository.resolve("server/go.mod"),
+        repository.resolve("server/go.sum"), repository.resolve("tools/build-tunnel.sh"),
+    )
+    outputs.file(tunnelLibrary)
+    workingDir = repository
+    val sdk = androidComponents.sdkComponents.sdkDirectory
+    doFirst { environment("ANDROID_HOME", sdk.get().asFile.absolutePath) }
+    // Newer phones have pages of 16 KB. An NDK before 28 makes a library for them only when told.
+    environment("CGO_LDFLAGS", "-Wl,-z,max-page-size=16384")
+    commandLine("bash", "tools/build-tunnel.sh", tunnelLibrary.get().asFile.absolutePath)
+}
+
 dependencies {
     implementation(project(":core"))
+    implementation(files(tunnelLibrary).builtBy(buildTunnel))
     implementation(platform(libs.compose.bom))
     implementation(libs.compose.material3)
     implementation(libs.activity.compose)
