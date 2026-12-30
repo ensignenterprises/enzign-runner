@@ -37,13 +37,7 @@ struct Tracks: Sendable {
             : []
         self.stops = stops
 
-        heartRate = HeartRateTrack(
-            recording.heartRate
-                .filter { $0.bpm > 0 && $0.time >= 0 && $0.time <= recording.elapsed && !clock.isPaused(at: $0.time) }
-                .sorted { $0.time < $1.time }
-                .map { HeartRateSample(time: clock.active($0.time), bpm: $0.bpm) },
-            duration: duration
-        )
+        heartRate = HeartRateTrack(Self.beats(of: recording, clock).map { HeartRateSample(time: $0.active, bpm: $0.bpm) }, duration: duration)
 
         let elevation = track.isMeasured ? Self.elevation(
             of: route, Part(start: (0, 0), end: (distance.last, duration)), distance: distance, clock: clock, barometerAccuracy: recording.barometerAccuracy
@@ -73,7 +67,7 @@ struct Tracks: Sendable {
 
     func stretch(from start: Double, to end: Double) -> Stretch {
         // Standing still after the last meter still counts as running time.
-        stretch(from: start, to: end, between: start <= 0 ? 0 : distance.position(of: start), and: end >= distance.last ? duration : distance.position(of: end))
+        stretch(from: start, to: end, between: start <= 0 ? 0 : distance.position(of: start), and: end >= distance.last ? duration : distance.position(of: end), heartRate)
     }
 
     /// A part of the way, such as a line on a map.
@@ -81,23 +75,43 @@ struct Tracks: Sendable {
         /// Meters and running seconds from the start of the run.
         var start: (distance: Double, time: Double), end: (distance: Double, time: Double)
         var length: Double { end.distance - start.distance }
+
+        /// The readings that were made in it, from all with their running times.
+        /// Those alone can't tell when a pause is right where the part begins or
+        /// ends: the last reading before it can be from somewhere hidden.
+        fileprivate func own<Reading>(_ all: [(reading: Reading, time: Double, active: Double)], _ pauses: [(span: Span, active: Double)]) -> [Reading] {
+            let first = pauses.last { abs($0.active - start.time) < 1e-6 }?.span.end ?? -.infinity
+            let last = pauses.first { abs($0.active - end.time) < 1e-6 }?.span.start ?? .infinity
+            return all.filter { $0.active >= start.time && $0.active <= end.time && $0.time >= first && $0.time <= last }.map(\.reading)
+        }
     }
 
-    /// By its own times. Someone can stand still where it begins, and that may be
-    /// hidden.
-    func stretch(along part: Part) -> Stretch {
-        stretch(from: part.start.distance, to: part.end.distance, between: part.start.time, and: part.end.time)
-    }
-
-    /// The heights of one part, from its beginning on, as if nothing else was
-    /// recorded. Smoothing would mix in what is around it, which may be hidden.
-    func elevation(of recording: RunRecording, along part: Part) -> Elevation? {
+    /// Each part by its own times, with heights from its beginning on, and as if
+    /// nothing else was recorded. Smoothing would mix in what is around it, which
+    /// may be hidden. So may a stop right where it begins.
+    func measure(_ recording: RunRecording, _ parts: [Part]) -> [(stretch: Stretch, elevation: Elevation?)] {
         let clock = ActiveClock(elapsed: max(0, recording.elapsed), pauses: recording.pauses)
-        let route = recording.cleanRoute(clock).filter { (part.start.time...max(part.start.time, part.end.time)).contains(clock.active($0.time)) }
-        return Self.elevation(of: route, part, distance: distance, clock: clock, barometerAccuracy: recording.barometerAccuracy)
+        let pauses = clock.pauses.map { (span: $0, active: clock.active($0.start)) }
+        let route = recording.cleanRoute(clock).map { (reading: $0, time: $0.time, active: clock.active($0.time)) }
+        let beats = Self.beats(of: recording, clock).map { (reading: HeartRateSample(time: $0.active, bpm: $0.bpm), time: $0.time, active: $0.active) }
+        return parts.map { part in
+            let stretch = stretch(
+                from: part.start.distance, to: part.end.distance, between: part.start.time, and: part.end.time,
+                HeartRateTrack(part.own(beats, pauses), duration: duration)
+            )
+            return (stretch, Self.elevation(of: part.own(route, pauses), part, distance: distance, clock: clock, barometerAccuracy: recording.barometerAccuracy))
+        }
     }
 
-    private func stretch(from start: Double, to end: Double, between from: Double, and to: Double) -> Stretch {
+    /// The good readings, oldest first, with their running times.
+    private static func beats(of recording: RunRecording, _ clock: ActiveClock) -> [(time: Double, active: Double, bpm: Double)] {
+        recording.heartRate
+            .filter { $0.bpm > 0 && $0.time >= 0 && $0.time <= recording.elapsed && !clock.isPaused(at: $0.time) }
+            .sorted { $0.time < $1.time }
+            .map { ($0.time, clock.active($0.time), $0.bpm) }
+    }
+
+    private func stretch(from start: Double, to end: Double, between from: Double, and to: Double, _ heartRate: HeartRateTrack) -> Stretch {
         let climb = elevation?.climb(from: start, to: end)
         let pulse = heartRate.stats(from: from, to: to)
         return Stretch(

@@ -189,7 +189,7 @@ extension SharedOuting {
         /// A run, without the area around its start and finish.
         init?(_ recording: RunRecording, _ run: RunAnalysis, key: PrivacyKey) {
             guard let track = RouteTrack(recording, run, hidingEndsWith: key) else { return nil }
-            places = track.lines.filter { ($0.last?.distance ?? 0) > ($0.first?.distance ?? 0) }
+            places = Array(track.lines.filter { ($0.last?.distance ?? 0) > ($0.first?.distance ?? 0) }.prefix(SharedOuting.mostLines))
             measure(places.map { .init(start: ($0[0].distance, $0[0].time), end: ($0[$0.count - 1].distance, $0[$0.count - 1].time)) }, recording, run)
             guard !parts.isEmpty else { return nil }
         }
@@ -202,15 +202,15 @@ extension SharedOuting {
             guard !hidden.isUnknown, let track = RouteTrack(recording, run), let whole = TrailWalk(track.lines, along: trail),
                   let walk = whole.hiding({
                       hidden.contains(RoutePoint(time: 0, latitude: $0.latitude, longitude: $0.longitude, altitude: 0, accuracy: 0, altitudeAccuracy: 0))
-                  }) else { return nil }
+                  }), walk.parts.count <= SharedOuting.mostLines else { return nil }
             // Only from what shows, or it would tell more than that.
             (self.walk, trailTime) = (walk, walk.bestTime(climb: trail.climb, descent: trail.descent))
             measure(walk.parts.map { .init(start: ($0[0].distance, $0[0].time), end: ($0[$0.count - 1].distance, $0[$0.count - 1].time)) }, recording, run)
         }
 
         private mutating func measure(_ shown: [Tracks.Part], _ recording: RunRecording, _ run: RunAnalysis) {
-            parts = shown.map(run.tracks.stretch(along:))
-            elevations = shown.map { run.tracks.elevation(of: recording, along: $0) }
+            let measured = run.tracks.measure(recording, shown)
+            (parts, elevations) = (measured.map(\.stretch), measured.map(\.elevation))
             // Too short to say anything about.
             climbs = zip(shown, elevations).map { part, heights in heights?.climb(from: 0, to: part.length).gain ?? (part.length < 2 * Elevation.step ? 0 : nil) }
         }
@@ -251,6 +251,9 @@ extension SharedOuting {
         /// Made by a newer app.
         case newer
     }
+
+    /// Lines or walks. More make a file that nobody opens.
+    static let mostLines = 500
 
     /// Larger files are something else.
     public static let largest = 1 << 20
@@ -317,7 +320,7 @@ extension SharedOuting {
             return false
         }
         // A hike never comes with a recording, whatever a file says.
-        guard activity == .run || lines == nil, (lines ?? []).count <= 500, (walks ?? []).count <= 500 else { return false }
+        guard activity == .run || lines == nil, (lines ?? []).count <= Self.mostLines, (walks ?? []).count <= Self.mostLines else { return false }
         return route.count == (lines ?? []).count && steps.count == (walks ?? []).count
     }
 

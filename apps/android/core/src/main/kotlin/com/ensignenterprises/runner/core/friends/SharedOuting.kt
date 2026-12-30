@@ -168,7 +168,7 @@ data class SharedOuting(
                 return false
             }
             // A hike never comes with a recording, whatever a file says.
-            if (activity != Activity.RUN && lines != null || lines.orEmpty().size > 500 || walks.orEmpty().size > 500) return false
+            if (activity != Activity.RUN && lines != null || lines.orEmpty().size > MOST_LINES || walks.orEmpty().size > MOST_LINES) return false
             return route.size == lines.orEmpty().size && walks.orEmpty().all(::isWalk)
         }
 
@@ -185,6 +185,9 @@ data class SharedOuting(
     companion object {
         private const val VERSION = 1
 
+        /** Lines or walks. More make a file that nobody opens. */
+        private const val MOST_LINES = 500
+
         /** Larger files are something else. */
         const val LARGEST = 1 shl 20
 
@@ -199,11 +202,12 @@ data class SharedOuting(
         ): SharedOuting? {
             if (run.total.time < 1) return null
             val track = mapKey?.takeIf { run.activity == Activity.RUN && run.tracks.canPlaceDistance }?.let { RouteTrack.of(recording, run, it) }
-            val shown = track?.lines?.filter { it.last().distance > it.first().distance }?.ifEmpty { null }
+            val shown = track?.lines?.filter { it.last().distance > it.first().distance }?.take(MOST_LINES)?.ifEmpty { null }
             val pieces = shown?.map { Tracks.Part(it.first().distance, it.last().distance, it.first().time, it.last().time) }
-            val parts = pieces?.map(run.tracks::stretch) ?: listOf(run.total)
             // Only from the ground that shows. Smoothing would mix in what is next to it.
-            val elevations = pieces?.map { run.tracks.elevation(recording, it) }
+            val measured = pieces?.let { run.tracks.measure(recording, it) }
+            val parts = measured?.map { it.stretch } ?: listOf(run.total)
+            val elevations = measured?.map { it.elevation }
             val climbs = pieces?.zip(elevations.orEmpty()) { part, heights ->
                 // Too short to say anything about.
                 heights?.climb(0.0, part.length)?.gain ?: if (part.length < 2 * Elevation.STEP) 0.0 else null

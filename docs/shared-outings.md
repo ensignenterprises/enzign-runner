@@ -40,6 +40,10 @@ the phone, under every id that the run has or had, and only forgets it when the
 share sheet says that nothing was sent. Android doesn't say that, so there a run counts
 as sent once its share sheet opens.
 
+Heights, climb and heart rate of a line come only from readings on that line. Only the
+barometer's starting height uses the whole run: it is the usual difference to the GPS, so
+it has the error of the GPS in it and nothing about the ground.
+
 Something is left. A friend who gets the same way on one day without a map and on
 another day with one can compare the two, if they guess that it was the same way.
 A recap of a week with only that run in it has its whole distance, and so does a

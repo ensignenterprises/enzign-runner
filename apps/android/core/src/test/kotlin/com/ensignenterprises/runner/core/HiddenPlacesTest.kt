@@ -2,6 +2,7 @@ package com.ensignenterprises.runner.core
 
 import com.ensignenterprises.runner.core.analysis.RunAnalysis
 import com.ensignenterprises.runner.core.friends.SharedOuting
+import com.ensignenterprises.runner.core.friends.SigningKey
 import com.ensignenterprises.runner.core.map.Place
 import com.ensignenterprises.runner.core.map.metersToLine
 import com.ensignenterprises.runner.core.recording.Measured
@@ -172,21 +173,38 @@ class HiddenPlacesTest {
 
     /** The ground next to the line is hidden, too. */
     @Test
-    fun `hidden heights change nothing`() {
-        val flat = SyntheticRun(Leg(6000.0, 0.0, 3.0)).recording()
+    fun `hidden heights and heartbeats change nothing`() {
         val key = PrivacyKey(7)
-        val shown = flat.visibleRoute(key).flatten()
+        val whole = SyntheticRun(Leg(6000.0, 0.0, 3.0)).recording()
+        val shown = whole.visibleRoute(key).flatten()
         val from = shown.first().time
         val to = shown.last().time
+        // The strap has nothing to say for a while, right where the line begins.
+        val flat = whole.copy(heartRate = whole.heartRate.filter { it.time !in from..from + 20 })
         fun sent(run: RunRecording) =
             assertNotNull(SharedOuting.make(run, RunAnalysis(run), SharedOuting.Person(UUID(0, 0), "Theo"), UUID(0, 0), key, ZoneOffset.UTC))
-        val hill = flat.copy(route = flat.route.map { if (it.time < from || it.time > to) it.copy(altitude = it.altitude + 25) else it })
+        val hill = flat.copy(
+            route = flat.route.map { if (it.time < from || it.time > to) it.copy(altitude = it.altitude + 25) else it },
+            heartRate = flat.heartRate.map { if (it.time < from || it.time > to) it.copy(bpm = 3000.0) else it },
+        )
         assertTrue(sent(flat).hasMap)
+        assertEquals(150.0, sent(flat).heartRate)
         assertEquals(sent(flat), sent(hill))
         // A hill that shows still counts.
         val middle = (from + to) / 2
         val real = flat.copy(route = flat.route.map { it.copy(altitude = it.altitude + 0.05 * 3 * (it.time - middle + 200).coerceIn(0.0, 200.0)) })
         assertEquals(30.0, assertNotNull(sent(real).climb), 3.0)
+    }
+
+    /** A red light at every corner. */
+    @Test
+    fun `a run in many pieces still opens`() {
+        val flat = SyntheticRun(Leg(9000.0, 0.0, 3.0)).recording()
+        val run = flat.copy(pauses = (3..<2998 step 4).map { Span(it + 0.2, it + 0.8) })
+        val key = SigningKey()
+        val sent = assertNotNull(SharedOuting.make(run, RunAnalysis(run), SharedOuting.Person(key.person, "Theo"), UUID(0, 0), PrivacyKey(7)))
+        assertEquals(500, sent.route.size)
+        assertEquals(sent, SharedOuting.read(sent.file(key)))
     }
 
     /** Someone waits at home, pauses, and starts again far away. The distance is the same all along, but the wait is hidden. */
@@ -208,6 +226,10 @@ class HiddenPlacesTest {
         val run = RunRecording(Instant.ofEpochSecond(1_800_000_000), time, route = route, distance = distance, pauses = listOf(pause))
         val sent = assertNotNull(SharedOuting.make(run, RunAnalysis(run), SharedOuting.Person(UUID(0, 0), "Theo"), UUID(0, 0), PrivacyKey(7)))
         assertTrue(sent.hasMap)
+        // The last reading at home is at the same running time as the first one away.
+        fun moved(up: Double) = run.copy(route = run.route.map { if (it.time <= pause.start) it.copy(altitude = up) else it } + point(pause.start, 90.0 to 0.0).copy(altitude = up) + point(pause.end, 3000.0 to 0.0))
+        fun heights(run: RunRecording) = SharedOuting.make(run, RunAnalysis(run), SharedOuting.Person(UUID(0, 0), "Theo"), UUID(0, 0), PrivacyKey(7))
+        assertEquals(heights(moved(0.0)), heights(moved(400.0)))
         // At 3 m/s all along.
         assertEquals(assertNotNull(sent.meters) / 3, sent.seconds, 2.0)
     }

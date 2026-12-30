@@ -46,13 +46,7 @@ internal class Tracks(recording: RunRecording, bodyMass: Double?) {
         } else {
             emptyList()
         }
-        heartRate = HeartRateTrack(
-            recording.heartRate
-                .filter { it.bpm > 0 && it.time >= 0 && it.time <= recording.elapsed && !clock.isPaused(it.time) }
-                .sortedBy { it.time }
-                .map { HeartRateSample(clock.active(it.time), it.bpm) },
-            duration,
-        )
+        heartRate = HeartRateTrack(beats(recording).map { it.reading }, duration)
         elevation = if (track.isMeasured) elevation(route, recording.barometerAccuracy, Part(0.0, distance.last, 0.0, duration)) else null
 
         val burned = clock.active(recording.energy.filter { it.amount > 0 })
@@ -76,7 +70,7 @@ internal class Tracks(recording: RunRecording, bodyMass: Double?) {
     fun stretch(start: Double, end: Double) = stretch(
         start, end, from = if (start <= 0) 0.0 else distance.position(start),
         // Standing still after the last meter still counts as running time.
-        to = if (end >= distance.last) duration else distance.position(end),
+        to = if (end >= distance.last) duration else distance.position(end), heartRate,
     )
 
     /** A part of the way, such as a line on a map. Meters and running seconds from the start of the run. */
@@ -84,17 +78,46 @@ internal class Tracks(recording: RunRecording, bodyMass: Double?) {
         val length get() = end - start
     }
 
-    /** By its own times. Someone can stand still where it begins, and that may be hidden. */
-    fun stretch(part: Part) = stretch(part.start, part.end, part.from, part.to)
+    /** A reading, with its time in the recording and its running time. */
+    private class Read<T>(val reading: T, val time: Double, val active: Double)
 
     /**
-     * The heights of one part, from its beginning on, as if nothing else was recorded.
-     * Smoothing would mix in what is around it, which may be hidden.
+     * The readings that were made in a part. Running time alone can't tell when a pause
+     * is right where the part begins or ends: the last reading before it can be from
+     * somewhere hidden.
      */
-    fun elevation(recording: RunRecording, part: Part): Elevation? =
-        elevation(recording.cleanRoute(clock).filter { clock.active(it.time) in part.from..part.to }, recording.barometerAccuracy, part)
+    private fun <T> Part.own(all: List<Read<T>>, pauses: List<Read<Span>>): List<T> {
+        val first = pauses.lastOrNull { abs(it.active - from) < 1e-6 }?.reading?.end ?: Double.NEGATIVE_INFINITY
+        val last = pauses.firstOrNull { abs(it.active - to) < 1e-6 }?.reading?.start ?: Double.POSITIVE_INFINITY
+        return all.filter { it.active in from..to && it.time in first..last }.map { it.reading }
+    }
 
-    private fun stretch(start: Double, end: Double, from: Double, to: Double): Stretch {
+    class Measure(val stretch: Stretch, val elevation: Elevation?)
+
+    /**
+     * Each part by its own times, with heights from its beginning on, and as if nothing
+     * else was recorded. Smoothing would mix in what is around it, which may be hidden. So
+     * may a stop right where it begins.
+     */
+    fun measure(recording: RunRecording, parts: List<Part>): List<Measure> {
+        val pauses = clock.pauses.map { Read(it, it.start, clock.active(it.start)) }
+        val route = recording.cleanRoute(clock).map { Read(it, it.time, clock.active(it.time)) }
+        val beats = beats(recording)
+        return parts.map { part ->
+            Measure(
+                stretch(part.start, part.end, part.from, part.to, HeartRateTrack(part.own(beats, pauses), duration)),
+                elevation(part.own(route, pauses), recording.barometerAccuracy, part),
+            )
+        }
+    }
+
+    /** The good readings, oldest first, in running time. */
+    private fun beats(recording: RunRecording) = recording.heartRate
+        .filter { it.bpm > 0 && it.time >= 0 && it.time <= recording.elapsed && !clock.isPaused(it.time) }
+        .sortedBy { it.time }
+        .map { beat -> clock.active(beat.time).let { Read(HeartRateSample(it, beat.bpm), beat.time, it) } }
+
+    private fun stretch(start: Double, end: Double, from: Double, to: Double, heartRate: HeartRateTrack): Stretch {
         val climb = elevation?.climb(start, end)
         val pulse = heartRate.stats(from, to)
         val hasEnergy = energySource != null && energyCoverage.covers(from, to, ENOUGH_ENERGY, ignoring = stops)
