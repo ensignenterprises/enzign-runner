@@ -30,6 +30,9 @@ WORK = ROOT / "out" / "trails"
 IMAGE = "enzign-trails"
 ELEVATION = "https://elevation-tiles-prod.s3.amazonaws.com/skadi"
 WORLD = "https://build.protomaps.com"
+STATES = "https://download.geofabrik.de"
+# What the last publishing was made from. `publish.py --copies` puts it there.
+COPIES = "https://github.com/ensignenterprises/enzign-runner/releases/download/trail-sources"
 # Deeper zooms double the size without adding paths.
 MAX_ZOOM = 15
 VERSION = 1
@@ -38,9 +41,9 @@ VERSION = 1
 WAITS = (5, 20, 60, 120, 240)
 
 
-def ask(url, method="GET"):
+def ask(url, method="GET", timeout=120):
     # Some hosts turn away Python's own name.
-    return urllib.request.urlopen(urllib.request.Request(url, method=method, headers={"User-Agent": "trail-map-builder"}), timeout=120)
+    return urllib.request.urlopen(urllib.request.Request(url, method=method, headers={"User-Agent": "trail-map-builder"}), timeout=timeout)
 
 
 def addresses(url):
@@ -54,7 +57,7 @@ def addresses(url):
     said = []
     for family, kind, _, _, address in found:
         with socket.socket(family, kind) as one:
-            one.settimeout(10)
+            one.settimeout(3)
             try:
                 one.connect(address)
                 said.append(f"{address[0]}: answers")
@@ -63,24 +66,28 @@ def addresses(url):
     return ", ".join(said)
 
 
-def patiently(work, url):
+def is_no(error):
+    """Whether a host answered that it won't, so asking again is no use."""
+    return isinstance(error, urllib.error.HTTPError) and error.code != 429 and error.code < 500
+
+
+def patiently(work, url, waits=WAITS):
     """Does `work` again when the host is away or busy, but not when it says no."""
-    for wait in (*WAITS, None):
+    for wait in (*waits, None):
         try:
             return work()
         except (OSError, http.client.HTTPException) as error:
-            busy = not isinstance(error, urllib.error.HTTPError) or error.code == 429 or error.code >= 500
-            if not busy or wait is None:
+            if is_no(error) or wait is None:
                 raise
             reason = error if isinstance(error, urllib.error.HTTPError) else f"{error} ({addresses(url)})"
             print(f"{url}: {reason}. Trying again in {wait} s", file=sys.stderr, flush=True)
             time.sleep(wait)
 
 
-def fetch(url, file):
+def fetch(url, file, waits=WAITS, timeout=120):
     """Downloads once. A file is only there when it is complete."""
     def download():
-        with ask(url) as response, open(part, "wb") as out:
+        with ask(url, timeout=timeout) as response, open(part, "wb") as out:
             while chunk := response.read(1 << 20):
                 out.write(chunk)
             size = response.headers.get("Content-Length")
@@ -89,7 +96,7 @@ def fetch(url, file):
     if not file.exists():
         file.parent.mkdir(parents=True, exist_ok=True)
         part = file.with_suffix(file.suffix + ".part")
-        patiently(download, url)
+        patiently(download, url, waits)
         part.rename(file)
     return file
 
@@ -151,11 +158,51 @@ def heights():
     return trails.Heights(read)
 
 
+def source(path, end, file):
+    """Downloads one of the files of a state. Its host turns some computers away
+    for longer than it makes sense to wait, and then a copy will do: a hike goes
+    along the paths of last week just as well."""
+    away = None
+    # Both files from the same place, and only one wait for a host that is away.
+    if not any(file.parent.glob("*.copied")):
+        try:
+            return fetch(f"{STATES}/{path}{end}", file, WAITS[:2], timeout=30)
+        # Not every OSError: a full disk is no reason to take older paths.
+        except (urllib.error.URLError, http.client.HTTPException, ConnectionError, TimeoutError) as error:
+            if is_no(error):
+                raise
+            away = error
+    name = f"{slug(path)}{file.name.removeprefix('state')}"
+    # The second is there when the last publishing stopped while it changed the names.
+    for copy in (name, f"next-{name}"):
+        try:
+            fetch(f"{COPIES}/{copy}", file)
+        except urllib.error.HTTPError as error:
+            if not is_no(error):
+                raise
+            continue
+        copied(file).touch()
+        print(f"{STATES} is away, so this uses the copy {copy}", file=sys.stderr, flush=True)
+        return file
+    # A new state has none yet.
+    raise away or FileNotFoundError(f"There is no copy of {name}")
+
+
+def copied(file):
+    """Marks a file as a copy, which must not replace the copy it came from."""
+    return file.with_name(f"{file.name}.copied")
+
+
+def slug(path):
+    """us-montana for north-america/us/montana"""
+    return path.split("/", 1)[-1].replace("/", "-")
+
+
 def state_file(path, work):
     """Downloads a state. `work` is where its files go."""
     work.mkdir(parents=True, exist_ok=True)
     subprocess.run(["docker", "build", "-q", "-t", IMAGE, str(pathlib.Path(__file__).parent)], check=True, stdout=subprocess.DEVNULL)
-    return fetch(f"https://download.geofabrik.de/{path}-latest.osm.pbf", work / "state.osm.pbf")
+    return source(path, "-latest.osm.pbf", work / "state.osm.pbf")
 
 
 def pick(work, name, *filters, points=False):
@@ -197,14 +244,14 @@ def main():
     region = path.split("/", 1)[1] if "/" in path else path
     now = datetime.datetime.now(datetime.UTC)
     # Later names sort after earlier ones, also on the same day.
-    slug, today, version = region.replace("/", "-"), now.strftime("%Y%m%d"), now.strftime("%Y%m%d%H%M%S")
+    short, today, version = slug(path), now.strftime("%Y%m%d"), now.strftime("%Y%m%d%H%M%S")
     name = " ".join(word if word in ("of", "and") else word.capitalize() for word in region.split("/")[-1].split("-"))
-    work, release = WORK / slug / today, WORK / "release"
+    work, release = WORK / short / today, WORK / "release"
     release.mkdir(parents=True, exist_ok=True)
 
     print(f"Downloading {name}", flush=True)
     state_file(path, work)
-    rings = outline(fetch(f"https://download.geofabrik.de/{path}.poly", work / "state.poly").read_text())
+    rings = outline(source(path, ".poly", work / "state.poly").read_text())
 
     print("Reading OpenStreetMap")
     pick_ways(work)
@@ -225,7 +272,7 @@ def main():
     text = json.dumps({"version": VERSION, "region": region, "name": name, "trails": entries},
                       separators=(",", ":"), ensure_ascii=False)
     packed = gzip.compress(text.encode(), 9, mtime=0)
-    list_file = release / f"{slug}-{version}-{hashlib.sha256(packed).hexdigest()[:8]}.trails.json.gz"
+    list_file = release / f"{short}-{version}-{hashlib.sha256(packed).hexdigest()[:8]}.trails.json.gz"
     list_file.write_bytes(packed)
     print(f"{len(entries)} trails ({len(added)} added by people), {list_file.stat().st_size / 1e6:.1f} MB")
     if options.no_map:
@@ -237,7 +284,7 @@ def main():
     cut_map(newest_world(), work)
     # A name stands for one content for good, because phones and GitHub keep it.
     with open(work / "map.pmtiles", "rb") as file:
-        map_file = release / f"{slug}-{version}-{hashlib.file_digest(file, 'sha256').hexdigest()[:8]}.pmtiles"
+        map_file = release / f"{short}-{version}-{hashlib.file_digest(file, 'sha256').hexdigest()[:8]}.pmtiles"
     (work / "map.pmtiles").replace(map_file)
     if map_file.stat().st_size >= 2 << 30:
         sys.exit("The map is over GitHub's 2 GiB limit. Split the state.")
@@ -250,7 +297,7 @@ def main():
         # About a kilometer, enough to tell which state someone is in.
         "outline": [trails.packed(trails.simplified(ring, 1000)) for ring in rings],
     }
-    (release / f"{slug}.region.json").write_text(json.dumps(entry, ensure_ascii=False))
+    (release / f"{short}.region.json").write_text(json.dumps(entry, ensure_ascii=False))
     return 1 if problems else 0
 
 

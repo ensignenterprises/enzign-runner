@@ -65,6 +65,12 @@ jobs:
           while read -r state; do
             tools/trails/build.py "$state" </dev/null
           done < "$RUNNER_TEMP/all"
+      # For the next time that the host of the map data turns GitHub's computers away.
+      # It goes first, because every state in the catalog has to be made again then.
+      - name: Keep a copy of the map data
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: tools/trails/publish.py --copies
       - name: Publish them
         env:
           GH_TOKEN: ${{ github.token }}
