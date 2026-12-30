@@ -71,7 +71,8 @@ public struct Trail: Codable, Equatable, Identifiable, Sendable {
     /// Meters. No trail is longer, not even one across a continent, so the file
     /// must be damaged.
     static let longest = 6_000_000.0
-    /// Meters. Side paths are short, and stay close to their trail.
+    /// Meters. How far from its trail a side path may begin. Together they can
+    /// be as long as the trail.
     private static let farthestAside = 100_000.0
 
     /// Has a line on the map and numbers that a trail can have. Files from the
@@ -85,8 +86,8 @@ public struct Trail: Codable, Equatable, Identifiable, Sendable {
         // trail. That also keeps its map from covering half the world.
         let drawn = line.last?.distance ?? 0, extra = others.reduce(0) { $0 + ($1.last?.distance ?? 0) }
         return line.count > 1
-            && (1...Self.longest).contains(distance) && abs(drawn - distance) < 100 + distance / 4 && extra <= Self.farthestAside
-            && others.allSatisfy { side in side.first.map { line[0].meters(toLatitude: $0.latitude, longitude: $0.longitude) <= Self.farthestAside + distance } ?? true }
+            && (1...Self.longest).contains(distance) && abs(drawn - distance) < 100 + distance / 4 && extra <= max(Self.farthestAside, distance)
+            && others.allSatisfy { side in side.first.map { TrailList.meters(from: ($0.latitude, $0.longitude), to: line) <= Self.farthestAside } ?? true }
             && heights.count < 10_000 && heights.allSatisfy { (-1000...100_000).contains($0) } && [climb, descent].allSatisfy { $0 ?? 0 >= 0 }
             && !id.isEmpty && !name.isEmpty
     }

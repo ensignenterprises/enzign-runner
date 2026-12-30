@@ -122,6 +122,14 @@ private func trail(
         let file = try JSONEncoder().encode(trail), text = String(decoding: file, as: UTF8.self)
         let list = try TrailList(data: Data(#"{"version":1,"region":"us/x","name":"X","trails":[\#(text)]}"#.utf8))
         #expect(list.trails.map(\.name) == ["Long Trail"])
+        // A long arm belongs to it, and a path hundreds of kilometers before its start doesn't.
+        func with(_ side: [RouteTrack.Place]) throws -> Trail {
+            var fields = try #require(try JSONSerialization.jsonObject(with: file) as? [String: Any])
+            fields["sides"] = [Polyline.packed(side)]
+            return try JSONDecoder().decode(Trail.self, from: JSONSerialization.data(withJSONObject: fields))
+        }
+        #expect(try with([place(38, -106), place(38, -107.5)]).isSound)
+        #expect(try !with([place(22, -106), place(22.01, -106)]).isSound)
     }
 
     @Test func linesSurviveTheirTextFormat() {

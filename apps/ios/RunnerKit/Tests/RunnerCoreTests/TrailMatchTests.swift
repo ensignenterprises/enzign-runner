@@ -137,6 +137,11 @@ private func trail(_ name: String, _ corners: [Corner], isLoop: Bool = false) ->
         let zooms = Set(TrailPacker.groundTiles(for: state).map(\.zoom))
         #expect(zooms.contains(10) && !zooms.contains(13) && TrailPacker.groundTiles(for: state).count < 600)
         #expect((20_000_000...100_000_000).contains(TrailPacker.expectedBytes(for: state)))
+        // Also its map, when it goes east. A tile near a town has 13 KB, and an archive can have 60 MB.
+        let east = trail("East", (0...1175).map { (east: Double($0) * 1000, north: Double($0 % 2) * 400) })
+        let tiles = TrailPacker.tiles(for: east)
+        #expect(tiles.count <= 4000 && Set(tiles.map(\.zoom)).isSuperset(of: 9...14))
+        #expect(TrailPacker.tiles(for: ridge).contains { $0.zoom == 15 })
         #expect(RunFormat(units: .miles).expectedSize(2_960_000) == "~3 MB" && RunFormat(units: .miles).expectedSize(40_000) == "~1 MB")
     }
 
