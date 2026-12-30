@@ -233,6 +233,9 @@ private func place(_ latitude: Double, _ longitude: Double) -> RouteTrack.Place 
     @Test func usesFeetWithMiles() throws {
         let slope = Contours.Ground { column, _ in Float(column) * 0.3048 }
         #expect(try lines([tile: slope], .miles).map(\.properties.height) == [0, 40, 80, 120, 160, 200, 240])
+        // Coarser ground, further apart.
+        let far = try JSONDecoder().decode(Shape.self, from: Contours(.miles, times: 2).geoJSON([tile: slope])).features
+        #expect(far.map(\.properties.height) == [0, 80, 160, 240])
     }
 
     @Test func linesMeetWhereTilesDo() throws {
