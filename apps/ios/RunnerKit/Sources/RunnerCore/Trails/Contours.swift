@@ -27,9 +27,10 @@ struct Contours {
     /// Every fifth line is a bold one with its height on it.
     private static let bold = 5
 
-    /// 40 feet or 10 meters, as on most hiking maps.
-    init(_ units: RunFormat.Units) {
-        (step, unit) = units == .miles ? (40 * 0.3048, 0.3048) : (10, 1)
+    /// 40 feet or 10 meters, as on most hiking maps, or a multiple of that.
+    init(_ units: RunFormat.Units, times: Int = 1) {
+        let (step, unit) = units == .miles ? (40 * 0.3048, 0.3048) : (10, 1)
+        (self.step, self.unit) = (step * Double(times), unit)
     }
 
     /// GeoJSON, with `height` as a label and `bold` on each line. Tiles must

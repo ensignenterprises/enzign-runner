@@ -132,6 +132,11 @@ private func trail(_ name: String, _ corners: [Corner], isLoop: Bool = false) ->
     @Test func guessesTheSizeOfADownload() {
         let short = TrailPacker.expectedBytes(for: ridge), long = TrailPacker.expectedBytes(for: trail("Long", [(0, 0), (20_000, 30_000)]))
         #expect((1_000_000...3_000_000).contains(short) && (7_000_000...20_000_000).contains(long))
+        // A trail across a state gets coarser ground instead of a download that can't be saved.
+        let state = trail("State", (0...1000).map { (east: Double($0 % 2) * 400, north: Double($0) * 1000) })
+        let zooms = Set(TrailPacker.groundTiles(for: state).map(\.zoom))
+        #expect(zooms.contains(10) && !zooms.contains(13) && TrailPacker.groundTiles(for: state).count < 600)
+        #expect((20_000_000...100_000_000).contains(TrailPacker.expectedBytes(for: state)))
         #expect(RunFormat(units: .miles).expectedSize(2_960_000) == "~3 MB" && RunFormat(units: .miles).expectedSize(40_000) == "~1 MB")
     }
 

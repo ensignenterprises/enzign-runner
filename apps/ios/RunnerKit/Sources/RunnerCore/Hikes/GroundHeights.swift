@@ -36,12 +36,12 @@ public struct GroundHeights: Sendable {
 
 extension Trail {
     /// Measures a line the way tools/trails does, so that a hike has the same
-    /// numbers here as in the list. Nil when it is too short or too long.
+    /// numbers here as in the list. Nil when it is too short.
     static func measured(
         id: String, name: String, area: String?, notes: String?, line: [RouteTrack.Place], ground: GroundHeights?
     ) -> Trail? {
         let line = withDistances(line)
-        guard let first = line.first, let last = line.last, (400...60_000).contains(last.distance) else { return nil }
+        guard let first = line.first, let last = line.last, (400...longest).contains(last.distance) else { return nil }
         let isLoop = first.meters(toLatitude: last.latitude, longitude: last.longitude) < 30 && last.distance > 500
         let count = max(1, Int((last.distance / 20).rounded())), track = RouteTrack(lines: [line])
         let found = (0...count).compactMap { index -> Double? in
@@ -52,7 +52,11 @@ extension Trail {
             let smooth = smoothed(found), (up, down) = climbs(smooth)
             (climb, descent) = (up.rounded(), down.rounded())
             level = Self.level(distance: isLoop ? last.distance : 2 * last.distance, climb: isLoop ? up : up + down)
-            heights = smooth.count > 64 ? (0..<64).map { smooth[Int((Double($0 * (smooth.count - 1)) / 63).rounded())].rounded() } : smooth.map { $0.rounded() }
+            // One for each kilometer of a long one, or mountains would look like a single hill.
+            let samples = min(512, max(64, Int((last.distance / 1000).rounded())))
+            heights = smooth.count > samples
+                ? (0..<samples).map { smooth[Int((Double($0 * (smooth.count - 1)) / Double(samples - 1)).rounded())].rounded() }
+                : smooth.map { $0.rounded() }
         }
         return Trail(
             id: id, name: name, area: area, isLoop: isLoop, climb: climb, descent: descent, level: level, heights: heights, notes: notes,
