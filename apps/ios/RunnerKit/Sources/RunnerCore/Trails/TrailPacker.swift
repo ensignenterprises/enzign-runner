@@ -25,15 +25,20 @@ public struct TrailPacker: Sendable {
     static let reach = 1500.0
     /// About 14 m from one height to the next in New Hampshire.
     private static let ground = (zooms: 10...13, margin: reach)
-    /// More of the finest tiles than this are too much for a phone to download
-    /// and draw. About 400 km of trail.
-    private static let mostGround = 250
+    /// More tiles than this are too much for a phone to download and draw. Of
+    /// the ground's finest ones that is about 400 km of trail.
+    private static let mostTiles = 4000, mostGround = 250
 
-    /// The tiles of the region's map that go with a trail.
+    /// The tiles of the region's map that go with a trail. Without the finest
+    /// ones the map of a trail across a state still has its paths.
     static func tiles(for trail: Trail) -> Set<MapTile> {
         let lines = [trail.places] + trail.sidePlaces
-        return MapTile.around(lines, zooms: far.zooms, margin: far.margin)
+        var tiles = MapTile.around(lines, zooms: far.zooms, margin: far.margin)
             .union(MapTile.around(lines, zooms: close.zooms, margin: close.margin))
+        while tiles.count > mostTiles, let deepest = tiles.map(\.zoom).max(), deepest > close.zooms.lowerBound {
+            tiles = tiles.filter { $0.zoom < deepest }
+        }
+        return tiles
     }
 
     /// The ground of a trail across a whole state is coarser, so that it fits.
