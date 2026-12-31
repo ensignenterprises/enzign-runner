@@ -33,6 +33,22 @@ struct Figure: View {
     }
 }
 
+/// Something to know before going on, in one short sentence.
+struct NoteLine: View {
+    let icon: String
+    let text: String
+
+    var body: some View {
+        HStack(alignment: .top, spacing: 12) {
+            Icon(icon).foregroundStyle(Theme.muted)
+            Text(text).fixedSize(horizontal: false, vertical: true)
+        }
+        .font(.subheadline)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .accessibilityElement(children: .combine)
+    }
+}
+
 struct BigDistance: View {
     /// Nil shows a dash.
     let meters: Double?

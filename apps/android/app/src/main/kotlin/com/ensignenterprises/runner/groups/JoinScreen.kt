@@ -29,6 +29,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
@@ -43,6 +44,7 @@ import com.ensignenterprises.runner.core.groups.GroupsView
 import com.ensignenterprises.runner.ui.Figure
 import com.ensignenterprises.runner.ui.Glyph
 import com.ensignenterprises.runner.ui.GoldButton
+import com.ensignenterprises.runner.ui.NoteLine
 import com.ensignenterprises.runner.ui.Warm
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
@@ -87,9 +89,21 @@ fun JoinScreen(groups: GroupsModel, view: GroupsView, opened: MutableStateFlow<S
             opened.value = null
         }
     }
-    GroupPage(onBack) {
+    GroupPage(onBack, bottom = {
+        Column(Modifier.padding(horizontal = 20.dp, vertical = 12.dp), Arrangement.spacedBy(12.dp), Alignment.CenterHorizontally) {
+            problem?.let { Figure(R.drawable.ic_triangle_alert, "Problem", it) }
+            Box(contentAlignment = Alignment.Center) {
+                GoldButton(
+                    R.drawable.ic_check, "Join", Modifier.size(64.dp), CircleShape,
+                    isEnabled = invite != null && cleaned(called) != null && !view.isJoining, onClick = ::join,
+                )
+                if (view.isJoining) CircularProgressIndicator(Modifier.size(64.dp).padding(2.dp), Warm.ink)
+            }
+        }
+    }) {
         Column(Modifier.fillMaxWidth(), Arrangement.spacedBy(24.dp), Alignment.CenterHorizontally) {
-            Glyph(R.drawable.ic_users, size = 64.dp, color = Warm.muted)
+            // Large text needs the room.
+            if (LocalDensity.current.fontScale < 1.5f) Glyph(R.drawable.ic_users, size = 64.dp, color = Warm.muted)
             if (invite == null) {
                 Text("Copy the invite you got, then paste it here", color = Warm.muted, textAlign = TextAlign.Center)
                 TextButton(
@@ -113,14 +127,21 @@ fun JoinScreen(groups: GroupsModel, view: GroupsView, opened: MutableStateFlow<S
                 keyboardActions = KeyboardActions { focus.clearFocus() },
                 colors = OutlinedTextFieldDefaults.colors(unfocusedBorderColor = Warm.lineStrong, focusedBorderColor = Warm.muted),
             )
-            problem?.let { Figure(R.drawable.ic_triangle_alert, "Problem", it) }
-            Box(contentAlignment = Alignment.Center) {
-                GoldButton(
-                    R.drawable.ic_check, "Join", Modifier.size(64.dp), CircleShape,
-                    isEnabled = invite != null && cleaned(called) != null && !view.isJoining, onClick = ::join,
-                )
-                if (view.isJoining) CircularProgressIndicator(Modifier.size(64.dp).padding(2.dp), Warm.ink)
-            }
+            Notice()
         }
     }
+}
+
+/**
+ * Joining starts the sharing. It says what `GroupState.Choice` begins with. Someone who
+ * comes back keeps what they chose before, so nothing here may promise that a map is off.
+ */
+@Composable
+private fun Notice() = Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    // The whole first day counts, also what was before joining.
+    NoteLine(R.drawable.ic_send, "Runs and hikes from today on go to this group automatically")
+    NoteLine(R.drawable.ic_map, "Results, and a run's map only if you turn it on")
+    NoteLine(R.drawable.ic_heart_pulse, "No heart rate")
+    NoteLine(R.drawable.ic_sliders_horizontal, "Change it or turn it off in What I share")
+    NoteLine(R.drawable.ic_history, "Back again? Your old choices stay")
 }

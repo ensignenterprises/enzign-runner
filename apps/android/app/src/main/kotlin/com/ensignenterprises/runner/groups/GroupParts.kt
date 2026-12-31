@@ -83,15 +83,18 @@ fun Avatar(name: String, isMe: Boolean = false, size: Dp = 32.dp) {
     ) { Text(letter, color = if (isMe) Warm.paper else Warm.ink, fontSize = (size.value * 0.45f).sp, lineHeight = size.value.sp) }
 }
 
-/** A page with a way back and its own buttons above it. */
+/** A page with a way back and its own buttons above it. What is at the bottom stays in reach. */
 @Composable
-fun GroupPage(onBack: () -> Unit, actions: @Composable RowScope.() -> Unit = {}, content: @Composable ColumnScope.() -> Unit) {
+fun GroupPage(
+    onBack: () -> Unit, actions: @Composable RowScope.() -> Unit = {}, bottom: @Composable () -> Unit = {}, content: @Composable ColumnScope.() -> Unit,
+) {
     Column(Modifier.fillMaxSize().safeDrawingPadding(), horizontalAlignment = Alignment.CenterHorizontally) {
         PageBar(onBack, actions)
         Column(
-            Modifier.widthIn(max = 640.dp).fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 8.dp),
+            Modifier.weight(1f).widthIn(max = 640.dp).fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 8.dp),
             content = content,
         )
+        bottom()
     }
 }
 

@@ -68,9 +68,9 @@ targets:
         INFOPLIST_FILE: Support/Info.plist
         INFOPLIST_KEY_CFBundleDisplayName: Enzign Runner
         INFOPLIST_KEY_LSApplicationCategoryType: public.app-category.healthcare-fitness
-        INFOPLIST_KEY_NSHealthShareUsageDescription: Show your runs and hikes with their routes, heart rate and calories. This app never uploads them.
+        INFOPLIST_KEY_NSHealthShareUsageDescription: Show your runs and hikes with their routes, heart rate and calories. They stay on your phone unless you share them or join a group that gets them.
         INFOPLIST_KEY_NSHealthUpdateUsageDescription: Save the runs and hikes you record here, with their distance and route.
-        INFOPLIST_KEY_NSLocationWhenInUseUsageDescription: Record your route, distance and pace, also while the screen is locked, and find trails near you. This app never uploads where you are.
+        INFOPLIST_KEY_NSLocationWhenInUseUsageDescription: Record your route, distance and pace, also while the screen is locked, and find trails near you. Your route stays on your phone unless you share it or join a group that gets it.
         INFOPLIST_KEY_NSMotionUsageDescription: Measure how far you climb with the barometer.
         # As in Enzign Archive: exempt under EAR Category 5 Part 2 Note 4. This is a running app, and
         # its encryption only protects what people send to their friends and to a group's server.

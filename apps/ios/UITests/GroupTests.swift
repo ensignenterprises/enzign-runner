@@ -113,7 +113,9 @@ final class GroupTests: XCTestCase {
             name.tap()
             name.typeText("Rae\n")
         }
+        XCTAssertTrue(app.staticTexts["Runs and hikes from today on go to this group automatically"].exists, "Nobody says that joining shares")
         save(picture)
+        XCTAssertTrue(app.buttons["Join"].isHittable, "Join is off the screen")
         app.buttons["Join"].tap()
     }
 
