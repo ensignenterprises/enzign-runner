@@ -12,7 +12,7 @@ final class WelcomeTests: XCTestCase {
         XCTAssertTrue(agree.waitForExistence(timeout: 60), "Nobody asks")
         XCTAssertTrue(app.staticTexts["It can't call for help"].exists)
         XCTAssertFalse(app.buttons["Record run"].exists, "Someone can record before they agree")
-        save("151-welcome")
+        save("157-welcome")
 
         // An invite waits.
         guard let link = URL(string: "enzign-runner://join?addr=sample&code=OTHER") else { return XCTFail("No link") }
@@ -28,7 +28,7 @@ final class WelcomeTests: XCTestCase {
         app.buttons["Settings"].tap()
         let privacy = app.descendants(matching: .any)["Privacy policy"].firstMatch
         XCTAssertTrue(privacy.waitForExistence(timeout: 10), "The settings don't have the pages")
-        save("152-settings-pages")
+        save("158-settings-pages")
     }
 
     @MainActor func testLargeTextStillFits() {
@@ -36,7 +36,7 @@ final class WelcomeTests: XCTestCase {
         let agree = app.buttons["I agree"]
         XCTAssertTrue(agree.waitForExistence(timeout: 60))
         XCTAssertTrue(agree.isHittable, "The button is off the screen")
-        save("153-welcome-large-text")
+        save("159-welcome-large-text")
     }
 
     /// New terms must not cost anybody a run.
