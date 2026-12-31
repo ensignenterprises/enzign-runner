@@ -13,7 +13,7 @@ and hikes and shares them with a group or a friend. An Apple Watch app is planne
 ## Privacy
 
 We never get your runs. You choose what each friend sees. There is no account,
-server, analytics or ads. On iPhone, maps come from Apple, which sees the area you
+server of ours, analytics or ads. On iPhone, maps come from Apple, which sees the area you
 look at but not your route. On Android they come from
 [OpenFreeMap](https://openfreemap.org), which sees the same. Trails are searched on
 your phone. Saving one tells GitHub and the elevation host which region or trail it

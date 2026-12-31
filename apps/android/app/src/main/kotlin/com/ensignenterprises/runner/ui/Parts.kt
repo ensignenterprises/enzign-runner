@@ -87,6 +87,14 @@ fun Figure(@DrawableRes icon: Int, label: String, value: String, modifier: Modif
     }
 }
 
+/** Something to know before going on, in one short sentence. */
+@Composable
+fun NoteLine(@DrawableRes icon: Int, text: String) =
+    Row(Modifier.fillMaxWidth().semantics(mergeDescendants = true) {}, Arrangement.spacedBy(12.dp), Alignment.Top) {
+        Glyph(icon, size = 20.dp, color = Warm.muted)
+        Text(text, style = Warm.figure)
+    }
+
 /** The name of a button without words shows after a long press. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
