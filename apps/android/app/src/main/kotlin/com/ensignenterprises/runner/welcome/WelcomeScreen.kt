@@ -5,6 +5,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -57,7 +58,7 @@ fun WelcomeScreen(onAgree: () -> Unit) = Column(Modifier.fillMaxSize().safeDrawi
 
 /** Both pages, small, for the first screen. */
 @Composable
-fun PageLinks() = Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp), Arrangement.spacedBy(24.dp)) {
+fun PageLinks() = FlowRow(Modifier.fillMaxWidth().padding(horizontal = 12.dp), Arrangement.spacedBy(24.dp)) {
     PageLink("Privacy policy", Legal.PRIVACY)
     PageLink("Terms", Legal.TERMS)
 }

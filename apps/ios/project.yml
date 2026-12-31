@@ -40,10 +40,11 @@ targets:
         inputFiles: [$(SRCROOT)/App/Welcome/Legal.swift]
         script: |
           [ "$CONFIGURATION" = Release ] && [ "$ALLOW_PLACEHOLDER_PAGES" != YES ] || exit 0
-          if grep -q '\.invalid/' "$SCRIPT_INPUT_FILE_0"; then
-            echo "error: Legal.swift still has a placeholder instead of the privacy policy or the terms"
-            exit 1
-          fi
+          # 1 means that it was read and has none. Anything else must stop the build.
+          grep -q '\.invalid/' "$SCRIPT_INPUT_FILE_0" && found=0 || found=$?
+          [ "$found" = 1 ] && exit 0
+          echo "error: Legal.swift still has a placeholder instead of the privacy policy or the terms, or can't be read"
+          exit 1
     dependencies:
       - package: MapLibre
         product: MapLibre
