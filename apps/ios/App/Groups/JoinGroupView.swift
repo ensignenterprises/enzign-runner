@@ -63,10 +63,11 @@ struct JoinGroupView: View {
         VStack(spacing: 12) {
             // The whole first day counts, also what was before joining.
             NoteLine(icon: "send", text: "Runs and hikes from today on go to this group automatically")
-            NoteLine(icon: "footprints", text: "Hikes: results, trail map and flyover")
+            NoteLine(icon: "footprints", text: "Hikes: results, with trail map and flyover on known trails")
             NoteLine(icon: "route", text: "Runs: results, and a map only if you turn it on")
             NoteLine(icon: "heart-pulse", text: "Heart rate only if you turn it on")
             NoteLine(icon: "sliders-horizontal", text: "Change it or turn it off in What I share")
+            NoteLine(icon: "history", text: "Back again? Your old choices stay")
         }
     }
 

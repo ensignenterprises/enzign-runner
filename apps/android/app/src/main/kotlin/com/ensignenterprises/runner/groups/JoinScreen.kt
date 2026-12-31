@@ -141,4 +141,5 @@ private fun Notice() = Column(verticalArrangement = Arrangement.spacedBy(12.dp))
     NoteLine(R.drawable.ic_map, "Results, and a run's map only if you turn it on")
     NoteLine(R.drawable.ic_heart_pulse, "No heart rate")
     NoteLine(R.drawable.ic_sliders_horizontal, "Change it or turn it off in What I share")
+    NoteLine(R.drawable.ic_history, "Back again? Your old choices stay")
 }
