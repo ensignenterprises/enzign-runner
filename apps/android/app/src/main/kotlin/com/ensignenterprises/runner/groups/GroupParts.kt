@@ -159,6 +159,7 @@ fun GroupRow(group: GroupState, activity: Activity, groups: GroupsView, onClick:
     val waiting = groups.waiting[group.id].orEmpty().size
     val state = when {
         !group.isIn -> "waiting for the host"
+        groups.problems[group.id] != null -> "problem"
         waiting > 0 -> "$waiting waiting to join"
         rank != null -> "rank $rank of ${group.members.size} this month"
         else -> ""
@@ -181,6 +182,14 @@ fun JoinRow(onClick: () -> Unit) = OpenRow("Join a group", onClick) {
     Glyph(R.drawable.ic_users)
     Text("Join a group", Modifier.weight(1f), style = Warm.serif, fontSize = 18.sp)
     Glyph(R.drawable.ic_chevron_right, size = 16.dp, color = Warm.muted)
+}
+
+/** What friends sent as a file. */
+@Composable
+fun FriendsRow(outings: List<SharedOuting>, onClick: () -> Unit) = OpenRow("Friends", onClick) {
+    Glyph(R.drawable.ic_send)
+    Text("Friends", Modifier.weight(1f), style = Warm.serif, fontSize = 18.sp)
+    Row(horizontalArrangement = Arrangement.spacedBy((-6).dp)) { for (one in outings.distinctBy { it.by.id }.take(3)) Avatar(one.by.name, size = 24.dp) }
 }
 
 /** The phone can't open its keys. It tries again each time the app opens. */

@@ -45,6 +45,7 @@ import com.ensignenterprises.runner.core.format.RunFormat
 import com.ensignenterprises.runner.core.groups.GroupsView
 import com.ensignenterprises.runner.core.recording.Activity
 import com.ensignenterprises.runner.core.recording.SavedRun
+import com.ensignenterprises.runner.groups.FriendsRow
 import com.ensignenterprises.runner.groups.GroupRow
 import com.ensignenterprises.runner.groups.JoinRow
 import com.ensignenterprises.runner.groups.LockedRow
@@ -60,7 +61,7 @@ import java.util.UUID
 @Composable
 fun HomeScreen(
     runs: List<SavedRun>?, groups: GroupsView, onStart: (Activity) -> Unit, onOpen: (String) -> Unit, onGroup: (UUID, Activity) -> Unit,
-    onJoin: () -> Unit,
+    onJoin: () -> Unit, onFriends: () -> Unit,
 ) {
     var activity by rememberSaveable { mutableStateOf(Activity.RUN) }
     val format = remember { currentFormat() }
@@ -82,6 +83,7 @@ fun HomeScreen(
                 }
                 // Also with a group already. Someone can be in several, or need a new invite.
                 item(key = "join") { JoinRow(onJoin) }
+                if (groups.friends.isNotEmpty()) item(key = "friends") { FriendsRow(groups.friends, onFriends) }
             } else if (groups.isLocked) {
                 item(key = "locked") { LockedRow() }
             }

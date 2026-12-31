@@ -27,8 +27,12 @@ final class GroupsModel {
     private var leaving: Set<UUID> = []
     /// What is still known about groups that were left.
     private var past: [UUID: GroupState] = [:]
-    /// Groups that were left while their server was off. It hears it later.
-    private var goodbyes: Set<UUID> = []
+    /// Groups that were left while their server was off. It hears it later. Each
+    /// time someone leaves has its own number: they can come back and leave again
+    /// meanwhile.
+    private var goodbyes: [UUID: UUID] = [:]
+    /// Groups whose file was damaged.
+    private var damaged: Set<UUID> = []
     private var keys: PhoneKeys?
     private var isLoaded = false
     private let folder: URL
@@ -49,11 +53,11 @@ final class GroupsModel {
         guard let signing = SigningKey.onThisPhone(), let locking = LockingKey.onThisPhone(), let saved = try? GroupKeeper.all(in: folder) else {
             return log.error("Groups can't be read")
         }
-        (keys, isLoaded) = (PhoneKeys(signing: signing, locking: locking), true)
-        for state in saved {
+        (keys, isLoaded, damaged) = (PhoneKeys(signing: signing, locking: locking), true, saved.damaged)
+        for state in saved.groups {
             if state.leftOn != nil {
                 past[state.id] = state
-                if case .value = KeychainStore.read("group-tunnel", state.id.uuidString) { goodbyes.insert(state.id) }
+                if case .value = KeychainStore.read("group-tunnel", state.id.uuidString) { goodbyes[state.id] = UUID() }
             } else if !start(state) {
                 log.error("A group has no key anymore")
             }
@@ -106,11 +110,11 @@ final class GroupsModel {
     func join(_ invite: GroupInvite, as name: String) async throws(GroupProblem) -> UUID {
         load()
         guard let keys else { throw .storage }
-        let secret: String, joined: GroupState
+        let secret: String, joined: GroupState, zone = TimeZone.current
         do {
             let key = try door.newKey(), link = try door.link(to: invite.address, with: key.secret)
             secret = key.secret
-            joined = try await GroupClient.join(invite, as: name, today: SharedOuting.day(of: .now), tunnel: key.open, over: link, keys: keys)
+            joined = try await GroupClient.join(invite, as: name, zone: zone, tunnel: key.open, over: link, keys: keys)
         } catch let problem as GroupProblem { throw problem } catch { throw .broken }
         let id = joined.id, today = joined.since
         guard let client = client(to: joined.address, with: secret) else { throw .broken }
@@ -126,19 +130,25 @@ final class GroupsModel {
         guard !leaving.contains(id) else { throw .refused }
         // The same keeper, because two would overwrite each other's file. And what
         // is there now, because the owner can have left in the meantime.
-        let state = before == nil ? joined : group(id) ?? past[id] ?? joined
+        var state = before == nil ? joined : group(id) ?? past[id] ?? joined
+        // Nobody knows what the owner had switched off here, so they choose again.
+        if before == nil, damaged.contains(id) { state.choice = .init(run: nil, hike: nil) }
         let new = open[id].map { Open(keeper: $0.keeper, client: client, number: $0.number) } ?? opened(state, client)
         guard KeychainStore.replace(Data(secret.utf8), "group-tunnel", id.uuidString) else { throw .storage }
         // From here on the key is for the group, and not for saying goodbye.
-        goodbyes.remove(id)
+        goodbyes[id] = nil
         do {
-            if before == nil { try await new.keeper.save() } else { try await new.keeper.change { $0.comeBack(today: today) } }
+            if before == nil { try await new.keeper.save() } else { try await new.keeper.change { 
+                $0.comeBack(today: today, zone: zone)
+                $0.call(me: name)
+            } }
         } catch {
             if group(id) == nil { KeychainStore.remove("group-tunnel", id.uuidString) }
             throw .storage
         }
         guard !leaving.contains(id) else { throw .refused }
         (open[id], past[id], problems[id]) = (new, nil, nil)
+        damaged.remove(id)
         show(await new.keeper.state)
         return id
     }
@@ -154,7 +164,7 @@ final class GroupsModel {
     /// All at the same time, because one that doesn't answer takes a while.
     func syncAll(_ mine: @escaping Mine) async {
         load()
-        for id in goodbyes { Task { await sayGoodbye(id) } }
+        for id in goodbyes.keys { Task { await sayGoodbye(id) } }
         for work in groups.map({ group in Task { await sync(group.id, mine) } }) { await work.value }
     }
 
@@ -173,7 +183,7 @@ final class GroupsModel {
             guard let group = open[id] else { return }
             var problem: GroupProblem?
             do throws(GroupProblem) {
-                list(try await group.client.refresh(group.keeper), of: group, id)
+                list(try await group.client.look(group.keeper), of: group, id)
                 if await group.keeper.state.isIn {
                     try await group.client.receive(group.keeper)
                     if let mine = await mine(await group.keeper.state) { try await group.client.send(mine, from: group.keeper) }
@@ -199,7 +209,7 @@ final class GroupsModel {
         var problem: GroupProblem?
         do throws(GroupProblem) {
             try await action(group.client)
-            list(try await group.client.refresh(group.keeper), of: group, id)
+            list(try await group.client.look(group.keeper), of: group, id)
         } catch { problem = error }
         if open[id]?.number == group.number { problems[id] = problem }
     }
@@ -207,6 +217,19 @@ final class GroupsModel {
     func approve(_ person: UUID, in id: UUID) async { await act(id) { client async throws(GroupProblem) in try await client.approve(person) } }
     func remove(_ person: UUID, from id: UUID) async { await act(id) { client async throws(GroupProblem) in try await client.remove(person) } }
     func rename(_ id: UUID, to name: String) async { await act(id) { client async throws(GroupProblem) in try await client.rename(name) } }
+
+    /// Only who is there and who waits, for a page that shows that.
+    func look(_ id: UUID) async { await act(id) { _ async throws(GroupProblem) in } }
+
+    /// The owner has another name now, in every group. One that doesn't answer hears
+    /// it later.
+    func call(me name: String) async {
+        let ids = Array(open.keys)
+        var saved: [UUID] = []
+        // One that couldn't be saved says so, and another look would hide that.
+        for id in ids where await change(id, { $0.call(me: name) }) { saved.append(id) }
+        for work in saved.map({ id in Task { await look(id) } }) { await work.value }
+    }
 
     /// A link for one more person, or nil when it didn't work.
     func invite(to id: UUID) async -> String? {
@@ -223,42 +246,57 @@ final class GroupsModel {
     }
 
     /// Leaves a group. It is over on this phone at once, and the server hears it as
-    /// soon as it answers.
-    func leave(_ id: UUID) async {
-        guard let shown = group(id), leaving.insert(id).inserted else { return }
+    /// soon as it answers. False when the phone couldn't save that.
+    func leave(_ id: UUID) async -> Bool {
+        guard let shown = group(id) else { return true }
+        guard leaving.insert(id).inserted else { return false }
         defer { leaving.remove(id) }
         // First, so that what still runs can't send more or bring the group back.
         let left = open.removeValue(forKey: id)
         await left?.keeper.retire()
-        var state = await left?.keeper.state ?? shown
+        let last = await left?.keeper.state ?? shown
+        var state = last
         state.leave(today: SharedOuting.day(of: .now))
-        // When there is no room, it stays, and the owner can try again.
-        do { try GroupKeeper.save(state, in: folder) } catch { return problems[id] = .storage }
+        do { try GroupKeeper.save(state, in: folder) } catch {
+            // It stays when there is no room, and the owner can try again.
+            if let left { open[id] = opened(last, left.client) }
+            problems[id] = .storage
+            return false
+        }
         past[id] = state
         groups.removeAll { $0.id == id }
         (waiting[id], problems[id]) = (nil, nil)
-        goodbyes.insert(id)
+        goodbyes[id] = UUID()
         Task { await sayGoodbye(id) }
+        return true
     }
 
     /// Asks the server of a group that was left to forget this phone. It tries for a
     /// week, each time the app opens.
     private func sayGoodbye(_ id: UUID) async {
-        guard goodbyes.contains(id), let state = past[id] else { return }
+        guard let number = goodbyes[id], let state = past[id] else { return }
         var isDone = true
         if let client = savedClient(state) {
             do throws(GroupProblem) { try await client.remove(state.me) } catch {
                 isDone = error != .unreachable || state.leftOn ?? "" < SharedOuting.day(of: Date.now - 7 * 86_400)
             }
         }
-        // The owner may be back by now, with another key.
-        guard isDone, goodbyes.remove(id) != nil else { return }
+        // The owner may be back by now with another key, or have left once more.
+        guard isDone, goodbyes[id] == number else { return }
+        goodbyes[id] = nil
         KeychainStore.remove("group-tunnel", id.uuidString)
     }
 
-    /// The owner chose something. It counts from the next time things go out.
-    func change(_ id: UUID, _ edit: @escaping @Sendable (inout GroupState) -> Void) async {
-        do { try await open[id]?.keeper.change(edit) } catch { problems[id] = .storage }
+    /// The owner chose something. It counts from the next time things go out. False
+    /// when it couldn't be saved.
+    @discardableResult func change(_ id: UUID, _ edit: @escaping @Sendable (inout GroupState) -> Void) async -> Bool {
+        do {
+            try await open[id]?.keeper.change(edit)
+            return true
+        } catch {
+            problems[id] = .storage
+            return false
+        }
     }
 }
 

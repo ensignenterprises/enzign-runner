@@ -8,7 +8,7 @@ you send it to doesn't need the app.
 
 **Status:** the iPhone app is being tested on TestFlight and isn't in the App Store
 yet. The Android app is in progress, in Google Play's internal testing. It records runs
-and hikes and shares them with a group. An Apple Watch app is planned. See [the roadmap](docs/roadmap.md).
+and hikes and shares them with a group or a friend. An Apple Watch app is planned. See [the roadmap](docs/roadmap.md).
 
 ## Privacy
 

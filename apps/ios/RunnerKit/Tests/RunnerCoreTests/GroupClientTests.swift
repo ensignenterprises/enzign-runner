@@ -34,6 +34,8 @@ private actor FakeServer {
     /// Requests that arrive, whose answer is lost.
     var lostAnswers = 0
     var isOff = false
+    /// As when its disk fails.
+    var refusesCards = false
     var partSize = 100
     var log: [String] = []
     /// Members whose boxes don't exist, whatever the list says.
@@ -102,6 +104,7 @@ private actor FakeServer {
             return (204, Data())
         case ("POST", "invites"): return try json(["link": "enzign-runner://join?addr=a&code=CODE", "expires": ""])
         case ("PUT", "card"):
+            guard !refusesCards else { return (500, Data()) }
             cards[caller] = try JSONSerialization.jsonObject(with: body) as? [String: Any]
             return (204, Data())
         default: return (400, Data())
@@ -142,7 +145,7 @@ private struct Phone {
         keys = FakeKeys(me: UUID())
         let link = FakeLink(server: server, me: keys.me), invite = try #require(GroupInvite("enzign-runner://join?addr=a&code=CODE"))
         client = GroupClient(link, keys: keys)
-        store = Store(try await GroupClient.join(invite, as: name, today: "2027-01-01", tunnel: "nodekey:x", over: link, keys: keys))
+        store = Store(try await GroupClient.join(invite, as: name, now: Date(timeIntervalSince1970: 1_798_800_000), tunnel: "nodekey:x", over: link, keys: keys))
     }
 
     var outings: [SharedOuting] { get async { await store.state.outings } }
@@ -327,7 +330,7 @@ private struct Phone {
         #expect(await host.store.state.others.isEmpty)
         let bad = try #require(GroupInvite("enzign-runner://join?addr=a&code=OLD"))
         await #expect(throws: GroupProblem.usedInvite) {
-            try await GroupClient.join(bad, as: "Maya", today: "", tunnel: "", over: FakeLink(server: server, me: maya.keys.me), keys: maya.keys)
+            try await GroupClient.join(bad, as: "Maya", tunnel: "", over: FakeLink(server: server, me: maya.keys.me), keys: maya.keys)
         }
     }
 
@@ -357,15 +360,66 @@ private struct Phone {
         #expect(await host.store.state.members.count == 2)
     }
 
+    /// They mistyped it. Results they sent before have the new name, too.
+    @Test func someoneTakesAnotherName() async throws {
+        let server = FakeServer(), (rae, maya) = try await two(server)
+        let mine = GroupState.Mine([try maya.run()])
+        try await maya.client.sync(mine, with: maya.store)
+        try await rae.client.sync([], with: rae.store)
+        _ = try await rae.store.change { $0.markSeen() }
+        // The group is off. The new name shows on this phone already.
+        await server.set { $0.isOff = true }
+        _ = try await maya.store.change { $0.call(me: "Mia") }
+        await #expect(throws: GroupProblem.unreachable) { try await maya.client.look(maya.store) }
+        #expect(await maya.store.state.myName == "Mia")
+        await server.set { $0.isOff = false }
+        try await maya.client.look(maya.store)
+        let known = await maya.store.state
+        #expect(known.member(maya.keys.me)?.name == "Mia")
+        try await rae.client.sync([], with: rae.store)
+        let seen = await rae.store.state
+        #expect(seen.outings.map(\.by.name) == ["Mia"] && seen.others.allSatisfy { !$0.isNew })
+        // Only once.
+        await server.set { $0.log = [] }
+        try await maya.client.sync(mine, with: maya.store)
+        #expect(await server.log.allSatisfy { !$0.hasPrefix("PUT") })
+        // The server has a problem of its own. Results don't wait, and it is tried again.
+        await server.set { $0.refusesCards = true }
+        _ = try await maya.store.change { $0.call(me: "Maya") }
+        let second = try maya.run()
+        try await maya.client.sync([second], with: maya.store)
+        #expect(await server.boxes.contains { $0.outing == second.id })
+        await server.set { $0.refusesCards = false }
+        // An older name arrives after the newer one.
+        try await maya.client.look(maya.store)
+        try await maya.client.setName("Mia")
+        try await maya.client.look(maya.store)
+        #expect(await maya.store.state.member(maya.keys.me)?.name == "Maya")
+    }
+
+    /// Someone who waits isn't allowed to, so it goes out once they are in.
+    @Test func aNewNameWaitsForTheHost() async throws {
+        let server = FakeServer(), rae = try await Phone("Rae", server), maya = try await Phone("Mya", server)
+        try await rae.client.refresh(rae.store)
+        _ = try await maya.store.change { $0.call(me: "Maya") }
+        try await maya.client.look(maya.store)
+        let asked = await maya.store.state
+        #expect(asked.myName == "Maya" && !asked.isIn)
+        try await rae.client.approve(maya.keys.me)
+        try await maya.client.look(maya.store)
+        try await rae.client.refresh(rae.store)
+        #expect(await rae.store.state.others.map(\.name) == ["Maya"])
+    }
+
     @Test func aGroupStaysInItsFile() async throws {
         let folder = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: folder) }
-        #expect(try GroupKeeper.all(in: folder).isEmpty)
+        #expect(try GroupKeeper.all(in: folder).groups.isEmpty)
         let state = GroupState(id: UUID(), name: "Sunday crew", address: "a", me: UUID(), since: "2027-01-01")
         let keeper = GroupKeeper(state, in: folder) { _ in }
         try await keeper.save()
         try await keeper.change { $0.choose(.init(run: nil), for: state.me) }
-        let saved = try GroupKeeper.all(in: folder)
+        let saved = try GroupKeeper.all(in: folder).groups
         #expect(saved.count == 1)
         #expect(saved.first?.choice(for: state.me).run == nil)
         // The owner leaves while something still runs, which must not bring it back.
@@ -375,7 +429,12 @@ private struct Phone {
         left.leave(today: "2027-01-02")
         try GroupKeeper.save(left, in: folder)
         await #expect(throws: GroupKeeper.Retired.self) { try await keeper.save() }
-        #expect(try GroupKeeper.all(in: folder) == [left])
+        #expect(try GroupKeeper.all(in: folder).groups == [left])
+        // What was chosen there is lost, and the app has to know.
+        let broken = UUID()
+        try Data("{".utf8).write(to: folder.appending(path: "group-\(broken.uuidString).json"))
+        let found = try GroupKeeper.all(in: folder)
+        #expect(found.groups == [left] && found.damaged == [broken])
         let server = FakeServer(), phone = try await Phone("Rae", server)
         await #expect(throws: GroupProblem.removed) { try await phone.client.refresh(keeper) }
     }

@@ -36,7 +36,7 @@ internal fun outing(
 ): SharedOuting {
     val run = SyntheticRun(listOf(Leg(meters / 2, 0.02, 3.0), Leg(meters / 2, -0.02, 3.2)), activity).recording()
         .let { it.copy(startedAt = it.startedAt.plusSeconds(daysAfter * 86_400)) }
-    return assertNotNull(SharedOuting.make(run, RunAnalysis(run), SharedOuting.Person(by, name), id, ZoneOffset.UTC))
+    return assertNotNull(SharedOuting.make(run, RunAnalysis(run), SharedOuting.Person(by, name), id, zone = ZoneOffset.UTC))
 }
 
 class SharedOutingTest {

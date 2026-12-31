@@ -67,8 +67,9 @@ public struct GroupClient: Sendable {
     /// Uses an invite. `link` goes to the invite's address, and `tunnel` is the
     /// public key it uses, which stays the same for the group.
     public static func join(
-        _ invite: GroupInvite, as name: String, today: String, tunnel: String, over link: any GroupLink, keys: any GroupKeys
+        _ invite: GroupInvite, as name: String, now: Date = .now, zone: TimeZone = .current, tunnel: String, over link: any GroupLink, keys: any GroupKeys
     ) async throws(GroupProblem) -> GroupState {
+        let today = SharedOuting.day(of: now, in: zone)
         struct Request: Encodable { let code: String, card: Card, proof: Data }
         struct Card: Codable { let version: Int, card: String, key: Data, signature: Data }
         struct Joined: Decodable { let group: UUID, address: String, isIn: Bool }
@@ -89,7 +90,7 @@ public struct GroupClient: Sendable {
         default: throw .broken
         }
         let joined = try read(Joined.self, answer.body)
-        return GroupState(id: joined.group, name: "", address: joined.address, me: keys.me, since: today)
+        return GroupState(id: joined.group, name: "", address: joined.address, me: keys.me, since: today, zone: zone)
     }
 
     // MARK: Members
@@ -112,8 +113,11 @@ public struct GroupClient: Sendable {
     }
 
     /// Asks who is in the group. The host also learns who waits.
-    @discardableResult public func refresh(_ store: some GroupStore, today: String = SharedOuting.day(of: .now)) async throws(GroupProblem) -> [Waiting] {
-        let answer: Data
+    @discardableResult public func refresh(
+        _ store: some GroupStore, zone: TimeZone = .current
+    ) async throws(GroupProblem) -> [Waiting] {
+        // Now, because the phone can be elsewhere when the answer comes.
+        let answer: Data, today = SharedOuting.day(of: .now, in: zone)
         do { answer = try await ask("GET", "/v1/group") } catch {
             // For when they come back. Not worth another problem now.
             if error == .removed { try? await store.change { $0.markRemoved() } }
@@ -123,7 +127,7 @@ public struct GroupClient: Sendable {
         let members = (group.members ?? []).compactMap { entry in card(entry).map { (card: $0, isHost: entry.host == true, since: entry.since ?? "") } }
         let isRight = try await change(store) { state in
             guard state.id == group.id else { return false }
-            state.update(name: HikeFile.cleaned(group.name.replacingOccurrences(of: "\n", with: " "), longest: SharedOuting.longestName) ?? "", isIn: group.isIn, members: members, today: today)
+            state.update(name: HikeFile.cleaned(group.name.replacingOccurrences(of: "\n", with: " "), longest: SharedOuting.longestName) ?? "", isIn: group.isIn, members: members, today: today, zone: zone)
             return true
         }
         guard isRight else { throw .broken }
@@ -132,6 +136,19 @@ public struct GroupClient: Sendable {
 
     private func change<Answer: Sendable>(_ store: some GroupStore, _ edit: @Sendable (inout GroupState) -> Answer) async throws(GroupProblem) -> Answer {
         do { return try await store.change(edit) } catch { throw error is GroupKeeper.Retired ? .removed : .storage }
+    }
+
+    /// Asks who is in the group, and tells it what the owner is called when it doesn't
+    /// know. Someone who waits can only do that once they are in.
+    @discardableResult public func look(_ store: some GroupStore) async throws(GroupProblem) -> [Waiting] {
+        let waiting = try await refresh(store)
+        guard let name = try await change(store, { $0.unknownName }) else { return waiting }
+        do { try await setName(name) } catch {
+            if error == .unreachable || error == .removed { throw error }
+            // The next look tries again. Results don't wait for it.
+            return waiting
+        }
+        return try await refresh(store)
     }
 
     /// Whether this phone is in a certain group, or waits for it. An invite only
@@ -287,7 +304,7 @@ public struct GroupClient: Sendable {
 
     /// Everything: who is there, what came, and what is to go.
     @discardableResult public func sync(_ mine: GroupState.Mine, with store: some GroupStore) async throws(GroupProblem) -> [Waiting] {
-        let waiting = try await refresh(store)
+        let waiting = try await look(store)
         guard try await change(store, { $0.isIn }) else { return waiting }
         try await receive(store)
         try await send(mine, from: store)

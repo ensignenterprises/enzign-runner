@@ -8,18 +8,27 @@ import Testing
     private static let root = (0..<6).reduce(URL(fileURLWithPath: #filePath)) { url, _ in url.deletingLastPathComponent() }
 
     @Test func theAnalysisMatchesTheSampleFile() throws {
+        try compare("analysis.json") { try $0.results() }
+    }
+
+    /// What a friend gets with a map, down to the last place of the line.
+    @Test func whatIsSharedMatchesTheSampleFile() throws {
+        try compare("shared.json") { try $0.shared() }
+    }
+
+    private func compare(_ name: String, _ make: (SampleRun) throws -> [String: Any]) throws {
         let samples = Self.root.appendingPathComponent("testdata")
         let runs = try JSONDecoder().decode([String: SampleRun].self, from: Data(contentsOf: samples.appendingPathComponent("runs.json")))
-        let found = try runs.mapValues { try $0.results() }
-        let expected = try? JSONSerialization.jsonObject(with: Data(contentsOf: samples.appendingPathComponent("analysis.json")))
+        let found = try runs.mapValues(make)
+        let expected = try? JSONSerialization.jsonObject(with: Data(contentsOf: samples.appendingPathComponent(name)))
         let differences = Self.differences(found, expected ?? [:], at: "")
         guard !differences.isEmpty else { return }
 
         let out = Self.root.appendingPathComponent("out")
         try FileManager.default.createDirectory(at: out, withIntermediateDirectories: true)
         try JSONSerialization.data(withJSONObject: found, options: [.prettyPrinted, .sortedKeys])
-            .write(to: out.appendingPathComponent("analysis.json"))
-        Issue.record("The new numbers are in out/analysis.json. \(differences.prefix(10).joined(separator: "\n"))")
+            .write(to: out.appendingPathComponent(name))
+        Issue.record("The new numbers are in out/\(name). \(differences.prefix(10).joined(separator: "\n"))")
     }
 
     private static func differences(_ found: Any, _ expected: Any, at path: String) -> [String] {
@@ -79,6 +88,16 @@ private struct SampleRun: Decodable {
             }
         }
         return run
+    }
+
+    func shared() throws -> [String: Any] {
+        let recording = recording(), run = RunAnalysis(recording), id = try #require(UUID(uuidString: "00000000-0000-0000-0000-000000000000"))
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = try #require(TimeZone(identifier: "UTC"))
+        let outing = try #require(SharedOuting.make(
+            recording, run, choice: ShareChoice(flyover: true, heartRate: true), by: .init(id: id, name: "Theo"), id: id, key: PrivacyKey(value: 7), calendar: calendar
+        ))
+        return try #require(JSONSerialization.jsonObject(with: JSONEncoder().encode(outing)) as? [String: Any])
     }
 
     func results() throws -> [String: Any] {

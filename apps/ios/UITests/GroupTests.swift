@@ -17,6 +17,7 @@ final class GroupTests: XCTestCase {
         waitUntil("No leaderboard") { ranks.count == 3 }
         waitUntil("Nothing came from the others") { ranks.element(boundBy: 0).label.contains("Theo") || ranks.element(boundBy: 0).label.contains("Maya") }
         checkWidth(of: ranks.element(boundBy: 0), in: app)
+        XCTAssertTrue(app.buttons["news"].label.contains("Sam wants to join"), "The host doesn't see who waits")
         save("140-group")
         app.buttons["Hikes"].tap()
         app.buttons["Climb"].tap()
@@ -35,6 +36,13 @@ final class GroupTests: XCTestCase {
         waitUntil("Sam still waits") { !letIn.exists }
         XCTAssertTrue(app.staticTexts["Sam"].waitForExistence(timeout: 10), "Sam isn't in")
         save("143-group-people")
+        app.buttons["Change your name"].tap()
+        let field = app.alerts.textFields.firstMatch
+        XCTAssertTrue(field.waitForExistence(timeout: 10), "Nobody can change their name")
+        field.tap()
+        field.typeText("lyn")
+        app.alerts.buttons["OK"].tap()
+        XCTAssertTrue(app.staticTexts["Raelyn"].waitForExistence(timeout: 10), "The new name doesn't show")
         back(in: app)
 
         app.buttons["What I share"].tap()

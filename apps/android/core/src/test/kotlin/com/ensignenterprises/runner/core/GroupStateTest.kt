@@ -270,13 +270,37 @@ class GroupStateTest {
         assertTrue(sent.sent().tasks(unsure).isEmpty())
         // Nobody answered, so they may still have it.
         val asked = sent.begun(sent.tasks().single()).first
-        assertTrue(asked.tasks(unsure).isEmpty())
+        assertNull(asked.tasks(unsure).single().content)
         // It is still taken back as soon as it's known, and when the owner chooses that.
         assertNull(asked.tasks().single().content)
         assertNull(asked.copy(choice = Choice(run = null)).tasks(unsure).single().content)
         // Someone who has it gets less when the owner chooses that.
         val more = group(maya).choosing(Choice(run = ShareChoice(heartRate = true)), maya).sent(run)
         assertNull(assertNotNull(more.choosing(null, maya).tasks(unsure).single().content).heartRate)
+    }
+
+    /** Someone has the heart rate, and the owner turns it off while the phone can't read its runs. */
+    @Test
+    fun `less goes out also without an answer`() {
+        val run = outing(me)
+        val other = outing(me)
+        val unsure = Mine(emptyList(), kept = listOf(run, other).map(::own))
+        var state = group(maya).copy(choice = Choice(run = ShareChoice(heartRate = true))).sent(run)
+        // Nobody knows whether the other one arrived.
+        state = state.begun(state.tasks(run, other).single()).first
+        assertNull(state.tasks(unsure).single().content, "It could be there with the heart rate")
+        state = state.copy(choice = Choice(run = ShareChoice()))
+        repeat(2) {
+            val less = state.tasks(unsure).first { it.outing == run.id }
+            assertNull(assertNotNull(less.content).heartRate)
+            // No answer comes.
+            state = state.begun(less).first
+        }
+        // The server forgot everything of someone who left, so nothing is sent before
+        // the phone knows that the run is still there.
+        state = state.listed(me, maya, back = setOf(maya))
+        assertTrue(state.tasks(unsure).isEmpty())
+        assertEquals(2, state.tasks(run, other).size)
     }
 
     private fun GroupState.reads(

@@ -207,7 +207,7 @@ fun SharedOuting.title(format: RunFormat) = trail?.name ?: meters?.let(format::d
 
 /** One run or hike of someone. It says with an icon whether a map came with it, and never loads one. */
 @Composable
-private fun OutingRow(outing: SharedOuting, format: RunFormat, onClick: () -> Unit) {
+fun OutingRow(outing: SharedOuting, format: RunFormat, onClick: () -> Unit) {
     Row(
         Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).clickable(role = Role.Button, onClick = onClick).heightIn(min = 64.dp)
             .padding(vertical = 8.dp),

@@ -9,7 +9,7 @@ import kotlin.math.min
  * that are at most [joining] seconds apart.
  */
 internal class Coverage(covered: List<Span>, until: Double, joining: Double = 0.0) {
-    private val spans: List<Span> = buildList {
+    val spans: List<Span> = buildList {
         for (span in covered.sortedBy { it.start }) {
             val start = max(0.0, span.start)
             val stop = min(until, span.end)

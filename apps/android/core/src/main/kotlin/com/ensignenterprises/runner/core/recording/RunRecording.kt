@@ -5,6 +5,8 @@ import java.time.Instant
 import kotlin.math.PI
 import kotlin.math.asin
 import kotlin.math.cos
+import kotlin.math.hypot
+import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.sin
 import kotlin.math.sqrt
@@ -60,6 +62,19 @@ data class RoutePoint(
         val east = sin((to.longitude - longitude) * PI / 180 / 2)
         val a = north * north + cos(lat1) * cos(lat2) * east * east
         return 2 * EARTH_RADIUS * asin(min(1.0, sqrt(a)))
+    }
+
+    /** Meters to the closest part of a line between two points nearby. */
+    internal fun distanceToLine(a: RoutePoint, b: RoutePoint): Double {
+        val north = 111_195.0
+        val east = north * cos(latitude * PI / 180)
+        val ax = (a.longitude - longitude) * east
+        val ay = (a.latitude - latitude) * north
+        val dx = (b.longitude - longitude) * east - ax
+        val dy = (b.latitude - latitude) * north - ay
+        val length = dx * dx + dy * dy
+        val share = if (length > 0) min(1.0, max(0.0, -(ax * dx + ay * dy) / length)) else 0.0
+        return hypot(ax + share * dx, ay + share * dy)
     }
 
     companion object {

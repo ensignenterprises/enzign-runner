@@ -14,6 +14,7 @@ import kotlinx.coroutines.ensureActive
 import kotlinx.serialization.Serializable
 import java.io.IOException
 import java.time.Instant
+import java.time.ZoneId
 import java.util.UUID
 
 enum class GroupProblem {
@@ -68,7 +69,10 @@ class GroupClient(private val link: GroupLink, private val keys: PhoneKeys) {
     private data class Entry(val card: SignedCard, val host: Boolean? = null, val since: String? = null)
 
     /** Asks who is in the group. The host also learns who waits. */
-    suspend fun refresh(keeper: GroupKeeper, today: String = SharedOuting.day(Instant.now())): List<Waiting> {
+    suspend fun refresh(keeper: GroupKeeper): List<Waiting> {
+        // Together, because the phone can be elsewhere when the answer comes.
+        val zone = ZoneId.systemDefault()
+        val today = SharedOuting.day(Instant.now(), zone)
         val answer = try {
             ask("GET", "/v1/group")
         } catch (problem: GroupException) {
@@ -87,10 +91,28 @@ class GroupClient(private val link: GroupLink, private val keys: PhoneKeys) {
         }.distinctBy { it.card.id }
         val isRight = keeper.changed { state ->
             if (state.id != group.id) return@changed state to false
-            state.updated(cleaned(group.name.replace('\n', ' ')).orEmpty(), group.isIn, members, today) to true
+            state.updated(cleaned(group.name.replace('\n', ' ')).orEmpty(), group.isIn, members, today, zone) to true
         }
         if (!isRight) fail(GroupProblem.BROKEN)
         return group.waiting.orEmpty().mapNotNull { GroupCard.of(it.card) }.distinctBy { it.id }.map { Waiting(it.id, it.name) }
+    }
+
+    /**
+     * Asks who is in the group, and tells it what the owner is called when it doesn't know.
+     * Someone who waits can only do that once they are in.
+     */
+    suspend fun look(keeper: GroupKeeper): List<Waiting> {
+        val waiting = refresh(keeper)
+        val name = keeper.state.unknownName ?: return waiting
+        try {
+            val card = GroupCard(keys.me, name, Bytes(keys.locking.public)).signed(keys.signing)
+            ask("PUT", "/v1/card", wire.encodeToString(card).encodeToByteArray())
+        } catch (problem: GroupException) {
+            if (problem.problem == GroupProblem.UNREACHABLE || problem.problem == GroupProblem.REMOVED) throw problem
+            // The next look tries again. Results don't wait for it.
+            return waiting
+        }
+        return refresh(keeper)
     }
 
     /**
@@ -270,7 +292,9 @@ class GroupClient(private val link: GroupLink, private val keys: PhoneKeys) {
          * Uses an invite. [link] goes to the invite's address, and [tunnel] is the public
          * key it uses, which stays the same for the group.
          */
-        suspend fun join(invite: GroupInvite, name: String, today: String, tunnel: String, link: GroupLink, keys: PhoneKeys): GroupState {
+        suspend fun join(invite: GroupInvite, name: String, tunnel: String, link: GroupLink, keys: PhoneKeys): GroupState {
+            val zone = ZoneId.systemDefault()
+            val today = SharedOuting.day(Instant.now(), zone)
             val card = GroupCard(keys.me, name, Bytes(keys.locking.public)).signed(keys.signing)
             val request = Request(invite.code, card, keys.signing.seal(GroupFormat.proof(invite.code, tunnel)).signature)
             val answer = link.ask("POST", "/v1/join", wire.encodeToString(request).encodeToByteArray(), seconds = 40)
@@ -281,7 +305,7 @@ class GroupClient(private val link: GroupLink, private val keys: PhoneKeys) {
                 else -> fail(GroupProblem.BROKEN)
             }
             val joined = readWire<Joined>(answer.body.decodeToString()) ?: fail(GroupProblem.BROKEN)
-            return GroupState(joined.group, "", joined.address, keys.me, today)
+            return GroupState(joined.group, "", joined.address, keys.me, today, zone.id)
         }
 
         private suspend fun GroupLink.ask(method: String, path: String, body: ByteArray, seconds: Int) = try {

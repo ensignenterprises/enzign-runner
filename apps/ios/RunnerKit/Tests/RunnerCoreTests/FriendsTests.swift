@@ -86,6 +86,83 @@ private func length(_ outing: SharedOuting) -> Double {
         }
     }
 
+    /// The ground next to the line is hidden, too.
+    @Test func hiddenHeightsAndHeartbeatsChangeNothing() throws {
+        var flat = SyntheticRun(legs: [.init(meters: 6000, grade: 0, speed: 3)]).recording()
+        let id = UUID()
+        let shown = RouteShape.visible(flat, key: key).flatMap { $0 }, from = try #require(shown.first?.time), to = try #require(shown.last?.time)
+        // The strap has nothing to say for a while, right where the line begins.
+        flat.heartRate.removeAll { (from...from + 20).contains($0.time) }
+        func sent(_ run: RunRecording) throws -> SharedOuting {
+            try #require(SharedOuting.make(run, RunAnalysis(run), choice: ShareChoice(flyover: true, heartRate: true), by: theo, id: id, key: key))
+        }
+        var hill = flat, real = flat
+        for (index, point) in flat.route.enumerated() {
+            if point.time < from || point.time > to { hill.route[index].altitude += 25 }
+            real.route[index].altitude += 0.05 * 3 * min(200, max(0, point.time - (from + to) / 2 + 200))
+        }
+        for index in flat.heartRate.indices where flat.heartRate[index].time < from || flat.heartRate[index].time > to { hill.heartRate[index].bpm = 3000 }
+        let plain = try sent(flat)
+        #expect(plain.hasMap && plain.heartRate == 150)
+        #expect(try plain == sent(hill))
+        // The phone counted more meters than GPS, and only where nothing shows. Best
+        // times may be from there.
+        hill.totalDistance = 6120
+        var more = try sent(hill), less = plain
+        (more.bests, less.bests) = ([], [])
+        #expect(more == less)
+        // A hill that shows still counts.
+        #expect(abs((try sent(real).climb ?? 0) - 30) < 3)
+    }
+
+    /// Half of a rest is hidden, and the other half is too short to be one.
+    @Test func aRestCountsOnlyAsFarAsItShows() throws {
+        let hike = SyntheticRun(activity: .hike, legs: [.init(meters: 900, grade: 0, speed: 1.5), .init(meters: 900, grade: 0, speed: 1.5)], restAfterLeg: [0: 80]).recording()
+        let tracks = RunAnalysis(hike).tracks
+        func resting(from: Double) -> Double {
+            let part = tracks.measure(hike, [.init(start: (tracks.distance.value(at: from), from), end: (1800, 1280))])[0].stretch
+            return part.time - part.movingTime
+        }
+        #expect(abs(resting(from: 300) - 80) <= 3 && resting(from: 640) == 0)
+    }
+
+    /// A red light at every corner.
+    @Test func aRunInManyPiecesStillOpens() throws {
+        var run = SyntheticRun(legs: [.init(meters: 9000, grade: 0, speed: 3)]).recording()
+        run.pauses = stride(from: 3.0, to: 2998, by: 4).map { Span(start: $0 + 0.2, end: $0 + 0.8) }
+        let sent = try #require(SharedOuting.make(run, RunAnalysis(run), choice: ShareChoice(flyover: true), by: theo, id: UUID(), key: key))
+        #expect(sent.route.count == 500)
+        #expect(try SharedOuting.read(sent.file()) == sent)
+    }
+
+    /// Someone waits at home, pauses, and starts again far away. The distance is the
+    /// same all along, but the wait is hidden.
+    @Test func aStopWhereNothingShowsStaysOut() throws {
+        var run = RunRecording(startedAt: Date(timeIntervalSince1970: 1_800_000_000), elapsed: 0)
+        func add(_ north: Double, _ meters: Double) {
+            run.route.append(RoutePoint(time: run.elapsed, latitude: 30 + north / 111_195, longitude: -40, altitude: 0, accuracy: 5, altitudeAccuracy: 3))
+            run.distance.append(Measured(start: run.elapsed, end: run.elapsed + 1, amount: meters))
+            run.elapsed += 1
+        }
+        for second in 0..<30 { add(Double(second) * 3, 3) }
+        for _ in 0..<300 { add(90, 0) }
+        run.pauses = [Span(start: run.elapsed, end: run.elapsed + 600)]
+        run.elapsed += 600
+        for second in 0..<1500 { add(3000 + Double(second) * 3, 3) }
+        let sent = try #require(SharedOuting.make(run, RunAnalysis(run), choice: ShareChoice(flyover: true), by: theo, id: UUID(), key: key))
+        // The last reading at home is at the same running time as the first one away.
+        func moved(_ up: Double) -> SharedOuting? {
+            var run = run
+            let pause = run.pauses[0]
+            for index in run.route.indices where run.route[index].time <= pause.start { run.route[index].altitude = up }
+            run.route.append(RoutePoint(time: pause.start, latitude: 30 + 90 / 111_195, longitude: -40, altitude: up, accuracy: 5, altitudeAccuracy: 3))
+            return SharedOuting.make(run, RunAnalysis(run), choice: ShareChoice(flyover: true), by: theo, id: sent.id, key: key)
+        }
+        #expect(moved(0) != nil && moved(0) == moved(400))
+        let last = try #require(sent.route.last?.last?.time)
+        #expect(sent.hasMap && abs(sent.seconds - last) <= 1 && abs(sent.movingSeconds - last) <= 1, "\(sent.seconds) s, and the line takes \(last) s")
+    }
+
     @Test func theNumbersAreAboutTheMap() throws {
         for seed in UInt64(1)...6 {
             for run in [CourseRun(course: .loop, seed: seed), CourseRun(course: .loop.laps(3), seed: seed), CourseRun(course: .loop, pause: (2000, 300), seed: seed)] {
@@ -245,6 +322,7 @@ private func length(_ outing: SharedOuting) -> Double {
             _ = (book.sentID(of: [watch]), book.give([phone], as: whole))
             let both = book.give([phone, watch], as: whole)
             #expect(both == whole && book.original(of: [watch]) == whole)
+            #expect(book.sentStarts.values.contains(min(phone.startedAt, watch.startedAt)))
         }
     }
 

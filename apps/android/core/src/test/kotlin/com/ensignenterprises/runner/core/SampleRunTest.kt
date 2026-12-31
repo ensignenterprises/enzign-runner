@@ -4,9 +4,12 @@ import com.ensignenterprises.runner.core.analysis.ChartPoint
 import com.ensignenterprises.runner.core.analysis.RunAnalysis
 import com.ensignenterprises.runner.core.analysis.Split
 import com.ensignenterprises.runner.core.analysis.Stretch
+import com.ensignenterprises.runner.core.friends.SharedOuting
+import com.ensignenterprises.runner.core.friends.wire
 import com.ensignenterprises.runner.core.recording.Activity
 import com.ensignenterprises.runner.core.recording.RunRecorder
 import com.ensignenterprises.runner.core.recording.RunRecording
+import com.ensignenterprises.runner.core.sharing.PrivacyKey
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
@@ -17,6 +20,8 @@ import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import java.io.File
+import java.time.ZoneOffset
+import java.util.UUID
 import kotlin.math.abs
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -36,7 +41,23 @@ class SampleRunTest {
         assertEquals(emptyList(), differences(found, samples("analysis.json"), "").take(10))
     }
 
+    /** What a friend gets with a map, down to the last place of the line. */
+    @Test
+    fun `hides and sends the same as the iPhone app`() {
+        val found = JsonObject(
+            samples("runs.json").mapValues { (_, run) ->
+                val recording = recording(run.jsonObject)
+                val by = SharedOuting.Person(UUID(0, 0), "Theo")
+                val outing = SharedOuting.make(recording, RunAnalysis(recording), by, UUID(0, 0), PrivacyKey(7), ZoneOffset.UTC)
+                Json.parseToJsonElement(wire.encodeToString(assertNotNull(outing)))
+            },
+        )
+        assertTrue(found.values.count { it.jsonObject["lines"] != null } >= 5)
+        assertEquals(emptyList(), differences(found, samples("shared.json"), "").take(10))
+    }
+
     private fun differences(found: JsonElement, expected: JsonElement, path: String): List<String> = when {
+        found == expected -> emptyList()
         found is JsonObject && expected is JsonObject -> (found.keys + expected.keys).sorted().flatMap { key ->
             val a = found[key]
             val b = expected[key]
@@ -46,7 +67,7 @@ class SampleRunTest {
             found.indices.flatMap { differences(found[it], expected[it], "$path/$it") }
         found is JsonPrimitive && expected is JsonPrimitive && !found.isString && !expected.isString ->
             if (abs(found.double - expected.double) <= 1e-5) emptyList() else listOf("$path is $found, not $expected")
-        else -> if (found == expected) emptyList() else listOf("$path is $found, not $expected")
+        else -> listOf("$path is $found, not $expected")
     }
 
     private fun recording(run: JsonObject): RunRecording {

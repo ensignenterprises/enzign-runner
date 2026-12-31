@@ -1,0 +1,443 @@
+{
+  "a pause and a red light" : {
+    "activity" : "run",
+    "bests" : [
+      {
+        "isRace" : false,
+        "meters" : 400,
+        "seconds" : 123.1
+      },
+      {
+        "isRace" : false,
+        "meters" : 500,
+        "seconds" : 153.9
+      },
+      {
+        "isRace" : false,
+        "meters" : 1000,
+        "seconds" : 312.5
+      }
+    ],
+    "by" : {
+      "id" : "00000000-0000-0000-0000-000000000000",
+      "name" : "Theo"
+    },
+    "climb" : 40,
+    "day" : "2027-01-15",
+    "heart" : 162,
+    "id" : "00000000-0000-0000-0000-000000000000",
+    "lines" : [
+      {
+        "heights" : "gE??",
+        "line" : "y~cvD~ncsF{A?o@?",
+        "times" : "?_@O"
+      },
+      {
+        "heights" : "gEECECECECECECECEC",
+        "line" : "ecdvD~ncsFyA?yA?yA?yA?yA?yA?yA?yA?yA?}A?yA?yA?yA?yA?yA?uA?",
+        "times" : "o@g@g@g@g@g@g@g@g@g@i@g@g@g@g@g@e@"
+      },
+      {
+        "heights" : "wGBBBDBBBBB@",
+        "line" : "epevD~ncsF_B?}A?_B?_B?_B?_B?_B?_B?}A?eA?",
+        "times" : "oT[[[[[[[[[S"
+      }
+    ],
+    "meters" : 1395,
+    "moving" : 480,
+    "seconds" : 480,
+    "version" : 1
+  },
+  "barometer" : {
+    "activity" : "run",
+    "bests" : [
+      {
+        "isRace" : false,
+        "meters" : 400,
+        "seconds" : 123.4
+      },
+      {
+        "isRace" : false,
+        "meters" : 500,
+        "seconds" : 154.1
+      },
+      {
+        "isRace" : false,
+        "meters" : 1000,
+        "seconds" : 308.8
+      }
+    ],
+    "by" : {
+      "id" : "00000000-0000-0000-0000-000000000000",
+      "name" : "Theo"
+    },
+    "climb" : 39,
+    "day" : "2027-01-15",
+    "heart" : 162,
+    "id" : "00000000-0000-0000-0000-000000000000",
+    "lines" : [
+      {
+        "heights" : "gE?AECECECECECECECE?BBDBBBBBB?",
+        "line" : "y~cvD~ncsF{A?}A?yA?yA?yA?yA?yA?yA?yA?yA?wA?_B?yA?yA?yA?yA?yA?}A?_B?_B?_B?}A?_B?_B?_B?_B?_B?M?",
+        "times" : "?_@c@g@g@g@g@g@g@g@g@g@i@g@g@g@g@g@a@[[[[[[[[[C"
+      }
+    ],
+    "meters" : 1395,
+    "moving" : 480,
+    "seconds" : 480,
+    "version" : 1
+  },
+  "calories from body weight" : {
+    "activity" : "run",
+    "bests" : [
+      {
+        "isRace" : false,
+        "meters" : 400,
+        "seconds" : 123.1
+      },
+      {
+        "isRace" : false,
+        "meters" : 500,
+        "seconds" : 153.9
+      },
+      {
+        "isRace" : false,
+        "meters" : 1000,
+        "seconds" : 308.6
+      }
+    ],
+    "by" : {
+      "id" : "00000000-0000-0000-0000-000000000000",
+      "name" : "Theo"
+    },
+    "climb" : 39,
+    "day" : "2027-01-15",
+    "heart" : 162,
+    "id" : "00000000-0000-0000-0000-000000000000",
+    "lines" : [
+      {
+        "heights" : "gE?AECECECECECECECE?BBDBBBBBB?",
+        "line" : "y~cvD~ncsF{A?}A?yA?yA?yA?yA?yA?yA?yA?yA?wA?_B?yA?yA?yA?yA?yA?}A?_B?_B?_B?}A?_B?_B?_B?_B?_B?M?",
+        "times" : "?_@c@g@g@g@g@g@g@g@g@g@i@g@g@g@g@g@a@[[[[[[[[[C"
+      }
+    ],
+    "meters" : 1395,
+    "moving" : 480,
+    "seconds" : 480,
+    "version" : 1
+  },
+  "gaps in every sensor" : {
+    "activity" : "run",
+    "bests" : [
+      {
+        "isRace" : false,
+        "meters" : 400,
+        "seconds" : 116.3
+      },
+      {
+        "isRace" : false,
+        "meters" : 500,
+        "seconds" : 145.4
+      },
+      {
+        "isRace" : false,
+        "meters" : 1000,
+        "seconds" : 290.7
+      },
+      {
+        "isRace" : false,
+        "meters" : 1609.344,
+        "seconds" : 467.8
+      },
+      {
+        "isRace" : false,
+        "meters" : 2000,
+        "seconds" : 581.4
+      },
+      {
+        "isRace" : false,
+        "meters" : 3000,
+        "seconds" : 872.1
+      },
+      {
+        "isRace" : false,
+        "meters" : 5000,
+        "seconds" : 1457.3
+      }
+    ],
+    "by" : {
+      "id" : "00000000-0000-0000-0000-000000000000",
+      "name" : "Theo"
+    },
+    "climb" : 37,
+    "day" : "2027-01-15",
+    "heart" : 154,
+    "id" : "00000000-0000-0000-0000-000000000000",
+    "lines" : [
+      {
+        "heights" : "yEA?A?A?A?A?AA?A?A?A?A?",
+        "line" : "o~cvD`ocsF}AA_B@_BAaB@}AA_B@_BC}A?_B@_B?aB@}AA_B@_B?aBA}A?_B@aBA}A?}A?Y?",
+        "times" : "?_@_@_@_@_@_@_@_@_@_@_@_@_@_@_@_@_@_@_@_@G"
+      },
+      {
+        "heights" : "uFA?A?AA?A?A?A?A?A?A?A?A?A?A?A?A?AA?A?A?A?A?A?A?AA?A?@@@@B@@@@@@@@@@@@@@@@@@@B@@@@@@@@@@@@@@@",
+        "line" : "anfvD~ncsF_B?}AA_B@aB?}A?}AA_BB_BAaBA}A?_B?_BB{AAwAAyA?wA?aB@yA@wACaB@}A@yA?_BC{A?uA?{A@_B@_BA_B@_BA_B?aB?}A?}AAaB?}A@_B?_B@}AAaB?_B@_B?_BA_B@}A?_BAaB?_B?_B?}A@}AA_B?}AA}AB}A?_B?{A?_BA}A?}A@}AC}AB_BC}A@}AA}A?}A?_BB{ACaB?}A@{A?_B?}A?}AA_BB}A?}AA}AA_B@}A@}AA}AA}AB_BA_B?{A@}AA}A?}A?s@?",
+        "times" : "gS_@_@_@_@_@_@_@_@_@_@_@_@]]]]_@]]_@_@]_@]]]_@_@_@_@_@_@_@_@_@_@_@_@_@_@_@_@_@_@_@_@_@_@_@_@_@]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]O"
+      }
+    ],
+    "meters" : 5841,
+    "moving" : 1723,
+    "seconds" : 1723,
+    "version" : 1
+  },
+  "gps only" : {
+    "activity" : "run",
+    "bests" : [
+
+    ],
+    "by" : {
+      "id" : "00000000-0000-0000-0000-000000000000",
+      "name" : "Theo"
+    },
+    "climb" : 19,
+    "day" : "2027-01-15",
+    "heart" : 168,
+    "id" : "00000000-0000-0000-0000-000000000000",
+    "lines" : [
+      {
+        "heights" : "eFCEECECEA",
+        "line" : "mgcvDdsasF~@kAbAgAhA}@lAs@vAg@zAc@xAQt@C",
+        "times" : "?g@g@i@g@i@i@i@W"
+      }
+    ],
+    "meters" : 391,
+    "moving" : 156,
+    "seconds" : 156,
+    "version" : 1
+  },
+  "hike with lunch at the top" : {
+    "activity" : "hike",
+    "bests" : [
+      {
+        "isRace" : false,
+        "meters" : 1000,
+        "seconds" : 1110.9
+      },
+      {
+        "isRace" : false,
+        "meters" : 1609.344,
+        "seconds" : 1787.9
+      },
+      {
+        "isRace" : false,
+        "meters" : 5000,
+        "seconds" : 6603.3
+      }
+    ],
+    "by" : {
+      "id" : "00000000-0000-0000-0000-000000000000",
+      "name" : "Theo"
+    },
+    "climb" : 478,
+    "day" : "2027-01-15",
+    "heart" : 124,
+    "id" : "00000000-0000-0000-0000-000000000000",
+    "meters" : 8000,
+    "moving" : 7778,
+    "seconds" : 9578,
+    "version" : 1
+  },
+  "hike without calories" : {
+    "activity" : "hike",
+    "bests" : [
+      {
+        "isRace" : false,
+        "meters" : 1000,
+        "seconds" : 1110.9
+      },
+      {
+        "isRace" : false,
+        "meters" : 1609.344,
+        "seconds" : 1787.9
+      },
+      {
+        "isRace" : false,
+        "meters" : 5000,
+        "seconds" : 5402.8
+      }
+    ],
+    "by" : {
+      "id" : "00000000-0000-0000-0000-000000000000",
+      "name" : "Theo"
+    },
+    "climb" : 477,
+    "day" : "2027-01-15",
+    "heart" : 124,
+    "id" : "00000000-0000-0000-0000-000000000000",
+    "meters" : 8000,
+    "moving" : 8079,
+    "seconds" : 8378,
+    "version" : 1
+  },
+  "hilly run" : {
+    "activity" : "run",
+    "bests" : [
+      {
+        "isRace" : false,
+        "meters" : 400,
+        "seconds" : 123.1
+      },
+      {
+        "isRace" : false,
+        "meters" : 500,
+        "seconds" : 153.9
+      },
+      {
+        "isRace" : false,
+        "meters" : 1000,
+        "seconds" : 308.6
+      }
+    ],
+    "by" : {
+      "id" : "00000000-0000-0000-0000-000000000000",
+      "name" : "Theo"
+    },
+    "climb" : 39,
+    "day" : "2027-01-15",
+    "heart" : 162,
+    "id" : "00000000-0000-0000-0000-000000000000",
+    "lines" : [
+      {
+        "heights" : "gE?AECECECECECECECE?BBDBBBBBB?",
+        "line" : "y~cvD~ncsF{A?}A?yA?yA?yA?yA?yA?yA?yA?yA?wA?_B?yA?yA?yA?yA?yA?}A?_B?_B?_B?}A?_B?_B?_B?_B?_B?M?",
+        "times" : "?_@c@g@g@g@g@g@g@g@g@g@i@g@g@g@g@g@a@[[[[[[[[[C"
+      }
+    ],
+    "meters" : 1395,
+    "moving" : 480,
+    "seconds" : 480,
+    "version" : 1
+  },
+  "noisy sensors on a winding way" : {
+    "activity" : "run",
+    "bests" : [
+      {
+        "isRace" : false,
+        "meters" : 400,
+        "seconds" : 123.9
+      },
+      {
+        "isRace" : false,
+        "meters" : 500,
+        "seconds" : 153.8
+      }
+    ],
+    "by" : {
+      "id" : "00000000-0000-0000-0000-000000000000",
+      "name" : "Theo"
+    },
+    "climb" : 40,
+    "day" : "2027-01-15",
+    "heart" : 166,
+    "id" : "00000000-0000-0000-0000-000000000000",
+    "lines" : [
+      {
+        "heights" : "gECECC??C?A?ECE?CCCACACCAAA?A??A??@?B?B",
+        "line" : "s`cvDz`bsFt@qA`AgAdA_Ax@c@?GVE^WHBVQL@vA[xAExADPAhARnAb@h@Nj@d@j@V\\\\~@jAp@|@BN^n@Jf@F??TLL?TF@?XHJNpAHTFxAFRDjB",
+        "times" : "?e@g@g@[AIQAMEg@g@g@Ea@g@QWUQg@_@GUOAGGECGEWEUE["
+      }
+    ],
+    "meters" : 963,
+    "moving" : 363,
+    "seconds" : 363,
+    "version" : 1
+  },
+  "only a total" : {
+    "activity" : "run",
+    "bests" : [
+
+    ],
+    "by" : {
+      "id" : "00000000-0000-0000-0000-000000000000",
+      "name" : "Theo"
+    },
+    "day" : "2027-01-15",
+    "heart" : 154,
+    "id" : "00000000-0000-0000-0000-000000000000",
+    "meters" : 3100,
+    "moving" : 1016,
+    "seconds" : 1016,
+    "version" : 1
+  },
+  "rolling hills" : {
+    "activity" : "run",
+    "bests" : [
+      {
+        "isRace" : false,
+        "meters" : 400,
+        "seconds" : 125.9
+      },
+      {
+        "isRace" : false,
+        "meters" : 500,
+        "seconds" : 157.6
+      },
+      {
+        "isRace" : false,
+        "meters" : 1000,
+        "seconds" : 323.9
+      },
+      {
+        "isRace" : false,
+        "meters" : 1609.344,
+        "seconds" : 512.9
+      },
+      {
+        "isRace" : false,
+        "meters" : 2000,
+        "seconds" : 647.9
+      },
+      {
+        "isRace" : false,
+        "meters" : 3000,
+        "seconds" : 971.8
+      }
+    ],
+    "by" : {
+      "id" : "00000000-0000-0000-0000-000000000000",
+      "name" : "Theo"
+    },
+    "climb" : 47,
+    "day" : "2027-01-15",
+    "heart" : 152,
+    "id" : "00000000-0000-0000-0000-000000000000",
+    "lines" : [
+      {
+        "heights" : "mE@BAACAAAACC?@@B@@@B@BAAACAACAAA@@B@@B@@@?AAACACAAA@@@B@@B@@?AACAAACAA@@@@B@B@@@CA?",
+        "line" : "m|cvD~ncsF}A?_B?}A?}A?}A?}A?}A?}A?}A?}A?}A?{A?}A?_B?}A?_B?}A?_B?}A?_B?}A?yA?}A?}A?}A?}A?}A?}A?}A?}A?wA?aB?}A?_B?}A?_B?}A?_B?}A?_B?yA?}A?}A?}A?}A?}A?}A?}A?}A?}A?yA?_B?}A?_B?}A?_B?}A?_B?}A?}A?{A?}A?}A?}A?}A?}A?}A?}A?}A?_B?}A?}A?_B?}A?_B?}A?_B?}A?}A?}A?}A?I?",
+        "times" : "?_@_@c@c@c@c@c@c@c@c@c@a@_@_@_@_@_@_@_@_@_@_@c@c@c@c@c@c@c@c@a@a@_@_@_@_@_@_@_@_@_@c@c@c@c@c@c@c@c@c@_@_@_@_@_@_@_@_@_@_@c@c@c@c@c@c@c@c@c@a@_@_@_@_@_@_@_@_@_@c@c@C"
+      }
+    ],
+    "meters" : 4248,
+    "moving" : 1376,
+    "seconds" : 1376,
+    "version" : 1
+  },
+  "treadmill" : {
+    "activity" : "run",
+    "bests" : [
+
+    ],
+    "by" : {
+      "id" : "00000000-0000-0000-0000-000000000000",
+      "name" : "Theo"
+    },
+    "day" : "2027-01-15",
+    "heart" : 154,
+    "id" : "00000000-0000-0000-0000-000000000000",
+    "meters" : 3100,
+    "moving" : 1016,
+    "seconds" : 1016,
+    "version" : 1
+  }
+}

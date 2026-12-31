@@ -1,5 +1,6 @@
 package com.ensignenterprises.runner.core.friends
 
+import com.ensignenterprises.runner.core.recording.Activity
 import com.ensignenterprises.runner.core.recording.SavedRun
 import kotlinx.serialization.Serializable
 import java.util.UUID
@@ -16,9 +17,9 @@ data class OwnOuting(
 )
 
 /**
- * What others have of the owner's runs and hikes. Once somebody has one, it keeps
- * its numbers: two versions could tell more than either. The same as the sending
- * part of the iPhone app's `FriendBook`.
+ * What others have of the owner's runs and hikes, and what friends sent as a file. Once
+ * somebody has a run, it keeps its numbers: two versions could tell more than either. The
+ * same as the iPhone app's `FriendBook`.
  */
 @Serializable
 data class SentBook(
@@ -33,6 +34,10 @@ data class SentBook(
      * before isn't known anymore.
      */
     val lostAt: Long? = null,
+    /** From friends, the newest day first. What groups bring isn't here. */
+    val friends: List<SharedOuting> = emptyList(),
+    /** What was sent of a run or hike to a friend the last time. */
+    private val choices: Map<ActivityName, ShareChoice> = emptyMap(),
 ) {
     val outings: Collection<OwnOuting> get() = sent.values
 
@@ -53,6 +58,24 @@ data class SentBook(
         if (id == null || original(run) != null) return this
         return copy(names = names + (id to outing.id), sent = sent + (outing.id to OwnOuting(outing, run.at)))
     }
+
+    fun choice(activity: Activity) = choices[activity] ?: ShareChoice()
+
+    fun choosing(choice: ShareChoice, activity: Activity) = copy(choices = choices + (activity to choice))
+
+    /**
+     * Adds one, or puts it in the place of an older copy. Null for one that claims to be
+     * another person's. [me] can't be a friend.
+     */
+    fun adding(outing: SharedOuting, me: UUID): SentBook? {
+        if (outing.by.id == me || friends.any { it.id == outing.id && it.by.id != outing.by.id }) return null
+        // Someone who changed their name has the new one everywhere.
+        val rest = friends.filter { it.id != outing.id }.map { if (it.by.id == outing.by.id) it.copy(by = outing.by) else it }
+        val at = rest.indexOfFirst { it.day <= outing.day }.let { if (it < 0) rest.size else it }
+        return copy(friends = rest.take(at) + outing + rest.drop(at))
+    }
+
+    fun removing(key: SharedOuting.Key) = copy(friends = friends.filter { it.key != key })
 
     companion object {
         fun newID(): UUID = UUID.randomUUID()

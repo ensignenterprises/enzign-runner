@@ -5,6 +5,7 @@ import SwiftUI
 struct GroupPeopleView: View {
     let id: UUID
     let groups: GroupsModel
+    let friends: FriendsModel
     let onLeft: () -> Void
     @State private var link: String?
     @State private var isInviting = false
@@ -12,6 +13,10 @@ struct GroupPeopleView: View {
     @State private var removing: GroupState.Member?
     @State private var isRenaming = false
     @State private var name = ""
+    @State private var isRenamingMe = false
+    @State private var myName = ""
+    /// The new name couldn't be saved.
+    @State private var isFull = false
 
     var body: some View {
         Group {
@@ -21,6 +26,13 @@ struct GroupPeopleView: View {
         .background(Theme.paper)
         .navigationTitle(Text(verbatim: ""))
         .navigationBarTitleDisplayMode(.inline)
+        // Someone who uses the host's invite should show while the host looks here.
+        .task(id: groups.group(id)?.isHost) {
+            while !Task.isCancelled, groups.group(id)?.isHost == true {
+                try? await Task.sleep(for: .seconds(5))
+                if !Task.isCancelled { await groups.look(id) }
+            }
+        }
         // They were seen, once this page closes.
         .onDisappear { Task { await groups.change(id) { $0.markSeen() } } }
     }
@@ -38,7 +50,7 @@ struct GroupPeopleView: View {
                         }
                     }
                 }
-                if let problem = groups.problems[id] { Figure(icon: "triangle-alert", label: "Problem", value: problem.text) }
+                if let problem = isFull ? .storage : groups.problems[id] { Figure(icon: "triangle-alert", label: "Problem", value: problem.text) }
                 if group.isHost { invite }
                 ForEach(groups.waiting[id] ?? []) { person in waiting(person) }
                 SectionWord(icon: "users", word: "\(group.members.count)")
@@ -63,10 +75,7 @@ struct GroupPeopleView: View {
             isPresented: $leaving, titleVisibility: .visible
         ) {
             Button(group.isHost ? "Forget" : "Leave", role: .destructive) {
-                Task {
-                    await groups.leave(id)
-                    onLeft()
-                }
+                Task { if await groups.leave(id) { onLeft() } }
             }
         }
         .confirmationDialog(
@@ -79,6 +88,17 @@ struct GroupPeopleView: View {
             Button("OK") { if let new = HikeFile.cleaned(name, longest: SharedOuting.longestName) { Task { await groups.rename(id, to: new) } } }
             Button("Cancel", role: .cancel) {}
         }
+        .alert("Your name", isPresented: $isRenamingMe) {
+            TextField("Your name", text: $myName)
+            Button("OK") { callMe(myName) }
+            Button("Cancel", role: .cancel) {}
+        } message: { Text("In all your groups, and on what you send to friends") }
+    }
+
+    private func callMe(_ name: String) {
+        guard let new = HikeFile.cleaned(name.replacingOccurrences(of: "\n", with: " "), longest: SharedOuting.longestName) else { return }
+        isFull = !friends.call(me: new)
+        if !isFull { Task { await groups.call(me: new) } }
     }
 
     @ViewBuilder private var invite: some View {
@@ -87,7 +107,7 @@ struct GroupPeopleView: View {
                 QRCode(text: link).frame(maxWidth: 240)
                 HStack(spacing: 16) {
                     Figure(icon: "hourglass", label: "Works for", value: "1 h")
-                    ShareLink(item: "Join my group in Enzign Runner. Copy this, and paste it under Friends:\n\(link)") { SquareIcon(icon: "share", isOn: true) }
+                    ShareLink(item: "Join my group in Enzign Runner within an hour. Copy this, and paste it under Join a group. On iPhone, that is the person with a plus under Friends.\n\(link)") { SquareIcon(icon: "share", isOn: true) }
                         .buttonStyle(.plain)
                         .accessibilityLabel("Send link")
                 }
@@ -130,13 +150,21 @@ struct GroupPeopleView: View {
     }
 
     private func row(_ member: GroupState.Member, in group: GroupState) -> some View {
-        HStack(spacing: 12) {
-            Avatar(member.name, isMe: member.id == group.me)
-            Text(member.id == group.me ? "You" : member.name).lineLimit(1)
+        let isMe = member.id == group.me, called = isMe ? group.myName : member.name
+        return HStack(spacing: 12) {
+            Avatar(called, isMe: isMe)
+            Text(called).lineLimit(1)
+            if isMe { Text("You").font(.footnote).foregroundStyle(Theme.muted) }
             if member.isNew { Text("New").font(.footnote).foregroundStyle(Theme.muted) }
             Spacer(minLength: 0)
             if member.isHost { Figure(icon: "server", label: "Role", value: "Host") }
-            if group.isHost, member.id != group.me { MapToggle(icon: "x", label: "Remove \(member.name)") { removing = member } }
+            if isMe {
+                MapToggle(icon: "pencil", label: "Change your name") {
+                    myName = called
+                    isRenamingMe = true
+                }
+            }
+            if group.isHost, !isMe { MapToggle(icon: "x", label: "Remove \(member.name)") { removing = member } }
         }
         .frame(minHeight: 52)
         .accessibilityElement(children: .contain)

@@ -277,6 +277,117 @@ private func cards(_ people: [UUID], key: UInt8 = 1, back: [UUID] = []) -> [(car
         #expect(state.tasks(unsure).map(\.member) == [sam] && state.tasks(unsure).map(\.outing) == [run.id])
     }
 
+    /// It was deleted and taken back. Then the phone can't read its runs for a
+    /// moment, and only knows that somebody had it once.
+    @Test func aDeletedRunStaysDeletedWhileRunsAreOutOfSight() throws {
+        var state = group([maya])
+        let run = try outing(by: me)
+        _ = send(&state, [run])
+        let back = try #require(state.tasks([]).first), revision = state.begin(back)
+        // No answer yet, and then one.
+        #expect(state.tasks(.init([], kept: [run])).map(\.content) == [nil])
+        state.finish(back, revision: revision)
+        #expect(state.tasks(.init([], kept: [run])).isEmpty)
+        #expect(state.tasks([run]).count == 1, "It is there after all")
+    }
+
+    /// Someone has the map, and the owner turns it off while the phone can't read
+    /// its runs.
+    @Test func lessGoesOutAlsoWithoutAnAnswer() throws {
+        var state = group([maya])
+        let run = try outing(by: me), other = try outing(by: me), unsure = GroupState.Mine([], kept: [run, other])
+        state.choice = .init(run: ShareChoice(map: true))
+        _ = send(&state, [run])
+        // Nobody knows whether the other one arrived.
+        _ = state.begin(try #require(state.tasks([run, other]).first))
+        #expect(state.tasks(unsure).map(\.content) == [nil], "It could be there with a map")
+        state.choice = .init(run: ShareChoice())
+        for _ in 0..<2 {
+            let less = try #require(state.tasks(unsure).first { $0.outing == run.id })
+            #expect(less.content?.hasMap == false)
+            // No answer comes.
+            _ = state.begin(less)
+            state = try JSONDecoder().decode(GroupState.self, from: JSONEncoder().encode(state))
+        }
+        // The server forgot everything of someone who left, so nothing is sent
+        // before the phone knows that the run is still there.
+        state.update(name: "", isIn: true, members: cards([me, maya], back: [maya]), today: "2027-01-01")
+        #expect(state.tasks(unsure).isEmpty && state.tasks([run, other]).count == 2)
+    }
+
+    /// From before the app kept what is in doubt, or when a run began.
+    @Test func whatAnOlderAppLeftOpenIsTakenBack() throws {
+        var state = group([maya])
+        let run = try outing(by: me)
+        _ = state.begin(try #require(state.tasks([run]).first))
+        let file = String(decoding: try JSONEncoder().encode(state), as: UTF8.self), old = file.replacingOccurrences(of: #","doubt":"whether""#, with: "")
+            .replacingOccurrences(of: #""doubt":"whether","#, with: "")
+        #expect(old != file)
+        state = try JSONDecoder().decode(GroupState.self, from: Data(old.utf8))
+        #expect(state.tasks(.init([], kept: [run])).map(\.content) == [nil])
+        // Its day may only look like the one they joined on.
+        var joined = GroupState(id: UUID(), name: "", address: "", me: me, since: run.day)
+        joined.update(name: "", isIn: true, members: cards([me, maya]), today: run.day)
+        for task in joined.tasks([run]) { joined.finish(task, revision: joined.begin(task)) }
+        joined.choice = .init(run: ShareChoice(map: true))
+        #expect(joined.tasks(.init([], kept: [run])).allSatisfy { $0.content == nil })
+    }
+
+    /// The evening before joining in Samoa is two days later in Kiribati.
+    @Test func aDayCanBeTwoAhead() throws {
+        let samoa = try #require(TimeZone(identifier: "Pacific/Pago_Pago")), kiribati = try #require(TimeZone(identifier: "Pacific/Kiritimati"))
+        // 23:30 on January 14.
+        let start = Date(timeIntervalSince1970: 1_800_009_000), before = SharedOuting.day(of: start, in: samoa), label = SharedOuting.day(of: start, in: kiribati)
+        var recording = CourseRun(course: .loop, startedAt: start).recording()
+        func run(_ day: Double) throws -> SharedOuting {
+            var there = Calendar(identifier: .gregorian)
+            (there.timeZone, recording.startedAt) = (kiribati, start + day * 86_400)
+            return try #require(SharedOuting.make(recording, RunAnalysis(recording), choice: ShareChoice(map: true), by: .init(id: me, name: "X"), id: UUID(), key: PrivacyKey(value: 7), calendar: there))
+        }
+        let since = SharedOuting.day(of: start + 3600, in: samoa)
+        #expect(before < since && SharedOuting.day(of: start + 86_400, in: samoa) == since && label > since)
+        var state = GroupState(id: UUID(), name: "", address: "", me: me, since: since, zone: samoa)
+        state.update(name: "", isIn: true, members: cards([me, maya]), today: since)
+        state.choice = .init(run: ShareChoice(map: true))
+        let old = try run(0), later = try run(1)
+        for task in state.tasks([old, later]) { state.finish(task, revision: state.begin(task)) }
+        // The owner shows less, and the phone can't read its runs.
+        state.choice = .init(run: ShareChoice())
+        let less = state.tasks(.init([], kept: [old, later]))
+        #expect(less.first { $0.outing == old.id }?.content == nil && less.first { $0.outing == later.id }?.content?.hasMap == false && less.count == 2)
+    }
+
+    /// Groups from before the time zone was kept.
+    @Test func anOldGroupTakesTheLatestBeginningOfTheDay() throws {
+        var file = try #require(JSONSerialization.jsonObject(with: JSONEncoder().encode(GroupState(id: UUID(), name: "", address: "", me: me, since: "2027-01-15"))) as? [String: Any])
+        file["zone"] = nil
+        var old = try JSONDecoder().decode(GroupState.self, from: JSONSerialization.data(withJSONObject: file))
+        old.update(name: "", isIn: true, members: cards([me]), today: "2027-01-20")
+        let noon = Date(timeIntervalSince1970: 1_800_014_400)
+        #expect(!old.covers(noon - 1) && old.covers(noon))
+    }
+
+    /// Someone joins at home, and flies east. The evening before is the same day as
+    /// joining there.
+    @Test func travellingSharesNothingFromBefore() throws {
+        func calendar(_ zone: String) throws -> Calendar {
+            var calendar = Calendar(identifier: .gregorian)
+            calendar.timeZone = try #require(TimeZone(identifier: zone))
+            return calendar
+        }
+        let home = try calendar("America/Chicago"), joined = Date(timeIntervalSince1970: 1_800_000_000)
+        var state = GroupState(id: UUID(), name: "", address: "", me: me, since: SharedOuting.day(of: joined, calendar: home), zone: home.timeZone)
+        state.update(name: "", isIn: true, members: cards([me, maya]), today: state.since)
+        state = try JSONDecoder().decode(GroupState.self, from: JSONEncoder().encode(state))
+        // 17:00 the day before in Chicago, and 8:00 on the day itself in Tokyo.
+        let start = joined - 9 * 3600, recording = CourseRun(course: .loop, startedAt: start).recording()
+        let run = try #require(SharedOuting.make(
+            recording, RunAnalysis(recording), choice: ShareChoice(), by: .init(id: me, name: "X"), id: UUID(), key: PrivacyKey(value: 7), calendar: try calendar("Asia/Tokyo")
+        ))
+        #expect(run.day == state.since && !state.covers(start) && state.covers(joined))
+        #expect(state.tasks(.init([run], starts: [run.id: start])).isEmpty && state.tasks(.init([run], starts: [run.id: joined])).count == 1)
+    }
+
     @Test func onlySharedOutingsCountForTheOwner() throws {
         var state = group()
         let run = try outing(by: me), other = try outing(by: me)

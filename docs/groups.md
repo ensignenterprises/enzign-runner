@@ -68,6 +68,9 @@ An envelope with the text under `card`:
 | `name` | 1 to 40 letters, without control characters or spaces around it |
 | `box` | Their public key for locking. Not the one for signing |
 
+Someone who changes their name sends a new card with the same id and `box` to every group
+they are in. A phone does that at its next look at the group, and once it is let in.
+
 The server can't change a card, because it can't sign one. A phone keeps the `box`
 key it saw first for a member, and tells its owner when it changes.
 
@@ -93,7 +96,9 @@ address is a tailcat address.
    made an invite that only claims to be for it, to get what is shared there. So the
    phone goes on only when the address is the one it knows, and `GET /v1/group` there
    answers to the new tunnel key. Until then it keeps the old key. Unless it was in the
-   group all the time, sharing starts on that day.
+   group all the time, sharing starts on that day. The phone keeps that day's time zone
+   too, and compares when a run really began. Otherwise, travelling could share one from
+   the evening before.
 5. Until `GET /v1/group` at the group's address says `isIn`, the host hasn't let them
    in.
 
@@ -162,9 +167,11 @@ group's business. It doesn't take back what the others kept from before.
 
 An outing that is only out of sight isn't taken back, such as before the phone has read
 all runs, or when Health suddenly has no runs of other apps. But when its owner now
-shares less, the phone sends less of the copy it kept, or takes it back. While it can't
-read what it sent before, it sends nothing. If the list of what was sent is damaged for good,
-no run from before that goes out again, because it could have other numbers now.
+shares less, the phone sends less of the copy it kept, or takes it back. One that was
+taken back, or is on its way back, doesn't go out again while it is out of sight. While
+the phone can't read what it sent before, it sends nothing. If the list of what was sent
+is damaged for good, no run from before that goes out again, because it could have other
+numbers now.
 
 What a group gets of a run is also what every friend gets a part of from then on, under
 every id the run has on the phone.

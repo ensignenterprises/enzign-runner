@@ -23,6 +23,9 @@ public struct FriendBook: Codable, Equatable, Sendable {
     /// show. Everybody else gets a part of the same, and never one that was
     /// worked out again: a better map of a trail would give other numbers.
     private var sent: [UUID: SharedOuting] = [:]
+    /// When what was sent began, by the name above. It never leaves the phone.
+    /// Missing in files from before it was kept.
+    private var starts: [UUID: Date]?
     /// The promises that can still be taken back, by the name above. Without an
     /// entry, somebody has it for good. Missing in files from before groups.
     private var open: [UUID: Set<UUID>]?
@@ -92,6 +95,7 @@ public struct FriendBook: Codable, Equatable, Sendable {
         let known = self.original(of: copies)
         guard known == nil || known == original else { return nil }
         let promise = Promise(id: sentID(of: copies))
+        remember(copies, promise.id)
         if known == nil {
             sent[promise.id] = original
             open = open ?? [:]
@@ -110,6 +114,7 @@ public struct FriendBook: Codable, Equatable, Sendable {
         guard open?[promise.id]?.remove(promise.number) != nil, open?[promise.id]?.isEmpty == true else { return }
         open?[promise.id] = nil
         sent[promise.id] = nil
+        starts?[promise.id] = nil
     }
 
     /// Groups send a run by themselves, so this is for good. Returns what somebody
@@ -118,8 +123,16 @@ public struct FriendBook: Codable, Equatable, Sendable {
         let id = sentID(of: copies), given = sent[id] ?? original
         sent[id] = given
         open?[id] = nil
+        remember(copies, id)
         if copies.contains(where: { $0.recordedID == nil }) { gaveFromElsewhere = true }
         return given
+    }
+
+    private mutating func remember(_ copies: [HealthRun], _ id: UUID) {
+        guard let start = copies.map(\.startedAt).min() else { return }
+        var all = starts ?? [:]
+        all[id] = min(start, all[id] ?? start)
+        starts = all
     }
 
     public func choice(_ activity: Activity) -> ShareChoice { choices[activity.rawValue] ?? .usual(activity) }
@@ -155,6 +168,8 @@ public struct FriendBook: Codable, Equatable, Sendable {
 
     /// Everything of the owner's that somebody has.
     public var sentOutings: [SharedOuting] { Array(sent.values) }
+    /// When those began, as far as it is known.
+    public var sentStarts: [UUID: Date] { starts ?? [:] }
 
     /// The best of each friend over a distance, fastest first. `more` is what came
     /// from groups.
