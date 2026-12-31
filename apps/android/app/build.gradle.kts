@@ -95,6 +95,20 @@ val buildTunnel = tasks.register<Exec>("buildTunnel") {
     commandLine("bash", "tools/build-tunnel.sh", tunnelLibrary.get().asFile.absolutePath)
 }
 
+// CI builds a release that nobody gets, and allows it with -PallowPlaceholderPages.
+val checkPages = tasks.register("checkPages") {
+    description = "Stops a release without a privacy policy and terms"
+    val pages = layout.projectDirectory.file("src/main/kotlin/com/ensignenterprises/runner/welcome/Legal.kt").asFile
+    val isAllowed = providers.gradleProperty("allowPlaceholderPages").isPresent
+    inputs.file(pages)
+    doLast {
+        if (!isAllowed && ".invalid/" in pages.readText()) {
+            throw GradleException("Legal.kt still has a placeholder instead of the privacy policy or the terms")
+        }
+    }
+}
+tasks.matching { it.name == "preReleaseBuild" }.configureEach { dependsOn(checkPages) }
+
 dependencies {
     implementation(project(":core"))
     implementation(files(tunnelLibrary).builtBy(buildTunnel))

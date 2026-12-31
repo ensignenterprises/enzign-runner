@@ -101,7 +101,7 @@ jobs:
         run: JAVA_HOME="$JAVA_HOME_21_X64" ./gradlew :core:build --console=plain
       - name: Check and build the app (Release, unsigned)
         working-directory: apps/android
-        run: JAVA_HOME="$JAVA_HOME_21_X64" ./gradlew :app:lintRelease :app:assembleRelease --console=plain
+        run: JAVA_HOME="$JAVA_HOME_21_X64" ./gradlew :app:lintRelease :app:assembleRelease -PallowPlaceholderPages --console=plain
 
   ios:
     needs: changes
@@ -133,7 +133,7 @@ jobs:
         run: |
           xcodebuild build -project apps/ios/EnzignRunner.xcodeproj -scheme EnzignRunner \
             -configuration Release -destination 'generic/platform=iOS' \
-            -derivedDataPath out/ios/derived CODE_SIGNING_ALLOWED=NO -quiet
+            -derivedDataPath out/ios/derived CODE_SIGNING_ALLOWED=NO ALLOW_PLACEHOLDER_PAGES=YES -quiet
       - name: Check the app's settings
         run: |
           # Without the background mode, starting a recording crashes the app.

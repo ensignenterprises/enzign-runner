@@ -11,7 +11,7 @@ struct SettingsButton: View {
     }
 }
 
-/// The color themes. A tap shows the whole app in one.
+/// The color themes, where a tap shows the whole app in one, and the pages about privacy and terms.
 struct SettingsSheet: View {
     var body: some View {
         ScrollView {
@@ -24,6 +24,8 @@ struct SettingsSheet: View {
                         .accessibilityAddTraits(Theme.current == theme ? .isSelected : [])
                         .accessibilityIdentifier("theme")
                 }
+                SectionWord(icon: "scale", word: "Privacy and terms").padding(.top, 16)
+                LegalLinks()
             }
             .padding(20)
         }

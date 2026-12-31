@@ -37,6 +37,7 @@ struct RootView: View {
     let trails: TrailsModel
     let friends: FriendsModel
     let groups: GroupsModel
+    let terms: TermsModel
     @State private var tab = RootTab.running
     /// Kept here, because each page goes away while the other is open.
     @State private var period = Period.week
@@ -52,13 +53,67 @@ struct RootView: View {
     @State private var isAdded = false
     @Environment(\.scenePhase) private var scenePhase
 
-    init(activity: ActivityModel, history: HistoryModel, record: RecordModel, trails: TrailsModel, friends: FriendsModel, groups: GroupsModel) {
+    init(activity: ActivityModel, history: HistoryModel, record: RecordModel, trails: TrailsModel, friends: FriendsModel, groups: GroupsModel, terms: TermsModel) {
         (self.activity, self.history, self.record, self.trails) = (activity, history, record, trails)
-        (self.friends, self.groups) = (friends, groups)
+        (self.friends, self.groups, self.terms) = (friends, groups, terms)
         _trailMap = State(initialValue: TrailMapModel(trails: trails))
     }
 
+    /// A run that was cut off comes first, so that nobody loses it over new terms.
+    private var asksForTerms: Bool { !terms.isAgreed && !record.isOpen }
+
     var body: some View {
+        // Not on top of the pages, because VoiceOver could still reach them.
+        ZStack {
+            if asksForTerms { WelcomeView { terms.agree() } } else { pages }
+        }
+        .tint(Theme.ink)
+        .preferredColorScheme(Theme.current.isLight ? .light : .dark)
+        .environment(pictures)
+        .environment(friends)
+        .environment(groups)
+        .environment(hikes)
+        .environment(trails)
+        .task(id: hikes.source(history, trails)) { await hikes.update(from: history, trails) }
+        .task(id: scenePhase) {
+            if scenePhase == .background { history.pause() }
+            if scenePhase == .active { terms.load() }
+            // During a run the list is out of sight, and reading it costs battery.
+            guard scenePhase == .active, !record.isOpen else { return }
+            friends.load()
+            history.refresh()
+            await activity.refresh()
+            let before = activity.runs
+            await record.wake()
+            await activity.refresh()
+            // A run that just moved to Health has a new id.
+            if activity.runs != before, !record.isOpen { history.refresh() }
+        }
+        .task(id: groupWork) {
+            guard groupWork.isActive, groups.hasWork else { return }
+            // Several of these change right after each other.
+            try? await Task.sleep(for: .seconds(1))
+            if !Task.isCancelled { await syncGroups() }
+        }
+        .onChange(of: record.isOpen) { _, isOpen in
+            if isOpen { history.pause() } else { history.refresh() }
+        }
+        .fullScreenCover(isPresented: .constant(record.isOpen)) {
+            RecordView(model: record)
+        }
+        .onOpenURL { open($0) }
+        .alert(problem ?? "", isPresented: Binding { problem != nil } set: { if !$0 { problem = nil } }) {}
+        .alert("Added to your favorites", isPresented: $isAdded) {}
+        .onChange(of: record.finished) { _, id in
+            guard let id else { return }
+            Task {
+                await activity.refresh()
+                if let run = activity.run(recordedAs: id) { path = [.run(run)] }
+            }
+        }
+    }
+
+    private var pages: some View {
         NavigationStack(path: $path) {
             tabs
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -101,49 +156,6 @@ struct RootView: View {
                         JoinGroupView(link: link, groups: groups, friends: friends) { path = [.group($0, tab == .hiking ? .hike : .run)] }
                     }
                 }
-        }
-        .tint(Theme.ink)
-        .preferredColorScheme(Theme.current.isLight ? .light : .dark)
-        .environment(pictures)
-        .environment(friends)
-        .environment(groups)
-        .environment(hikes)
-        .environment(trails)
-        .task(id: hikes.source(history, trails)) { await hikes.update(from: history, trails) }
-        .task(id: scenePhase) {
-            if scenePhase == .background { history.pause() }
-            // During a run the list is out of sight, and reading it costs battery.
-            guard scenePhase == .active, !record.isOpen else { return }
-            friends.load()
-            history.refresh()
-            await activity.refresh()
-            let before = activity.runs
-            await record.wake()
-            await activity.refresh()
-            // A run that just moved to Health has a new id.
-            if activity.runs != before, !record.isOpen { history.refresh() }
-        }
-        .task(id: groupWork) {
-            guard groupWork.isActive, groups.hasWork else { return }
-            // Several of these change right after each other.
-            try? await Task.sleep(for: .seconds(1))
-            if !Task.isCancelled { await syncGroups() }
-        }
-        .onChange(of: record.isOpen) { _, isOpen in
-            if isOpen { history.pause() } else { history.refresh() }
-        }
-        .fullScreenCover(isPresented: .constant(record.isOpen)) {
-            RecordView(model: record)
-        }
-        .onOpenURL { open($0) }
-        .alert(problem ?? "", isPresented: Binding { problem != nil } set: { if !$0 { problem = nil } }) {}
-        .alert("Added to your favorites", isPresented: $isAdded) {}
-        .onChange(of: record.finished) { _, id in
-            guard let id else { return }
-            Task {
-                await activity.refresh()
-                if let run = activity.run(recordedAs: id) { path = [.run(run)] }
-            }
         }
     }
 
