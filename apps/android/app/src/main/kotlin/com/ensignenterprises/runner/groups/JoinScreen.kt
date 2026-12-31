@@ -29,6 +29,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
@@ -101,7 +102,8 @@ fun JoinScreen(groups: GroupsModel, view: GroupsView, opened: MutableStateFlow<S
         }
     }) {
         Column(Modifier.fillMaxWidth(), Arrangement.spacedBy(24.dp), Alignment.CenterHorizontally) {
-            Glyph(R.drawable.ic_users, size = 64.dp, color = Warm.muted)
+            // Large text needs the room.
+            if (LocalDensity.current.fontScale < 1.5f) Glyph(R.drawable.ic_users, size = 64.dp, color = Warm.muted)
             if (invite == null) {
                 Text("Copy the invite you got, then paste it here", color = Warm.muted, textAlign = TextAlign.Center)
                 TextButton(
