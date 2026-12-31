@@ -59,6 +59,15 @@ extension RecordingShelf {
     }
 }
 
+extension TermsModel {
+    /// Only the test of the first screen has to agree.
+    static func forSamples(asks: Bool) -> TermsModel {
+        let model = TermsModel(folder: .emptyForSamples("SampleTerms"))
+        if !asks { model.agree() }
+        return model
+    }
+}
+
 extension URL {
     fileprivate static func forSamples(_ name: String) -> URL {
         temporaryDirectory.appending(path: name, directoryHint: .isDirectory)

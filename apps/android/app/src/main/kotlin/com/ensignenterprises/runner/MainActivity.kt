@@ -39,6 +39,7 @@ import com.ensignenterprises.runner.record.RecordScreen
 import com.ensignenterprises.runner.run.RunScreen
 import com.ensignenterprises.runner.ui.RunnerTheme
 import com.ensignenterprises.runner.ui.Warm
+import com.ensignenterprises.runner.welcome.WelcomeScreen
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -106,7 +107,10 @@ private fun Screens() {
         if (!isRecording) lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) { app.groups.syncAll() }
     }
 
+    // A run that was cut off comes first, so that nobody loses it over new terms.
     if (isRecording) return RecordScreen(app.record, state)
+    val isAgreed by app.terms.isAgreed.collectAsStateWithLifecycle()
+    if (!isAgreed) return WelcomeScreen { app.terms.agree() }
     NavHost(pages, startDestination = "home") {
         composable("home") { 
             HomeScreen(

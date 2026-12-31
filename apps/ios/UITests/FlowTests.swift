@@ -83,6 +83,9 @@ final class FlowTests: XCTestCase {
 
     @MainActor func testFirstLaunchOffersHealth() {
         let app = launch([])
+        // Only once on each simulator.
+        let agree = app.buttons["I agree"]
+        if agree.waitForExistence(timeout: 30) { agree.tap() }
         // Health can take a while to start on a new simulator.
         let isOffered = app.buttons["Connect Health"].waitForExistence(timeout: 120)
         save("0-first-launch")

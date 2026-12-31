@@ -33,6 +33,18 @@ targets:
       - path: App/Trails/Letters
         type: folder
         buildPhase: resources
+    preBuildScripts:
+      # CI builds a Release that nobody gets, and allows it with ALLOW_PLACEHOLDER_PAGES=YES.
+      - name: Check the pages about privacy and terms
+        basedOnDependencyAnalysis: false
+        inputFiles: [$(SRCROOT)/App/Welcome/Legal.swift]
+        script: |
+          [ "$CONFIGURATION" = Release ] && [ "$ALLOW_PLACEHOLDER_PAGES" != YES ] || exit 0
+          # 1 means that it was read and has none. Anything else must stop the build.
+          grep -q '\.invalid/' "$SCRIPT_INPUT_FILE_0" && found=0 || found=$?
+          [ "$found" = 1 ] && exit 0
+          echo "error: Legal.swift still has a placeholder instead of the privacy policy or the terms, or can't be read"
+          exit 1
     dependencies:
       - package: MapLibre
         product: MapLibre

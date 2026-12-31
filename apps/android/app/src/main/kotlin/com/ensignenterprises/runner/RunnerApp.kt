@@ -6,9 +6,11 @@ import com.ensignenterprises.runner.core.friends.SharedOuting
 import com.ensignenterprises.runner.core.groups.GroupsModel
 import com.ensignenterprises.runner.core.recording.RecordModel
 import com.ensignenterprises.runner.core.recording.RecordingShelf
+import com.ensignenterprises.runner.core.terms.TermsKeeper
 import com.ensignenterprises.runner.groups.PhoneSecrets
 import com.ensignenterprises.runner.groups.TunnelDoor
 import com.ensignenterprises.runner.record.PhoneSensors
+import com.ensignenterprises.runner.welcome.Legal
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -24,6 +26,9 @@ class RunnerApp : Application() {
     val groups by lazy {
         GroupsModel(File(filesDir, "groups"), TunnelDoor, PhoneSecrets(File(noBackupFilesDir, "secrets")), shelf, scope, Dispatchers.IO)
     }
+
+    /** Android never copies this folder to another phone. */
+    val terms by lazy { TermsKeeper(File(noBackupFilesDir, "terms.json"), Legal.TERMS_VERSION) }
 
     /** An invite that was opened, until its page shows. */
     val invite = MutableStateFlow<String?>(null)

@@ -37,6 +37,7 @@ for what's next.
 | `apps/ios/App` | The iPhone app (SwiftUI), one folder per screen. `Design` holds colors and shared parts; `Samples` holds made-up runs for debug builds. |
 | `apps/ios/UITests` | Walks through the app and saves screenshots, which CI keeps as `screens`. |
 | `apps/ios/App/Drawing` | Drawing a hike and sharing it. Only the line along mapped paths may leave the phone, never the recording it came from. |
+| `apps/ios/App/Welcome` | The first screen, which asks to agree to the terms. `Legal.swift` has the addresses of the terms and the privacy policy and the version of the terms, and `Legal.kt` in `welcome` has them on Android. Change both together. |
 | `apps/ios/App/Trails/TrailMap.json` | The look of the offline map, in MapLibre's style format. Colors such as `@paper` come from the theme. |
 | `apps/android/core` | The Android app's logic in Kotlin. No Android classes, so it tests without a phone. It follows `RunnerCore`, and has the cryptography of `RunnerSeal` too. |
 | `apps/android/app` | The Android app (Jetpack Compose): sensors, the recording service, groups and the screens. Its build makes the tunnel out of `server/phone`. Android must never back runs up to Google Drive. |
@@ -70,7 +71,7 @@ change to the analysis goes in both apps, or `testdata` fails.
 
 `go test ./...` in `server` tests the group server, with Go 1.27 (`mise x go@1.27.5`).
 
-`./gradlew :app:lintRelease :app:assemblePreview` checks the Android app and builds one
+`./gradlew :app:lintRelease :app:assemblePreview -PallowPlaceholderPages` checks the Android app and builds one
 to test on a phone, signed with this computer's debug key. Both need Go 1.27 and the NDK.
 
 CI skips the iPhone job when only files listed in the `changes` job of `ci.yml`
@@ -80,6 +81,9 @@ changed. Add a path there only if the iPhone app can't use it.
 `tools/trails/hikes.py` checks the hikes in `trails/`.
 
 ## Release
+
+A release build fails while `Legal.swift` or `Legal.kt` has a placeholder for a page. CI's own
+builds, which nobody gets, allow it.
 
 Run the `ios-release` workflow on `main` to send a build to TestFlight.
 

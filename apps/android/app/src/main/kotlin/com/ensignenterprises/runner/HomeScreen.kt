@@ -55,6 +55,7 @@ import com.ensignenterprises.runner.ui.Warm
 import com.ensignenterprises.runner.ui.currentFormat
 import com.ensignenterprises.runner.ui.icon
 import com.ensignenterprises.runner.ui.label
+import com.ensignenterprises.runner.welcome.PageLinks
 import java.util.UUID
 
 /** Past runs or hikes, and the button that starts another. */
@@ -87,6 +88,7 @@ fun HomeScreen(
             } else if (groups.isLocked) {
                 item(key = "locked") { LockedRow() }
             }
+            item(key = "pages") { PageLinks() }
             items(shown.orEmpty(), key = { it.id }) { run -> RunRow(run, format) { onOpen(run.id) } }
         }
         Row(
