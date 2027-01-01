@@ -94,7 +94,7 @@ struct RootView: View {
                     case .group(let id, let activity):
                         GroupView(id: id, activity: activity, groups: groups, friends: friends, trails: trails) { await syncGroups() }
                     case .groupPeople(let id):
-                        GroupPeopleView(id: id, groups: groups, friends: friends) { path = [] }
+                        GroupPeopleView(id: id, groups: groups) { path = [] }
                     case .groupShare(let id):
                         GroupShareView(id: id, groups: groups) { await syncGroups() }
                     case .joinGroup(let link):

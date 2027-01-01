@@ -82,7 +82,6 @@ fun PeopleScreen(id: UUID, groups: GroupsModel, view: GroupsView, onBack: () -> 
 @Composable
 private fun ColumnScope.People(group: GroupState, groups: GroupsModel, view: GroupsView, onLeft: () -> Unit) {
     val scope = rememberCoroutineScope()
-    val app = LocalContext.current.runner
     var isLeaving by remember { mutableStateOf(false) }
     var isRenaming by remember { mutableStateOf(false) }
     var isRenamingMe by remember { mutableStateOf(false) }
@@ -126,13 +125,17 @@ private fun ColumnScope.People(group: GroupState, groups: GroupsModel, view: Gro
         }
     }
     removing?.let { member -> Ask("Remove ${member.name}?", "Remove", onNo = { removing = null }) { scope.launch { groups.remove(member.id, group.id) } } }
-    if (isRenamingMe) {
-        // Outlives this page, or going back right away could lose it.
-        Rename(group.myName, "Your name", "In all your groups, and on what you send to friends", onDone = { isRenamingMe = false }) { name ->
-            app.scope.launch { if (!groups.callMe(name)) Toast.makeText(app, "Can't save this name", Toast.LENGTH_LONG).show() }
-        }
-    }
+    if (isRenamingMe) YourNameEditor(group.myName) { isRenamingMe = false }
     if (isRenaming) Rename(group.name, "Name of the group", onDone = { isRenaming = false }) { scope.launch { groups.rename(group.id, it) } }
+}
+
+@Composable
+fun YourNameEditor(current: String, onDone: () -> Unit) {
+    val app = LocalContext.current.runner
+    Rename(current, "Your name", "In all your groups, and on what you send to friends", onDone) { name ->
+        // Outlives this page, or going back right away could lose it.
+        app.scope.launch { if (!app.groups.callMe(name)) Toast.makeText(app, "Can't save this name", Toast.LENGTH_LONG).show() }
+    }
 }
 
 /** Makes a link that works once, and hands it to the app it is sent with. */
@@ -186,7 +189,7 @@ private fun Rename(old: String, title: String, note: String? = null, onDone: () 
             }
         },
         confirmButton = {
-            TextButton(onClick = {
+            TextButton(enabled = name.text.isNotBlank(), onClick = {
                 onDone()
                 onName(name.text)
             }) { Text("OK") }

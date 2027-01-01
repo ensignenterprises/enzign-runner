@@ -62,6 +62,22 @@ final class GroupTests: XCTestCase {
         let row = app.buttons["group"]
         XCTAssertTrue(row.waitForExistence(timeout: 10), "The first page doesn't show the group")
         save("145-running-group")
+
+        app.buttons["Settings"].tap()
+        let edit = app.buttons["Change your name"]
+        XCTAssertTrue(edit.waitForExistence(timeout: 10))
+        XCTAssertEqual(edit.value as? String, "Raelyn")
+        edit.tap()
+        XCTAssertTrue(field.waitForExistence(timeout: 10))
+        field.tap()
+        field.typeText(" A")
+        app.alerts.buttons["OK"].tap()
+        waitUntil("Settings kept the old name") { edit.value as? String == "Raelyn A" }
+        app.swipeDown(velocity: .fast)
+        waitUntil("Settings stayed open") { !edit.exists }
+        row.tap()
+        app.buttons["People"].tap()
+        XCTAssertTrue(app.staticTexts["Raelyn A"].waitForExistence(timeout: 10))
     }
 
     @MainActor func testWaitsForTheHost() {

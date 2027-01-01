@@ -5,7 +5,6 @@ import SwiftUI
 struct GroupPeopleView: View {
     let id: UUID
     let groups: GroupsModel
-    let friends: FriendsModel
     let onLeft: () -> Void
     @State private var link: String?
     @State private var isInviting = false
@@ -14,7 +13,6 @@ struct GroupPeopleView: View {
     @State private var isRenaming = false
     @State private var name = ""
     @State private var isRenamingMe = false
-    @State private var myName = ""
     /// The new name couldn't be saved.
     @State private var isFull = false
 
@@ -88,17 +86,7 @@ struct GroupPeopleView: View {
             Button("OK") { if let new = HikeFile.cleaned(name, longest: SharedOuting.longestName) { Task { await groups.rename(id, to: new) } } }
             Button("Cancel", role: .cancel) {}
         }
-        .alert("Your name", isPresented: $isRenamingMe) {
-            TextField("Your name", text: $myName)
-            Button("OK") { callMe(myName) }
-            Button("Cancel", role: .cancel) {}
-        } message: { Text("In all your groups, and on what you send to friends") }
-    }
-
-    private func callMe(_ name: String) {
-        guard let new = HikeFile.cleaned(name.replacingOccurrences(of: "\n", with: " "), longest: SharedOuting.longestName) else { return }
-        isFull = !friends.call(me: new)
-        if !isFull { Task { await groups.call(me: new) } }
+        .modifier(YourNameEditor(current: group.myName, isPresented: $isRenamingMe, isFull: $isFull))
     }
 
     @ViewBuilder private var invite: some View {
@@ -160,7 +148,6 @@ struct GroupPeopleView: View {
             if member.isHost { Figure(icon: "server", label: "Role", value: "Host") }
             if isMe {
                 MapToggle(icon: "pencil", label: "Change your name") {
-                    myName = called
                     isRenamingMe = true
                 }
             }
@@ -169,5 +156,33 @@ struct GroupPeopleView: View {
         .frame(minHeight: 52)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("member")
+    }
+}
+
+/// Settings and People change the same name for friends and all groups.
+struct YourNameEditor: ViewModifier {
+    let current: String
+    @Binding var isPresented: Bool
+    @Binding var isFull: Bool
+    @Environment(FriendsModel.self) private var friends
+    @Environment(GroupsModel.self) private var groups
+    @State private var draft: String?
+
+    private var cleaned: String? {
+        HikeFile.cleaned((draft ?? current).replacingOccurrences(of: "\n", with: " "), longest: SharedOuting.longestName)
+    }
+
+    func body(content: Content) -> some View {
+        content.alert("Your name", isPresented: $isPresented) {
+            TextField("Your name", text: Binding(get: { draft ?? current }, set: { draft = $0 }))
+            Button("OK") {
+                guard let name = cleaned else { return }
+                isFull = !friends.call(me: name)
+                if !isFull { Task { await groups.call(me: name) } }
+            }
+            .disabled(cleaned == nil)
+            Button("Cancel", role: .cancel) {}
+        } message: { Text("In all your groups, and on what you send to friends") }
+        .onChange(of: isPresented) { if !isPresented { draft = nil } }
     }
 }
