@@ -40,7 +40,7 @@ struct FriendOutingView: View {
     }
 
     private var outing: SharedOuting? {
-        if let group { return groups.group(group)?.outings.first { $0.key == id } }
+        if let group { return groups.group(group)?.outings(by: id.person, mine: friends.book.sentOutings).first { $0.key == id } }
         return friends.book.outing(id) ?? groups.outing(id)
     }
 

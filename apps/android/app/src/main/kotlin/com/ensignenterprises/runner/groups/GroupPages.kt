@@ -9,6 +9,7 @@ import androidx.navigation.NavHostController
 import androidx.navigation.compose.composable
 import com.ensignenterprises.runner.core.friends.SharedOuting
 import com.ensignenterprises.runner.core.groups.GroupsModel
+import com.ensignenterprises.runner.core.groups.outingsBy
 import com.ensignenterprises.runner.core.recording.Activity
 import com.ensignenterprises.runner.friends.FriendsScreen
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -30,8 +31,16 @@ fun NavGraphBuilder.groupPages(pages: NavHostController, groups: GroupsModel, in
         val id = entry.id("id")
         GroupScreen(
             id, Activity.valueOf(entry.arguments?.getString("activity") ?: "RUN"), groups, view, back,
+            onMember = { person, activity -> open("member/$id/$person/$activity") },
             onPeople = { open("people/$id") }, onShare = { open("share/$id") }, onOpen = { open("outing/$id/${it.by.id}/${it.id}") },
         )
+    }
+    composable("member/{id}/{person}/{activity}") { entry ->
+        val view by groups.view.collectAsStateWithLifecycle()
+        val id = entry.id("id")
+        MemberScreen(id, entry.id("person"), Activity.valueOf(entry.arguments?.getString("activity") ?: "RUN"), view, back) {
+            open("outing/$id/${it.by.id}/${it.id}")
+        }
     }
     composable("people/{id}") { entry ->
         val view by groups.view.collectAsStateWithLifecycle()
@@ -45,7 +54,7 @@ fun NavGraphBuilder.groupPages(pages: NavHostController, groups: GroupsModel, in
         val view by groups.view.collectAsStateWithLifecycle()
         val key = SharedOuting.Key(entry.id("person"), entry.id("outing"))
         // The same one can have come from another group with more or less in it.
-        OutingScreen(view.group(entry.id("id"))?.outings?.firstOrNull { it.key == key }, view.isLoaded, back)
+        OutingScreen(view.group(entry.id("id"))?.outingsBy(entry.id("person"), view.sent)?.firstOrNull { it.key == key }, view.isLoaded, back)
     }
     composable("friends") {
         val view by groups.view.collectAsStateWithLifecycle()

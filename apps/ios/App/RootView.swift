@@ -22,6 +22,7 @@ enum Page: Hashable {
     /// From a group's page, it shows what that group got.
     case friend(SharedOuting.Key, in: UUID? = nil)
     case group(UUID, Activity)
+    case groupMember(UUID, UUID, Activity)
     case groupPeople(UUID)
     case groupShare(UUID)
     /// With an invite, if one was opened.
@@ -93,6 +94,8 @@ struct RootView: View {
                         FriendOutingView(id: id, group: group, friends: friends, groups: groups, trails: trails, hikes: hikes, history: history)
                     case .group(let id, let activity):
                         GroupView(id: id, activity: activity, groups: groups, friends: friends, trails: trails) { await syncGroups() }
+                    case .groupMember(let id, let person, let activity):
+                        GroupMemberView(id: id, person: person, activity: activity, groups: groups, friends: friends, trails: trails)
                     case .groupPeople(let id):
                         GroupPeopleView(id: id, groups: groups) { path = [] }
                     case .groupShare(let id):
