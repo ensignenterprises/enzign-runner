@@ -103,9 +103,58 @@ jobs:
         working-directory: apps/android
         run: JAVA_HOME="$JAVA_HOME_21_X64" ./gradlew :app:lintRelease :app:assembleRelease --console=plain
 
-  ios:
+  ios-result:
     needs: changes
     if: needs.changes.outputs.ios == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    permissions:
+      contents: read
+      pull-requests: read
+      statuses: read
+    outputs:
+      verified: ${{ steps.verify.outputs.verified }}
+    steps:
+      # No checkout, Mac connection or secrets. Only the owner's latest result
+      # for the exact code GitHub is testing can replace the hosted Mac job.
+      - id: verify
+        name: Look for a completed private iOS run
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          api="repos/$GITHUB_REPOSITORY"
+          case "$GITHUB_EVENT_NAME" in
+            pull_request)
+              pr=$(jq -c '.pull_request' "$GITHUB_EVENT_PATH")
+              ;;
+            push)
+              # Squash merges change the commit ID. Require the merged PR,
+              # its original head and an identical tree on main.
+              pr=$(gh api "$api/commits/$GITHUB_SHA/pulls" |
+                jq -c --arg sha "$GITHUB_SHA" '[.[] | select(.merged_at and .merge_commit_sha == $sha)] | first') || exit 0
+              ;;
+            *) exit 0 ;;
+          esac
+          head=$(jq -er --arg repo "$GITHUB_REPOSITORY" '
+            select(.user.id == 169835201 and .head.repo.full_name == $repo)
+            | .head.sha | select(test("^[0-9a-f]{40}$"))' <<<"$pr") || exit 0
+          tree=$(gh api "$api/git/commits/$GITHUB_SHA" --jq .tree.sha) || exit 0
+          [[ $tree =~ ^[0-9a-f]{40}$ ]] || exit 0
+          original=$(gh api "$api/git/commits/$head" --jq .tree.sha) || exit 0
+          [[ $original == "$tree" ]] || exit 0
+          statuses=$(gh api "$api/commits/$head/statuses?per_page=100") || exit 0
+          if jq -e --arg expected "tree $tree" '
+            [.[] | select(.context == "fleet/ios-v1")] | first |
+            .creator.id == 169835201 and .state == "success" and .description == $expected
+          ' <<<"$statuses" >/dev/null; then
+            echo "Verified full iOS run for $head and tree $tree"
+            echo "verified=true" >> "$GITHUB_OUTPUT"
+          fi
+
+  ios:
+    needs: [changes, ios-result]
+    if: always() && !cancelled() && needs.changes.outputs.ios == 'true' && needs.ios-result.outputs.verified != 'true'
     runs-on: macos-26
     timeout-minutes: 60
     env:
@@ -186,15 +235,19 @@ jobs:
 
   gate:
     if: always()
-    needs: [changes, core, trails, server, android, ios]
+    needs: [changes, core, trails, server, android, ios-result, ios]
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
       - env:
           RESULTS: ${{ needs.changes.result }} ${{ needs.core.result }} ${{ needs.trails.result }} ${{ needs.server.result }} ${{ needs.android.result }}
           IOS: ${{ needs.changes.outputs.ios }} ${{ needs.ios.result }}
+          PRIVATE: ${{ needs.ios-result.result }} ${{ needs.ios-result.outputs.verified }}
         run: |
           echo "$RESULTS, iOS: $IOS"
           [ "$RESULTS" = "success success success success success" ]
-          # Skipping is fine only when nothing for the iPhone changed.
-          [ "$IOS" = "true success" ] || [ "$IOS" = "false skipped" ]
+          case "$IOS" in
+            "true success"|"false skipped") ;;
+            "true skipped") [ "$PRIVATE" = "success true" ] ;;
+            *) exit 1 ;;
+          esac
