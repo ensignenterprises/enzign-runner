@@ -42,8 +42,7 @@ final class GroupTests: XCTestCase {
         app.buttons["Change your name"].tap()
         let field = app.alerts.textFields.firstMatch
         XCTAssertTrue(field.waitForExistence(timeout: 10), "Nobody can change their name")
-        field.tap()
-        field.typeText("lyn")
+        replaceName("Rae", with: "Raelyn", in: field)
         app.alerts.buttons["OK"].tap()
         XCTAssertTrue(app.staticTexts["Raelyn"].waitForExistence(timeout: 10), "The new name doesn't show")
         back(in: app)
@@ -72,19 +71,23 @@ final class GroupTests: XCTestCase {
         XCTAssertEqual(edit.value as? String, "Raelyn")
         edit.tap()
         XCTAssertTrue(field.waitForExistence(timeout: 10))
-        XCTAssertEqual(field.value as? String, "Raelyn")
-        // Put the cursor at the end and avoid accepting a keyboard suggestion with a space.
-        field.coordinate(withNormalizedOffset: CGVector(dx: 0.85, dy: 0.5)).tap()
-        field.typeText("2")
-        XCTAssertEqual(field.value as? String, "Raelyn2")
+        replaceName("Raelyn", with: "Robin", in: field)
         app.alerts.buttons["OK"].tap()
-        XCTAssertTrue(wait(10) { edit.value as? String == "Raelyn2" }, "Settings showed \(edit.value as? String ?? "no name")")
+        XCTAssertTrue(wait(10) { edit.value as? String == "Robin" }, "Settings showed \(edit.value as? String ?? "no name")")
         save("145-settings-name")
         app.swipeDown(velocity: .fast)
         waitUntil("Settings stayed open") { !edit.exists }
         row.tap()
         app.buttons["People"].tap()
-        XCTAssertTrue(app.staticTexts["Raelyn2"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.staticTexts["Robin"].waitForExistence(timeout: 10))
+    }
+
+    @MainActor private func replaceName(_ old: String, with new: String, in field: XCUIElement) {
+        XCTAssertEqual(field.value as? String, old)
+        // The alert can select the whole name or put the cursor at the end.
+        field.coordinate(withNormalizedOffset: CGVector(dx: 0.85, dy: 0.5)).tap()
+        field.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: old.count) + new)
+        XCTAssertEqual(field.value as? String, new)
     }
 
     @MainActor func testWaitsForTheHost() {
