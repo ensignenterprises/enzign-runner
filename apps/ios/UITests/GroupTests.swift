@@ -15,7 +15,10 @@ final class GroupTests: XCTestCase {
         // The host comes in at once, and has what the others did.
         let ranks = app.descendants(matching: .any).matching(identifier: "rank")
         waitUntil("No leaderboard") { ranks.count == 3 }
-        waitUntil("Nothing came from the others") { ranks.element(boundBy: 0).label.contains("Theo") || ranks.element(boundBy: 0).label.contains("Maya") }
+        // The host can be first when distances tie. Check what arrived in Recent directly.
+        let received = app.buttons.matching(identifier: "friend outing").firstMatch
+        XCTAssertTrue(received.waitForExistence(timeout: 10), "Nothing came from the others")
+        XCTAssertTrue(received.label.contains("Theo") || received.label.contains("Maya"), received.label)
         checkWidth(of: ranks.element(boundBy: 0), in: app)
         XCTAssertTrue(app.buttons["news"].label.contains("Sam wants to join"), "The host doesn't see who waits")
         save("140-group")
@@ -39,8 +42,7 @@ final class GroupTests: XCTestCase {
         app.buttons["Change your name"].tap()
         let field = app.alerts.textFields.firstMatch
         XCTAssertTrue(field.waitForExistence(timeout: 10), "Nobody can change their name")
-        field.tap()
-        field.typeText("lyn")
+        replaceName("Rae", with: "Raelyn", in: field)
         app.alerts.buttons["OK"].tap()
         XCTAssertTrue(app.staticTexts["Raelyn"].waitForExistence(timeout: 10), "The new name doesn't show")
         back(in: app)
@@ -62,6 +64,30 @@ final class GroupTests: XCTestCase {
         let row = app.buttons["group"]
         XCTAssertTrue(row.waitForExistence(timeout: 10), "The first page doesn't show the group")
         save("145-running-group")
+
+        app.buttons["Settings"].tap()
+        let edit = app.buttons["Change your name"]
+        XCTAssertTrue(edit.waitForExistence(timeout: 10))
+        XCTAssertEqual(edit.value as? String, "Raelyn")
+        edit.tap()
+        XCTAssertTrue(field.waitForExistence(timeout: 10))
+        replaceName("Raelyn", with: "Robin", in: field)
+        app.alerts.buttons["OK"].tap()
+        XCTAssertTrue(wait(10) { edit.value as? String == "Robin" }, "Settings showed \(edit.value as? String ?? "no name")")
+        save("145-settings-name")
+        app.swipeDown(velocity: .fast)
+        waitUntil("Settings stayed open") { !edit.exists }
+        row.tap()
+        app.buttons["People"].tap()
+        XCTAssertTrue(app.staticTexts["Robin"].waitForExistence(timeout: 10))
+    }
+
+    @MainActor private func replaceName(_ old: String, with new: String, in field: XCUIElement) {
+        XCTAssertEqual(field.value as? String, old)
+        // The alert can select the whole name or put the cursor at the end.
+        field.coordinate(withNormalizedOffset: CGVector(dx: 0.85, dy: 0.5)).tap()
+        field.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: old.count) + new)
+        XCTAssertEqual(field.value as? String, new)
     }
 
     @MainActor func testWaitsForTheHost() {

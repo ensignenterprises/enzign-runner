@@ -49,6 +49,8 @@ import com.ensignenterprises.runner.groups.FriendsRow
 import com.ensignenterprises.runner.groups.GroupRow
 import com.ensignenterprises.runner.groups.JoinRow
 import com.ensignenterprises.runner.groups.LockedRow
+import com.ensignenterprises.runner.groups.YourNameEditor
+import com.ensignenterprises.runner.groups.YourNameRow
 import com.ensignenterprises.runner.ui.Glyph
 import com.ensignenterprises.runner.ui.GoldButton
 import com.ensignenterprises.runner.ui.Warm
@@ -64,6 +66,9 @@ fun HomeScreen(
     onJoin: () -> Unit, onFriends: () -> Unit,
 ) {
     var activity by rememberSaveable { mutableStateOf(Activity.RUN) }
+    var editingName by remember { mutableStateOf(false) }
+    val groupName = groups.commonName
+    if (editingName) YourNameEditor(groupName.orEmpty()) { editingName = false }
     val format = remember { currentFormat() }
     val shown = runs?.filter { it.activity == activity }
     val edges = WindowInsets.safeDrawing.asPaddingValues()
@@ -83,6 +88,7 @@ fun HomeScreen(
                 }
                 // Also with a group already. Someone can be in several, or need a new invite.
                 item(key = "join") { JoinRow(onJoin) }
+                item(key = "name") { YourNameRow(groupName ?: "Varies by group") { editingName = true } }
                 if (groups.friends.isNotEmpty()) item(key = "friends") { FriendsRow(groups.friends, onFriends) }
             } else if (groups.isLocked) {
                 item(key = "locked") { LockedRow() }

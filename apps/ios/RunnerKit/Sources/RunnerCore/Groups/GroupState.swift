@@ -146,6 +146,12 @@ public struct GroupState: Codable, Equatable, Identifiable, Sendable {
 
     /// The owner's name here. A new one shows at once.
     public var myName: String { called ?? member(me)?.name ?? "" }
+    /// Nil if the owner goes by different names. Before joining, suggest the name used for friends.
+    public static func commonName(in groups: [GroupState], fallback: String) -> String? {
+        let names = Set(groups.map(\.myName).filter { !$0.isEmpty })
+        return names.count > 1 ? nil : (names.first ?? fallback)
+    }
+
     /// Goes out with the next look at the group.
     public mutating func call(me name: String) { called = name }
     /// The name that the group doesn't know yet. Only members can say it.

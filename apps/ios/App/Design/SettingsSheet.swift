@@ -11,12 +11,40 @@ struct SettingsButton: View {
     }
 }
 
-/// The color themes. A tap shows the whole app in one.
 struct SettingsSheet: View {
+    @Environment(FriendsModel.self) private var friends
+    @State private var isRenaming = false
+    @State private var isFull = false
+
+    @Environment(GroupsModel.self) private var groups
+
     var body: some View {
+        let current = GroupState.commonName(in: groups.groups, fallback: friends.book.me.name)
+        let name = current ?? "Varies by group"
         ScrollView {
             VStack(alignment: .leading, spacing: 8) {
-                SectionWord(icon: "palette", word: "Theme")
+                SectionWord(icon: "users", word: "Groups")
+                Button { isRenaming = true } label: {
+                    HStack(spacing: 12) {
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text("Your name").font(Theme.serif(.title3))
+                            if !name.isEmpty { Text(name).foregroundStyle(Theme.muted) }
+                        }
+                        Spacer(minLength: 0)
+                        Icon("pencil")
+                    }
+                    .foregroundStyle(Theme.ink)
+                    .padding(.horizontal, 16)
+                    .frame(minHeight: 64)
+                    .overlay { RoundedRectangle(cornerRadius: 12).stroke(Theme.lineStrong) }
+                    .contentShape(.rect)
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Change your name")
+                .accessibilityValue(Text(name))
+                .modifier(YourNameEditor(current: current ?? "", isPresented: $isRenaming, isFull: $isFull))
+                if isFull { Figure(icon: "triangle-alert", label: "Problem", value: "Storage full") }
+                SectionWord(icon: "palette", word: "Theme").padding(.top, 12)
                 ForEach(AppTheme.allCases) { theme in
                     Button { ThemeStore.shared.theme = theme } label: { ThemeRow(theme: theme, isOn: Theme.current == theme) }
                         .buttonStyle(.plain)

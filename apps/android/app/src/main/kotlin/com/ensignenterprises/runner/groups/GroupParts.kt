@@ -187,6 +187,15 @@ fun JoinRow(onClick: () -> Unit) = OpenRow("Join a group", onClick) {
     Glyph(R.drawable.ic_chevron_right, size = 16.dp, color = Warm.muted)
 }
 
+@Composable
+fun YourNameRow(name: String, onClick: () -> Unit) = OpenRow("Your name in groups $name".trimEnd(), onClick) {
+    Glyph(R.drawable.ic_pencil)
+    Column(Modifier.weight(1f).padding(vertical = 8.dp)) {
+        Text("Your name in groups", style = Warm.serif, fontSize = 18.sp)
+        if (name.isNotEmpty()) Text(name, color = Warm.muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    }
+}
+
 /** What friends sent as a file. */
 @Composable
 fun FriendsRow(outings: List<SharedOuting>, onClick: () -> Unit) = OpenRow("Friends", onClick) {
