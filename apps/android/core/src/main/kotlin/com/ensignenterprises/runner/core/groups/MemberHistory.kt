@@ -1,5 +1,6 @@
 package com.ensignenterprises.runner.core.groups
 
+import com.ensignenterprises.runner.core.friends.ShareChoice
 import com.ensignenterprises.runner.core.friends.SharedOuting
 import com.ensignenterprises.runner.core.recording.Activity
 import java.util.UUID
@@ -23,5 +24,7 @@ class MemberHistory(group: GroupState, member: UUID, activity: Activity, mine: C
 
 fun GroupState.outingsBy(person: UUID, mine: Collection<SharedOuting>): List<SharedOuting> {
     if (!isIn || member(person) == null) return emptyList()
-    return (if (person == me) shared(mine) else outings).filter { it.by.id == person }
+    if (person != me) return outings.filter { it.by.id == person }
+    // Recipients can have different permissions. Only numbers are common to everyone who got it.
+    return shared(mine).filter { it.by.id == person }.map { it.showing(ShareChoice()) }
 }

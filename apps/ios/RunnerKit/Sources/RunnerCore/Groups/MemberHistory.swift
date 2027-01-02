@@ -30,6 +30,8 @@ public struct MemberHistory {
 extension GroupState {
     public func outings(by person: UUID, mine: [SharedOuting]) -> [SharedOuting] {
         guard isIn, member(person) != nil else { return [] }
-        return (person == me ? shared(mine) : outings).filter { $0.by.id == person }
+        guard person == me else { return outings.filter { $0.by.id == person } }
+        // Recipients can have different permissions. Only numbers are common to everyone who got it.
+        return shared(mine).filter { $0.by.id == person }.map { $0.showing(ShareChoice()) }
     }
 }

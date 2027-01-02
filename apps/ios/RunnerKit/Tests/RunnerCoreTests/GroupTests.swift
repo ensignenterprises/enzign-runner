@@ -413,7 +413,7 @@ private func cards(_ people: [UUID], key: UInt8 = 1, back: [UUID] = []) -> [(car
         #expect(MemberHistory(state, member: maya, activity: .hike, mine: []).outings.isEmpty)
         #expect(state.outings(by: me, mine: [mine]).isEmpty)
         _ = send(&state, [mine])
-        #expect(state.outings(by: me, mine: [mine]) == [mine])
+        #expect(state.outings(by: me, mine: [mine]) == [mine.showing(ShareChoice())])
     }
 
     @Test func onlySharedOutingsCountForTheOwner() throws {

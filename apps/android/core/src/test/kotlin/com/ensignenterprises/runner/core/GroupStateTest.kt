@@ -372,7 +372,7 @@ class GroupStateTest {
         assertEquals(first.meters, history.longest)
         assertTrue(MemberHistory(state, maya, Activity.HIKE, emptyList()).outings.isEmpty())
         assertTrue(MemberHistory(state, me, Activity.RUN, listOf(mine)).outings.isEmpty())
-        assertEquals(listOf(mine), MemberHistory(state.sending(mine).first, me, Activity.RUN, listOf(mine)).outings)
+        assertEquals(listOf(mine.showing(ShareChoice())), MemberHistory(state.sending(mine).first, me, Activity.RUN, listOf(mine)).outings)
     }
 
     /** The sender chooses the id, so two can have the same. */
