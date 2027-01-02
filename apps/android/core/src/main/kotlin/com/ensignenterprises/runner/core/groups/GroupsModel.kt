@@ -63,6 +63,13 @@ data class GroupsView(
     /** What friends sent as a file, the newest day first. */
     val friends: List<SharedOuting> = emptyList(),
 ) {
+    /** Null for different names. Before joining, suggest the name used for friends. */
+    val commonName: String?
+        get() {
+            val names = groups.map { it.myName }.filter { it.isNotEmpty() }.distinct()
+            return if (names.isEmpty()) name else names.singleOrNull()
+        }
+
     fun group(id: UUID) = groups.firstOrNull { it.id == id }
 
     internal fun showing(book: SentBook) = copy(name = book.name, sent = book.shown, friends = book.friends)

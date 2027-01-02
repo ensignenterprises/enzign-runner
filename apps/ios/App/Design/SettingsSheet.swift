@@ -16,9 +16,11 @@ struct SettingsSheet: View {
     @State private var isRenaming = false
     @State private var isFull = false
 
-    private var name: String { friends.book.me.name }
+    @Environment(GroupsModel.self) private var groups
 
     var body: some View {
+        let current = GroupState.commonName(in: groups.groups, fallback: friends.book.me.name)
+        let name = current ?? "Varies by group"
         ScrollView {
             VStack(alignment: .leading, spacing: 8) {
                 SectionWord(icon: "users", word: "Groups")
@@ -40,7 +42,7 @@ struct SettingsSheet: View {
                 .buttonStyle(.plain)
                 .accessibilityLabel("Change your name")
                 .accessibilityValue(Text(name))
-                .modifier(YourNameEditor(current: name, isPresented: $isRenaming, isFull: $isFull))
+                .modifier(YourNameEditor(current: current ?? "", isPresented: $isRenaming, isFull: $isFull))
                 if isFull { Figure(icon: "triangle-alert", label: "Problem", value: "Storage full") }
                 SectionWord(icon: "palette", word: "Theme").padding(.top, 12)
                 ForEach(AppTheme.allCases) { theme in

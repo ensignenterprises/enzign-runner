@@ -9,6 +9,7 @@ import com.ensignenterprises.runner.core.groups.GroupLink
 import com.ensignenterprises.runner.core.groups.GroupProblem
 import com.ensignenterprises.runner.core.groups.GroupState
 import com.ensignenterprises.runner.core.groups.GroupsModel
+import com.ensignenterprises.runner.core.groups.GroupsView
 import com.ensignenterprises.runner.core.groups.SecretStore
 import com.ensignenterprises.runner.core.recording.Activity
 import com.ensignenterprises.runner.core.recording.RecordingShelf
@@ -206,6 +207,16 @@ private class FakeSecrets : SecretStore {
 }
 
 class GroupsModelTest {
+    @Test
+    fun `the name shortcut shows the group name even after sending as someone else`() {
+        val first = GroupState(UUID.randomUUID(), "", "tc", UUID.randomUUID(), "2027-01-01").copy(called = "Rae")
+        val second = first.copy(id = UUID.randomUUID())
+        val view = GroupsView(name = "Alex")
+        assertEquals("Alex", view.commonName)
+        assertEquals("Rae", view.copy(groups = listOf(first, second)).commonName)
+        assertNull(view.copy(groups = listOf(first, second.copy(called = "Lee"))).commonName)
+    }
+
     @TempDir
     lateinit var folder: File
     private val server = FakeServer()

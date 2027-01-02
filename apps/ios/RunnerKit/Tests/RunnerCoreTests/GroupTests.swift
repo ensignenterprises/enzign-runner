@@ -30,6 +30,16 @@ private func cards(_ people: [UUID], key: UInt8 = 1, back: [UUID] = []) -> [(car
     people.map { (GroupCard(id: $0, name: $0 == maya ? "Maya" : "Theo", box: box(key)), $0 == me, back.contains($0) ? "later" : "first") }
 }
 
+@Test func groupNameInSettings() {
+    var first = group(), second = group()
+    first.call(me: "Rae")
+    second.call(me: "Rae")
+    #expect(GroupState.commonName(in: [], fallback: "Alex") == "Alex")
+    #expect(GroupState.commonName(in: [first, second], fallback: "Alex") == "Rae")
+    second.call(me: "Lee")
+    #expect(GroupState.commonName(in: [first, second], fallback: "Alex") == nil)
+}
+
 @Suite struct GroupFormatTests {
     private struct Example: Decodable {
         struct Join: Decodable { let code: String, tunnel: String, text: String }

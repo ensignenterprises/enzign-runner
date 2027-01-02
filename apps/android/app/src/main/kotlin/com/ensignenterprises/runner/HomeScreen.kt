@@ -67,7 +67,8 @@ fun HomeScreen(
 ) {
     var activity by rememberSaveable { mutableStateOf(Activity.RUN) }
     var editingName by remember { mutableStateOf(false) }
-    if (editingName) YourNameEditor(groups.name) { editingName = false }
+    val groupName = groups.commonName
+    if (editingName) YourNameEditor(groupName.orEmpty()) { editingName = false }
     val format = remember { currentFormat() }
     val shown = runs?.filter { it.activity == activity }
     val edges = WindowInsets.safeDrawing.asPaddingValues()
@@ -87,7 +88,7 @@ fun HomeScreen(
                 }
                 // Also with a group already. Someone can be in several, or need a new invite.
                 item(key = "join") { JoinRow(onJoin) }
-                item(key = "name") { YourNameRow(groups.name) { editingName = true } }
+                item(key = "name") { YourNameRow(groupName ?: "Varies by group") { editingName = true } }
                 if (groups.friends.isNotEmpty()) item(key = "friends") { FriendsRow(groups.friends, onFriends) }
             } else if (groups.isLocked) {
                 item(key = "locked") { LockedRow() }
