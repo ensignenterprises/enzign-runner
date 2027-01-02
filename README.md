@@ -8,7 +8,19 @@ you send it to doesn't need the app.
 
 **Status:** the iPhone app is being tested on TestFlight and isn't in the App Store
 yet. The Android app is in progress, in Google Play's internal testing. It records runs
-and hikes and shares them with a group or a friend. An Apple Watch app is planned. See [the roadmap](docs/roadmap.md).
+and hikes and shares them with a group or a friend. See [the roadmap](docs/roadmap.md).
+
+## Apple Watch
+
+Install Enzign Runner on your paired Watch (watchOS 10 or later). Start a run or
+hike on your iPhone and allow Health access on both devices. The Watch shows
+heart rate and active calories. You can pause, resume or finish from either
+device while connected. Keep your iPhone with you. It records the route and
+saves the workout, even if the Watch is unavailable.
+
+Open a previous Enzign recording after the Watch syncs to Apple Health to check
+for missing readings. Enzign looks for Watch samples during that outing on the
+phone. Sparse readings can leave the average or individual splits blank.
 
 ## Privacy
 

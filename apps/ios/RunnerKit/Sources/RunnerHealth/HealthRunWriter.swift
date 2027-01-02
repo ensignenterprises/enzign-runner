@@ -34,6 +34,7 @@ public struct HealthRunWriter: Sendable {
     public func save(_ recording: RunRecording, id: UUID) async throws {
         let workout: HKWorkout
         if let saved = try await existing(id) { workout = saved } else { workout = try await create(recording, id: id) }
+        WatchHistory.keep(recording, for: workout.uuid)
         guard !recording.route.isEmpty, try await !hasRoute(workout) else { return }
         let route = HKWorkoutRouteBuilder(healthStore: store, device: .local())
         let places = recording.route.map { point in

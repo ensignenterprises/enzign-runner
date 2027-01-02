@@ -48,6 +48,8 @@ final class RecordModel {
     /// The run that was just finished, for the list to open.
     private(set) var finished: UUID?
 
+    private let watch: WatchMirror?
+    private(set) var latestWatch: WatchUpdate?
     private let sensors: any RunSensors
     private let shelf: RecordingShelf
     private let keeper: any RunKeeper
@@ -68,8 +70,9 @@ final class RecordModel {
 
     init(
         sensors: any RunSensors, shelf: RecordingShelf, keeper: any RunKeeper,
-        savedTrails: @escaping @MainActor () -> [SavedTrail]
+        watch: WatchMirror? = nil, savedTrails: @escaping @MainActor () -> [SavedTrail]
     ) {
+        self.watch = watch
         self.savedTrails = savedTrails
         self.sensors = sensors
         self.shelf = shelf
@@ -127,6 +130,8 @@ final class RecordModel {
     func requestAccess() { sensors.requestAccess() }
 
     func close() {
+        watch?.end()
+        latestWatch = nil
         countdown?.cancel()
         sensors.stop()
         (phase, fix, lastUsable, recorder, journal, isSaved) = (.closed, nil, nil, nil, nil, true)
@@ -164,14 +169,36 @@ final class RecordModel {
         recorder = RunRecorder(activity, startedAt: startedAt)
         write(.started(activity, at: startedAt))
         phase = .live
+        watch?.start(self, at: now)
     }
 
     // MARK: During the run
 
-    func pause() { add(.paused(time: seconds)) }
-    func resume() { add(.resumed(time: seconds)) }
+    func pause() {
+        watchPaused(true)
+        watch?.pause()
+    }
+
+    func resume() {
+        watchPaused(false)
+        watch?.resume()
+    }
+
+    func watchPaused(_ paused: Bool) {
+        guard phase == .live, let recorder, (recorder.state == .paused) != paused else { return }
+        add(paused ? .paused(time: seconds) : .resumed(time: seconds))
+    }
+
+    func receive(_ update: WatchUpdate) {
+        guard phase == .live, recorder?.state == .recording,
+              update.date > (latestWatch?.date ?? .distantPast) else { return }
+        latestWatch = update
+        add(.watch(update))
+    }
 
     func finish() {
+        guard phase == .live else { return }
+        watch?.end()
         add(.finished(time: seconds))
         save()
     }
@@ -202,6 +229,7 @@ final class RecordModel {
         correction = recorder.clockCorrection(at: sensors.now)
         for event in recorder.events(resumingAt: now) { add(event) }
         phase = .live
+        watch?.start(self, at: now)
     }
 
     func finishInterrupted() {

@@ -8,6 +8,7 @@ public struct RunRecorder: Sendable {
     public enum Event: Codable, Equatable, Sendable {
         case started(Activity, at: Date)
         case location(RoutePoint)
+        case watch(WatchUpdate)
         /// Meters from the barometer. It counts from zero again each time the
         /// sensor starts, so each start is its own session.
         case height(Double, session: Int, time: Double)
@@ -34,6 +35,7 @@ public struct RunRecorder: Sendable {
     /// The time of the newest event.
     public private(set) var lastTime = 0.0
 
+    public private(set) var watch = WatchReadings()
     private var route: [RoutePoint] = []
     private var pieces: [Measured] = []
     private var pauses: [Span] = []
@@ -67,6 +69,8 @@ public struct RunRecorder: Sendable {
         switch event {
         case .started:
             break
+        case .watch(let update):
+            if state == .recording { watch.receive(update, since: startedAt) }
         case .location(let point):
             // GPS can repeat an old position when it starts.
             guard point.isUsable, point.altitude.isFinite, point.time >= 0, point.time > route.last?.time ?? -1
@@ -94,6 +98,7 @@ public struct RunRecorder: Sendable {
             pauses.append(Span(start: pausedAt, end: lastTime))
             self.pausedAt = nil
             state = .recording
+            watch.resume(at: lastTime)
             // Whatever happened during the pause isn't part of the run.
             (newest, counted, strays) = (nil, nil, [])
         case .finished(let time):
@@ -141,6 +146,7 @@ public struct RunRecorder: Sendable {
             activity: activity, startedAt: startedAt, elapsed: lastTime,
             totalDistance: distance > 0 ? distance : nil,
             route: withBarometer(route), barometerAccuracy: Self.barometerAccuracy, distance: pieces,
+            energy: watch.energy, heartRate: watch.beats,
             pauses: pauses + (pausedAt.map { [Span(start: $0, end: lastTime)] } ?? [])
         )
     }

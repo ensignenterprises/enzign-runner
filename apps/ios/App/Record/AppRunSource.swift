@@ -28,12 +28,20 @@ struct AppRunSource: RunSource {
     }
 
     func recording(of id: UUID) async throws -> RunRecording {
-        if let item = shelf.item(id) { return item.recorder.recording() }
+        if let item = shelf.item(id) {
+            let run = item.recorder.recording()
+            guard let store = health as? HealthRunStore else { return run }
+            return await store.supplement(run, withEnergy: true)
+        }
         return try await health.recording(of: id)
     }
 
     func movement(of id: UUID) async throws -> RunRecording {
-        if let item = shelf.item(id) { return item.recorder.recording() }
+        if let item = shelf.item(id) {
+            let run = item.recorder.recording()
+            guard let store = health as? HealthRunStore else { return run }
+            return await store.supplement(run, withEnergy: false)
+        }
         return try await health.movement(of: id)
     }
 
