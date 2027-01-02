@@ -3,7 +3,9 @@ import Foundation
 public struct WatchReadings: Sendable {
     public private(set) var beats: [HeartRateSample] = []
     public private(set) var energy: [Measured] = []
-    private var previous: (time: Double, amount: Double)?
+    private var intervalStart = 0.0
+    private var total = 0.0
+    private var stream: Date?
 
     public init() {}
 
@@ -17,16 +19,22 @@ public struct WatchReadings: Sendable {
             }
         }
         guard let amount = update.calories, amount.isFinite, amount >= 0 else { return }
-        if let previous {
-            guard time > previous.time, amount >= previous.amount else { return }
-            if amount > previous.amount {
-                energy.append(Measured(start: previous.time, end: time, amount: amount - previous.amount))
-            }
+        if let launch = update.launchedAt, stream != launch {
+            stream = launch
+            total = 0
+            intervalStart = max(intervalStart, launch.timeIntervalSince(start))
         }
-        previous = (time, amount)
+        guard time >= intervalStart, amount >= total else { return }
+        if amount > total, time > intervalStart {
+            energy.append(Measured(start: intervalStart, end: time, amount: amount - total))
+            total = amount
+            intervalStart = time
+        }
     }
 
-    mutating func breakInterval() { previous = nil }
+    // HealthKit's cumulative total survives a pause. Only the time interval
+    // starts over, so the next increment belongs entirely to resumed time.
+    mutating func resume(at time: Double) { intervalStart = time }
 }
 
 extension RunRecording {
@@ -54,5 +62,29 @@ extension RunRecording {
                 energy.append(item)
             }
         }
+    }
+}
+
+extension RunRecording {
+    /// Prefer the source covering more active time, independently for each
+    /// metric. Never add two sources' totals or replace workout-linked data.
+    public mutating func recoverWatchData(live: [HeartRateSample], energy liveEnergy: [Measured],
+                                          pulse: [Measured], calories: [Measured]) {
+        let missingPulse = heartRate.isEmpty, missingEnergy = energy.isEmpty
+        fillMissingWatchData(pulse: pulse, calories: calories)
+        let clock = ActiveClock(elapsed: elapsed, pauses: pauses)
+        func coverage(_ beats: [HeartRateSample]) -> Double {
+            let spans = beats.map { beat in
+                let t = clock.active(beat.time)
+                return Span(start: t - 30, end: t + 30)
+            }
+            return Coverage(spans, until: clock.duration).pieces(from: 0, to: clock.duration)
+                .reduce(0) { $0 + $1.end - $1.start }
+        }
+        func seconds(_ samples: [Measured]) -> Double {
+            samples.reduce(0) { $0 + $1.span.end - $1.span.start }
+        }
+        if missingPulse, !live.isEmpty, coverage(live) >= coverage(heartRate) { heartRate = live }
+        if missingEnergy, !liveEnergy.isEmpty, seconds(liveEnergy) >= seconds(energy) { energy = liveEnergy }
     }
 }

@@ -29,17 +29,19 @@ struct WatchHistory: Codable {
 extension HealthRunStore {
     func supplement(_ run: RunRecording, workout: HKWorkout, withEnergy: Bool) async -> RunRecording {
         guard workout.sourceRevision.source == .default(), workout.recordedID != nil else { return run }
-        var result = run
-        if let history = WatchHistory.read(workout.uuid) {
-            if result.heartRate.isEmpty { result.heartRate = history.beats }
-            if withEnergy, result.energy.isEmpty { result.energy = history.energy }
-        }
-        return await supplement(result, withEnergy: withEnergy)
+        return await recover(run, live: WatchHistory.read(workout.uuid), withEnergy: withEnergy)
     }
 
-    /// Also usable by runs still on the phone's shelf. A failed background
-    /// lookup must never prevent opening a run or require new permissions.
+    /// Runs on the shelf can also have a partial Watch stream.
     public func supplement(_ run: RunRecording, withEnergy: Bool) async -> RunRecording {
+        let live = WatchHistory(beats: run.heartRate, energy: run.energy)
+        var result = run
+        result.heartRate = []
+        if withEnergy { result.energy = [] }
+        return await recover(result, live: live, withEnergy: withEnergy)
+    }
+
+    private func recover(_ run: RunRecording, live: WatchHistory?, withEnergy: Bool) async -> RunRecording {
         var result = run
         let pulse = run.heartRate.isEmpty ? try? await watchSamples(
             .heartRate, unit: .count().unitDivided(by: .minute()), run: run
@@ -47,7 +49,8 @@ extension HealthRunStore {
         let energy = withEnergy && run.energy.isEmpty ? try? await watchSamples(
             .activeEnergyBurned, unit: .kilocalorie(), run: run
         ) : nil
-        result.fillMissingWatchData(pulse: pulse ?? [], calories: energy ?? [])
+        result.recoverWatchData(live: live?.beats ?? [], energy: withEnergy ? live?.energy ?? [] : [],
+                                pulse: pulse ?? [], calories: energy ?? [])
         return result
     }
 

@@ -50,18 +50,22 @@ final class WatchRecorder: NSObject, ObservableObject, WKApplicationDelegate, HK
     private let store = HKHealthStore()
     private var session: HKWorkoutSession?
     private var builder: HKLiveWorkoutBuilder?
-    private var starting = false
+    private var launch: (date: Date, configuration: HKWorkoutConfiguration)?
     private let pulse = HKQuantityType(.heartRate)
     private let energy = HKQuantityType(.activeEnergyBurned)
 
     func handle(_ workoutConfiguration: HKWorkoutConfiguration) {
-        guard !starting, session == nil else { return }
-        starting = true
+        guard session == nil else { return }
+        // Capture the request before the permission sheet. A second launch
+        // while it is open supersedes the first, including its activity type.
+        let pending = launch != nil
+        launch = (.now, workoutConfiguration)
+        if pending { return }
         message = "Connecting to iPhone…"
         Task {
-            defer { starting = false }
             do {
                 try await store.requestAuthorization(toShare: [HKObjectType.workoutType()], read: [pulse, energy])
+                guard let workoutConfiguration = launch?.configuration else { return }
                 let workout = try HKWorkoutSession(healthStore: store, configuration: workoutConfiguration)
                 let live = workout.associatedWorkoutBuilder()
                 session = workout
@@ -92,6 +96,7 @@ final class WatchRecorder: NSObject, ObservableObject, WKApplicationDelegate, HK
     private func clear(_ status: String) {
         let workout = session
         session = nil
+        launch = nil
         // The iPhone already journals the stream, distance and route. Finishing
         // this builder too would put a second workout in Apple Health.
         builder?.discardWorkout()
@@ -107,7 +112,7 @@ final class WatchRecorder: NSObject, ObservableObject, WKApplicationDelegate, HK
         guard active, !paused, let session, let builder else { return }
         let heart = builder.statistics(for: pulse)
         let value = WatchUpdate(
-            date: .now,
+            launchedAt: launch?.date, date: .now,
             pulseDate: heart?.mostRecentQuantityDateInterval()?.end,
             bpm: heart?.mostRecentQuantity()?.doubleValue(for: .count().unitDivided(by: .minute())),
             calories: builder.statistics(for: energy)?.sumQuantity()?.doubleValue(for: .kilocalorie())

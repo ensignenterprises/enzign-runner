@@ -29,7 +29,11 @@ struct EnzignRunnerApp: App {
             _forecasts = State(initialValue: .forSamples())
             _friends = State(initialValue: .forSamples(hasAny: arguments.contains("-sample-friends")))
             _groups = State(initialValue: .forSamples())
-            _record = State(initialValue: RecordModel(sensors: sensors, shelf: shelf, keeper: SampleKeeper(), savedTrails: { trails.saved }))
+            let recorder = RecordModel(sensors: sensors, shelf: shelf, keeper: SampleKeeper(), savedTrails: { trails.saved })
+            if arguments.contains("-sample-watch") {
+                sensors.onWatch = { [weak recorder] in recorder?.receive($0) }
+            }
+            _record = State(initialValue: recorder)
             return
         }
         #endif

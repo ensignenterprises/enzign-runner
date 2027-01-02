@@ -90,7 +90,6 @@ public struct RunRecorder: Sendable {
             lastTime = max(lastTime, time)
             countRest()
             climbs?.stop()
-            watch.breakInterval()
             state = .paused
             pausedAt = lastTime
         case .resumed(let time):
@@ -99,6 +98,7 @@ public struct RunRecorder: Sendable {
             pauses.append(Span(start: pausedAt, end: lastTime))
             self.pausedAt = nil
             state = .recording
+            watch.resume(at: lastTime)
             // Whatever happened during the pause isn't part of the run.
             (newest, counted, strays) = (nil, nil, [])
         case .finished(let time):

@@ -38,6 +38,22 @@ struct WatchReadingsTests {
         let data = try JSONEncoder().encode(events)
         let recorder = try #require(RunRecorder(JSONDecoder().decode([RunRecorder.Event].self, from: data)))
         #expect(recorder.recording().heartRate.map(\.time) == [0, 10, 26, 36])
-        #expect(recorder.recording().energy.map(\.amount) == [2, 2])
+        #expect(recorder.recording().energy.map(\.amount) == [2, 2, 2])
+        #expect(recorder.recording().energy[1].span == Span(start: 25, end: 26))
+    }
+
+    @Test func firstIncrementAndLateHealthSync() {
+        let start = Date.now
+        var recorder = RunRecorder(.run, startedAt: start)
+        recorder.apply(.watch(WatchUpdate(date: start + 10, pulseDate: start + 5, bpm: 125, calories: 3)))
+        let live = recorder.recording()
+        #expect(live.energy == [Measured(start: 0, end: 10, amount: 3)])
+        var run = RunRecording(startedAt: start, elapsed: 120)
+        let full = Measured(start: 0, end: 120, amount: 20)
+        run.recoverWatchData(live: live.heartRate, energy: live.energy,
+                             pulse: [Measured(start: 30, end: 30, amount: 120), Measured(start: 90, end: 90, amount: 140)],
+                             calories: [full])
+        #expect(run.energy == [full])
+        #expect(run.heartRate.count == 2)
     }
 }

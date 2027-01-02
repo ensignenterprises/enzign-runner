@@ -88,10 +88,10 @@ jobs:
           export_app export
           unzip -q out/ios/export/*.ipa -d out/ios/ipa
           codesign -d --entitlements - --xml out/ios/ipa/Payload/EnzignRunner.app 2>/dev/null \
-            | plutil -extract 'com\.apple\.developer\.healthkit' raw - | grep -q true \
+            | plutil -extract 'com\.apple\.developer\.healthkit' raw - | grep -x true >/dev/null \
             || { echo "::error::The signed app has no Apple Health permission. Turn on HealthKit for com.ensignenterprises.runner in the Apple Developer portal."; exit 1; }
           codesign -d --entitlements - --xml out/ios/ipa/Payload/EnzignRunner.app/Watch/RunnerWatch.app 2>/dev/null \
-            | plutil -extract 'com\.apple\.developer\.healthkit' raw - | grep -q true \
+            | plutil -extract 'com\.apple\.developer\.healthkit' raw - | grep -x true >/dev/null \
             || { echo "::error::The signed Watch app has no Apple Health permission. Turn on HealthKit for com.ensignenterprises.runner.watchkitapp in the Apple Developer portal."; exit 1; }
           export_app upload
           echo "Uploaded build $GITHUB_RUN_NUMBER. It appears in TestFlight after Apple processes it."

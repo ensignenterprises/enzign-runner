@@ -10,6 +10,7 @@ final class SampleSensors: RunSensors {
     private(set) var now = Date.now
     var onAccess: (() -> Void)?
     var onFix: ((Fix) -> Void)?
+    var onWatch: ((WatchUpdate) -> Void)?
     var onHeight: ((Double) -> Void)?
     private var ticking: Task<Void, Never>?
     private var ran = 0.0
@@ -43,6 +44,7 @@ final class SampleSensors: RunSensors {
             altitude: 35 + height, accuracy: 5, altitudeAccuracy: 4
         ))
         onHeight?(height)
+        onWatch?(WatchUpdate(date: now, pulseDate: now, bpm: 143, calories: ran / 15))
     }
 }
 

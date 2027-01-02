@@ -7,8 +7,10 @@ final class RecordTests: XCTestCase {
     }
 
     @MainActor func testRecordsARun() {
-        let app = launch(["-sample-runs"])
+        let app = launch(["-sample-runs", "-sample-watch"])
         startRun(in: app)
+        XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "label == %@", "Heart rate: 143 bpm")).firstMatch.exists)
+        XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH %@", "Active calories: ")).firstMatch.exists)
         saveMap("20-live")
 
         app.buttons["Lock touch"].tap()

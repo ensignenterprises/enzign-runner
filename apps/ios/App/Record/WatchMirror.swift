@@ -8,6 +8,7 @@ import RunnerCore
 final class WatchMirror: NSObject, HKWorkoutSessionDelegate {
     private let store = HKHealthStore()
     private var session: HKWorkoutSession?
+    private var pending: HKWorkoutSession?
     private weak var model: RecordModel?
     private var startedAt: Date?
 
@@ -28,14 +29,15 @@ final class WatchMirror: NSObject, HKWorkoutSessionDelegate {
     }
 
     private func connect(_ incoming: HKWorkoutSession) {
-        guard let model, model.phase == .live, let startedAt,
-              incoming.startDate.map({ $0 >= startedAt - 2 }) ?? true else {
+        guard let model, model.phase == .live, session == nil,
+              incoming.workoutConfiguration.activityType == (model.activity == .hike ? .hiking : .running) else {
             incoming.end()
             return
         }
-        session = incoming
+        // Wait for the launch time captured before Watch authorization.
+        // A session's own start date can be minutes later.
+        pending = incoming
         incoming.delegate = self
-        if model.recorder?.state == .paused { incoming.pause() }
     }
 
     func pause() { session?.pause() }
@@ -44,6 +46,8 @@ final class WatchMirror: NSObject, HKWorkoutSessionDelegate {
     func end() {
         model = nil
         startedAt = nil
+        pending?.end()
+        pending = nil
         session?.end()
         session = nil
     }
@@ -70,11 +74,19 @@ final class WatchMirror: NSObject, HKWorkoutSessionDelegate {
 
     nonisolated func workoutSession(_ workoutSession: HKWorkoutSession, didReceiveDataFromRemoteWorkoutSession data: [Data]) {
         Task { @MainActor in
-            guard session === workoutSession else { return }
             for packet in data {
-                if let update = try? JSONDecoder().decode(WatchUpdate.self, from: packet) {
-                    model?.receive(update)
+                guard let update = try? JSONDecoder().decode(WatchUpdate.self, from: packet) else { continue }
+                if pending === workoutSession {
+                    pending = nil
+                    guard let startedAt, let launch = update.launchedAt, launch >= startedAt else {
+                        workoutSession.end()
+                        return
+                    }
+                    session = workoutSession
+                    if model?.recorder?.state == .paused { workoutSession.pause() }
                 }
+                guard session === workoutSession else { return }
+                model?.receive(update)
             }
         }
     }
