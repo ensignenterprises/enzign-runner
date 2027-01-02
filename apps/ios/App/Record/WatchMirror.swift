@@ -75,18 +75,24 @@ final class WatchMirror: NSObject, HKWorkoutSessionDelegate {
     nonisolated func workoutSession(_ workoutSession: HKWorkoutSession, didReceiveDataFromRemoteWorkoutSession data: [Data]) {
         Task { @MainActor in
             for packet in data {
-                guard let update = try? JSONDecoder().decode(WatchUpdate.self, from: packet) else { continue }
-                if pending === workoutSession {
-                    pending = nil
-                    guard let startedAt, let launch = update.launchedAt, launch >= startedAt else {
-                        workoutSession.end()
-                        return
+                if let launch = try? JSONDecoder().decode(Date.self, from: packet) {
+                    if pending === workoutSession {
+                        pending = nil
+                        guard let startedAt, launch >= startedAt else {
+                            workoutSession.end()
+                            return
+                        }
+                        session = workoutSession
+                        if workoutSession.state == .paused { model?.watchPaused(true) }
+                        else if model?.recorder?.state == .paused { workoutSession.pause() }
                     }
-                    session = workoutSession
-                    if model?.recorder?.state == .paused { workoutSession.pause() }
+                    // Echo every retry in case the acknowledgement was lost.
+                    if session === workoutSession {
+                        workoutSession.sendToRemoteWorkoutSession(data: packet) { _, _ in }
+                    }
+                } else if session === workoutSession, let update = try? JSONDecoder().decode(WatchUpdate.self, from: packet) {
+                    model?.receive(update)
                 }
-                guard session === workoutSession else { return }
-                model?.receive(update)
             }
         }
     }

@@ -79,8 +79,16 @@ final class WatchRecorder: NSObject, ObservableObject, WKApplicationDelegate, HK
                 guard session === workout else { return }
                 try await workout.startMirroringToCompanionDevice()
                 guard session === workout else { return }
-                active = true
-                publish()
+                // A mirror can start before the phone installs its delegate.
+                // Retry independently of sensor delivery, even while paused.
+                guard let date = launch?.date else { return }
+                let hello = try JSONEncoder().encode(date)
+                for _ in 0..<15 {
+                    guard session === workout, !active else { return }
+                    workout.sendToRemoteWorkoutSession(data: hello) { _, _ in }
+                    try await Task.sleep(for: .seconds(2))
+                }
+                if session === workout, !active { clear("Couldn’t connect. Continue on iPhone.") }
             } catch {
                 clear("Watch unavailable. Check Health access and continue on iPhone.")
             }
@@ -127,6 +135,16 @@ final class WatchRecorder: NSObject, ObservableObject, WKApplicationDelegate, HK
     nonisolated func workoutBuilder(_ workoutBuilder: HKLiveWorkoutBuilder, didCollectDataOf types: Set<HKSampleType>) {
         Task { @MainActor in
             if builder === workoutBuilder { publish() }
+        }
+    }
+
+    nonisolated func workoutSession(_ workoutSession: HKWorkoutSession, didReceiveDataFromRemoteWorkoutSession data: [Data]) {
+        Task { @MainActor in
+            guard session === workoutSession, !active, let date = launch?.date,
+                  data.contains(where: { (try? JSONDecoder().decode(Date.self, from: $0)) == date }) else { return }
+            paused = workoutSession.state == .paused
+            active = true
+            publish()
         }
     }
 
