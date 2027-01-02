@@ -15,7 +15,10 @@ final class GroupTests: XCTestCase {
         // The host comes in at once, and has what the others did.
         let ranks = app.descendants(matching: .any).matching(identifier: "rank")
         waitUntil("No leaderboard") { ranks.count == 3 }
-        waitUntil("Nothing came from the others") { ranks.element(boundBy: 0).label.contains("Theo") || ranks.element(boundBy: 0).label.contains("Maya") }
+        // The host can be first when distances tie. Check what arrived in Recent directly.
+        let received = app.buttons.matching(identifier: "friend outing").firstMatch
+        XCTAssertTrue(received.waitForExistence(timeout: 10), "Nothing came from the others")
+        XCTAssertTrue(received.label.contains("Theo") || received.label.contains("Maya"), received.label)
         checkWidth(of: ranks.element(boundBy: 0), in: app)
         XCTAssertTrue(app.buttons["news"].label.contains("Sam wants to join"), "The host doesn't see who waits")
         save("140-group")
