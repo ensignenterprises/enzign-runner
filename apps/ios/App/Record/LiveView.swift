@@ -90,6 +90,11 @@ struct LiveView: View {
             LazyVGrid(columns: [GridItem(.flexible(), alignment: .leading), GridItem(.flexible(), alignment: .leading)], spacing: 12) {
                 Figure(icon: "clock", label: "Time", value: format.duration(time))
                 Figure(icon: "gauge", label: "Pace now", value: model.speed.flatMap(format.pace) ?? "–")
+                if let watch = model.latestWatch {
+                    let fresh = Date.now.timeIntervalSince(watch.pulseDate ?? .distantPast) < 30
+                    Figure(icon: "heart-pulse", label: "Heart rate", value: fresh ? watch.bpm.map(format.heartRate) ?? "–" : "–")
+                    Figure(icon: "flame", label: "Active calories", value: watch.calories.map(format.energy) ?? "–")
+                }
                 if let climb = model.recorder?.climb {
                     Figure(icon: "trending-up", label: "Climbed", value: format.height(climb))
                 }

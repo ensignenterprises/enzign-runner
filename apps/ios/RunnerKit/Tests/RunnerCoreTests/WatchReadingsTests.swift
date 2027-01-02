@@ -1,0 +1,43 @@
+import Foundation
+import Testing
+@testable import RunnerCore
+
+struct WatchReadingsTests {
+    @Test func oldRunsRespectPausesAndCoverage() {
+        var run = RunRecording(startedAt: .now, elapsed: 600, pauses: [Span(start: 120, end: 180)])
+        let beat = Measured(start: 30, end: 30, amount: 132)
+        let energy = Measured(start: 0, end: 90, amount: 10)
+        run.fillMissingWatchData(
+            pulse: [beat, beat, Measured(start: 150, end: 150, amount: 180)],
+            calories: [energy, energy, Measured(start: 60, end: 100, amount: 5),
+                       Measured(start: 100, end: 190, amount: 12), Measured(start: 590, end: 610, amount: 3)]
+        )
+        #expect(run.heartRate == [HeartRateSample(time: 30, bpm: 132)])
+        #expect(run.energy == [energy])
+        #expect(RunAnalysis(run).total.energy == nil)
+        #expect(RunAnalysis(run).total.averageHeartRate == nil)
+    }
+
+    @Test func fillsOnlyMissingMetrics() {
+        var run = RunRecording(startedAt: .now, elapsed: 60, heartRate: [HeartRateSample(time: 30, bpm: 120)])
+        let energy = Measured(start: 0, end: 60, amount: 8)
+        run.fillMissingWatchData(pulse: [Measured(start: 30, end: 30, amount: 150)], calories: [energy])
+        #expect(run.heartRate.first?.bpm == 120)
+        #expect(RunAnalysis(run).total.energy == 8)
+    }
+
+    @Test func journalReplaysCumulativeUpdatesOnlyOnce() throws {
+        let start = Date.now
+        func update(_ time: Double, _ amount: Double) -> RunRecorder.Event {
+            .watch(WatchUpdate(date: start + time, pulseDate: start + time, bpm: 145, calories: amount))
+        }
+        let events: [RunRecorder.Event] = [
+            .started(.run, at: start), update(0, 0), update(10, 2), update(10, 2), update(5, 1),
+            .paused(time: 11), update(15, 3), .resumed(time: 25), update(26, 4), update(36, 6), .finished(time: 40)
+        ]
+        let data = try JSONEncoder().encode(events)
+        let recorder = try #require(RunRecorder(JSONDecoder().decode([RunRecorder.Event].self, from: data)))
+        #expect(recorder.recording().heartRate.map(\.time) == [0, 10, 26, 36])
+        #expect(recorder.recording().energy.map(\.amount) == [2, 2])
+    }
+}

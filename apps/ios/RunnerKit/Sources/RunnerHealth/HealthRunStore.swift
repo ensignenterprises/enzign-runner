@@ -10,7 +10,7 @@ public struct HealthRunStore: Sendable {
         case runNotFound
     }
 
-    private let store = HKHealthStore()
+    let store = HKHealthStore()
 
     public init() {}
 
@@ -75,7 +75,7 @@ public struct HealthRunStore: Sendable {
         async let distance = amounts(.distanceWalkingRunning, in: .meter(), during: workout)
         async let energy = amounts(.activeEnergyBurned, in: .kilocalorie(), during: workout)
         async let heartRate = heartRate(during: workout)
-        return try await RunRecording(
+        let run = try await RunRecording(
             activity: workout.activity,
             isIndoor: workout.isIndoor,
             startedAt: workout.startDate,
@@ -86,6 +86,7 @@ public struct HealthRunStore: Sendable {
             pauses: workout.pauses,
             weather: workout.weather
         )
+        return await supplement(run, workout: workout, withEnergy: true)
     }
 
     /// Without calories, which take long to load and which the run index has no
@@ -95,7 +96,7 @@ public struct HealthRunStore: Sendable {
         async let route = route(of: workout)
         async let distance = amounts(.distanceWalkingRunning, in: .meter(), during: workout)
         async let heartRate = heartRate(during: workout)
-        return try await RunRecording(
+        let run = try await RunRecording(
             activity: workout.activity,
             isIndoor: workout.isIndoor,
             startedAt: workout.startDate,
@@ -103,6 +104,7 @@ public struct HealthRunStore: Sendable {
             totalDistance: workout.runningDistance,
             route: route, barometerAccuracy: workout.barometerAccuracy, distance: distance, heartRate: heartRate, pauses: workout.pauses
         )
+        return await supplement(run, workout: workout, withEnergy: false)
     }
 
     /// Whether Health can't be read at all right now, such as on a locked

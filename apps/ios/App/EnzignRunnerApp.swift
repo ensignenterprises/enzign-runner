@@ -43,7 +43,7 @@ struct EnzignRunnerApp: App {
         _friends = State(initialValue: .onThisPhone())
         _groups = State(initialValue: .onThisPhone())
         _record = State(initialValue: RecordModel(
-            sensors: PhoneSensors(), shelf: shelf, keeper: HealthRunWriter(), savedTrails: { trails.saved }
+            sensors: PhoneSensors(), shelf: shelf, keeper: HealthRunWriter(), watch: WatchMirror(), savedTrails: { trails.saved }
         ))
     }
 

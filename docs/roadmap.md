@@ -40,6 +40,7 @@
 
 ## 4. Apple Watch
 
+- [x] Start from iPhone, show live heart rate and active calories, and control the workout on either device
 - [ ] Record a run or hike, with live pace, heart rate and grade
 - [ ] Follow a trail from the wrist
 

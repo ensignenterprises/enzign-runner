@@ -52,6 +52,9 @@ jobs:
           # from here. Without this the app can't ask for Apple Health.
           codesign --force --sign - --generate-entitlement-der \
             --entitlements apps/ios/App/Resources/EnzignRunner.entitlements \
+            "$ARCHIVE/Products/Applications/EnzignRunner.app/Watch/RunnerWatch.app"
+          codesign --force --sign - --generate-entitlement-der \
+            --entitlements apps/ios/App/Resources/EnzignRunner.entitlements \
             "$ARCHIVE/Products/Applications/EnzignRunner.app"
 
       - name: Sign, check and upload to TestFlight
@@ -87,6 +90,9 @@ jobs:
           codesign -d --entitlements - --xml out/ios/ipa/Payload/EnzignRunner.app 2>/dev/null \
             | plutil -extract 'com\.apple\.developer\.healthkit' raw - | grep -q true \
             || { echo "::error::The signed app has no Apple Health permission. Turn on HealthKit for com.ensignenterprises.runner in the Apple Developer portal."; exit 1; }
+          codesign -d --entitlements - --xml out/ios/ipa/Payload/EnzignRunner.app/Watch/RunnerWatch.app 2>/dev/null \
+            | plutil -extract 'com\.apple\.developer\.healthkit' raw - | grep -q true \
+            || { echo "::error::The signed Watch app has no Apple Health permission. Turn on HealthKit for com.ensignenterprises.runner.watchkitapp in the Apple Developer portal."; exit 1; }
           export_app upload
           echo "Uploaded build $GITHUB_RUN_NUMBER. It appears in TestFlight after Apple processes it."
 
