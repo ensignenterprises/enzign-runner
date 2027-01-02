@@ -73,6 +73,11 @@ change to the analysis goes in both apps, or `testdata` fails.
 `./gradlew :app:lintRelease :app:assemblePreview` checks the Android app and builds one
 to test on a phone, signed with this computer's debug key. Both need Go 1.27 and the NDK.
 
+For trusted changes follow the fleet skill before pushing. A full private Mac
+run can replace the hosted iPhone job when the owner's commit status matches
+the exact tree. Inspect the private screenshots during that run. Without a
+verified result, including for outside contributions, use the hosted job.
+
 CI skips the iPhone job when only files listed in the `changes` job of `ci.yml`
 changed. Add a path there only if the iPhone app can't use it.
 
