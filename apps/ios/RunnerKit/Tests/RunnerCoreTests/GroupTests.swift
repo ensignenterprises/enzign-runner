@@ -398,6 +398,24 @@ private func cards(_ people: [UUID], key: UInt8 = 1, back: [UUID] = []) -> [(car
         #expect(state.tasks(.init([run], starts: [run.id: start])).isEmpty && state.tasks(.init([run], starts: [run.id: joined])).count == 1)
     }
 
+    @Test func memberHistoryUsesOnlyThisGroupsSharedActivity() throws {
+        var state = group()
+        let first = try outing(by: maya), last = try outing(by: maya, daysAfter: 3)
+        let other = try outing(by: theo, id: first.id), mine = try outing(by: me)
+        #expect(read(&state, 1, first, id: first.id) == .read)
+        #expect(read(&state, 2, other, id: other.id, from: theo) == .read)
+        #expect(read(&state, 3, last, id: last.id) == .read)
+        let history = MemberHistory(state, member: maya, activity: .run, mine: [mine])
+        #expect(history.outings.map(\.key) == [last.key, first.key])
+        #expect(history.days == 2)
+        #expect(history.seconds == first.seconds + last.seconds)
+        #expect(history.longest == first.meters)
+        #expect(MemberHistory(state, member: maya, activity: .hike, mine: []).outings.isEmpty)
+        #expect(state.outings(by: me, mine: [mine]).isEmpty)
+        _ = send(&state, [mine])
+        #expect(state.outings(by: me, mine: [mine]) == [mine.showing(ShareChoice())])
+    }
+
     @Test func onlySharedOutingsCountForTheOwner() throws {
         var state = group()
         let run = try outing(by: me), other = try outing(by: me)

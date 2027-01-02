@@ -166,10 +166,13 @@ struct GroupView: View {
         return VStack(spacing: 0) {
             ForEach(board.places) { place in
                 let isMe = place.id == group.me, value = kind == .distance ? format.total(place.amount) : format.height(place.amount)
-                RankRow(
-                    rank: place.rank, name: isMe ? "You" : group.member(place.id)?.name ?? "", isMe: isMe, value: value, spoken: value,
-                    share: place.share
-                )
+                NavigationLink(value: Page.groupMember(id, place.id, activity)) {
+                    RankRow(
+                        rank: place.rank, name: isMe ? "You" : group.member(place.id)?.name ?? "", isMe: isMe, value: value, spoken: value,
+                        share: place.share
+                    )
+                }
+                .buttonStyle(.plain)
             }
         }
     }

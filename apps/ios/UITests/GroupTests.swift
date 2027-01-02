@@ -22,6 +22,17 @@ final class GroupTests: XCTestCase {
         checkWidth(of: ranks.element(boundBy: 0), in: app)
         XCTAssertTrue(app.buttons["news"].label.contains("Sam wants to join"), "The host doesn't see who waits")
         save("140-group")
+        ranks.matching(NSPredicate(format: "label CONTAINS %@", "Maya")).firstMatch.tap()
+        let run = app.buttons.matching(identifier: "friend outing").matching(NSPredicate(format: "label CONTAINS %@", "Maya")).firstMatch
+        XCTAssertTrue(run.waitForExistence(timeout: 10))
+        XCTAssertTrue(app.staticTexts["Longest run"].exists)
+        save("150-group-member")
+        if !run.isHittable { app.swipeUp() }
+        run.tap()
+        waitUntil("Run did not open") { !run.exists }
+        back(in: app)
+        XCTAssertTrue(run.waitForExistence(timeout: 10))
+        back(in: app)
         app.buttons["Hikes"].tap()
         app.buttons["Climb"].tap()
         save("141-group-hikes")

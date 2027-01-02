@@ -69,7 +69,7 @@ import java.util.UUID
 @Composable
 fun GroupScreen(
     id: UUID, first: Activity, groups: GroupsModel, view: GroupsView, onBack: () -> Unit, onPeople: () -> Unit, onShare: () -> Unit,
-    onOpen: (SharedOuting) -> Unit,
+    onMember: (UUID, Activity) -> Unit, onOpen: (SharedOuting) -> Unit,
 ) {
     val group = view.group(id)
     val isIn = group?.isIn == true
@@ -93,7 +93,7 @@ fun GroupScreen(
         when {
             group == null -> if (view.isLoaded) Problem(R.drawable.ic_users, "Not there anymore")
             !isIn -> Problem(R.drawable.ic_hourglass, view.problems[id]?.text ?: "Waiting for the host")
-            else -> Page(group, first, groups, view, onPeople, onOpen)
+            else -> Page(group, first, groups, view, onPeople, onMember, onOpen)
         }
     }
 }
@@ -101,7 +101,8 @@ fun GroupScreen(
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun Page(
-    group: GroupState, first: Activity, groups: GroupsModel, view: GroupsView, onPeople: () -> Unit, onOpen: (SharedOuting) -> Unit,
+    group: GroupState, first: Activity, groups: GroupsModel, view: GroupsView, onPeople: () -> Unit,
+    onMember: (UUID, Activity) -> Unit, onOpen: (SharedOuting) -> Unit,
 ) {
     val format = remember { currentFormat() }
     val scope = rememberCoroutineScope()
@@ -142,7 +143,7 @@ private fun Page(
             items(places, key = { "place ${it.id}" }) { place ->
                 val isMe = place.id == group.me
                 val amount = if (kind == Leaderboard.Kind.DISTANCE) format.total(place.amount) else format.height(place.amount)
-                RankRow(place, group.member(place.id)?.name.orEmpty(), isMe, amount)
+                RankRow(place, group.member(place.id)?.name.orEmpty(), isMe, amount) { onMember(place.id, activity) }
             }
             item { SectionWord(R.drawable.ic_history, "Recent", Modifier.padding(top = 12.dp)) }
             if (recent.isEmpty()) {
@@ -183,10 +184,11 @@ private fun News(group: GroupState, view: GroupsView, onPeople: () -> Unit) {
 }
 
 @Composable
-private fun RankRow(place: Leaderboard.Place, called: String, isMe: Boolean, amount: String) {
+private fun RankRow(place: Leaderboard.Place, called: String, isMe: Boolean, amount: String, onClick: () -> Unit) {
     val name = if (isMe) "You" else called
     Row(
         Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(if (isMe) Warm.surface else Color.Transparent)
+            .clickable(role = Role.Button, onClick = onClick)
             .clearAndSetSemantics { contentDescription = "${place.rank}, $name, $amount" }.padding(horizontal = 8.dp, vertical = 10.dp),
         Arrangement.spacedBy(12.dp), Alignment.CenterVertically,
     ) {

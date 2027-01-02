@@ -18,6 +18,7 @@ import com.ensignenterprises.runner.core.groups.GroupState
 import com.ensignenterprises.runner.core.groups.GroupState.Choice
 import com.ensignenterprises.runner.core.groups.GroupState.Mine
 import com.ensignenterprises.runner.core.groups.GroupState.Reading
+import com.ensignenterprises.runner.core.groups.MemberHistory
 import com.ensignenterprises.runner.core.groups.Leaderboard
 import com.ensignenterprises.runner.core.groups.SignedCard
 import com.ensignenterprises.runner.core.recording.Activity
@@ -355,6 +356,23 @@ class GroupStateTest {
         val state = group().reads(1, run, run.id).first.listed(me, theo)
         assertTrue(state.outings.isEmpty())
         assertEquals(listOf(run.id), state.listed(me, maya, theo).outings.map { it.id })
+    }
+
+    @Test
+    fun `member history uses only this groups shared activity`() {
+        val first = outing(maya)
+        val last = outing(maya, daysAfter = 3)
+        val other = outing(theo, id = first.id)
+        val mine = outing(me)
+        val state = group().reads(1, first, first.id).first.reads(2, other, other.id, from = theo).first.reads(3, last, last.id).first
+        val history = MemberHistory(state, maya, Activity.RUN, listOf(mine))
+        assertEquals(listOf(last.key, first.key), history.outings.map { it.key })
+        assertEquals(2, history.days)
+        assertEquals(first.seconds + last.seconds, history.seconds)
+        assertEquals(first.meters, history.longest)
+        assertTrue(MemberHistory(state, maya, Activity.HIKE, emptyList()).outings.isEmpty())
+        assertTrue(MemberHistory(state, me, Activity.RUN, listOf(mine)).outings.isEmpty())
+        assertEquals(listOf(mine.showing(ShareChoice())), MemberHistory(state.sending(mine).first, me, Activity.RUN, listOf(mine)).outings)
     }
 
     /** The sender chooses the id, so two can have the same. */
