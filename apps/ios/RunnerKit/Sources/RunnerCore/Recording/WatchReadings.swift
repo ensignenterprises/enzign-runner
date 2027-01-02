@@ -66,25 +66,28 @@ extension RunRecording {
 }
 
 extension RunRecording {
-    /// Prefer the source covering more active time, independently for each
-    /// metric. Never add two sources' totals or replace workout-linked data.
+    /// Keep workout-linked data. When live and synced readings cover different
+    /// parts of an outing, use both without adding overlapping energy twice.
     public mutating func recoverWatchData(live: [HeartRateSample], energy liveEnergy: [Measured],
                                           pulse: [Measured], calories: [Measured]) {
         let missingPulse = heartRate.isEmpty, missingEnergy = energy.isEmpty
         fillMissingWatchData(pulse: pulse, calories: calories)
-        let clock = ActiveClock(elapsed: elapsed, pauses: pauses)
-        func coverage(_ beats: [HeartRateSample]) -> Double {
-            let spans = beats.map { beat in
-                let t = clock.active(beat.time)
-                return Span(start: t - 30, end: t + 30)
-            }
-            return Coverage(spans, until: clock.duration).pieces(from: 0, to: clock.duration)
-                .reduce(0) { $0 + $1.end - $1.start }
+        if missingPulse, !live.isEmpty {
+            var seen = Set<Double>()
+            heartRate = (live + heartRate).filter { seen.insert($0.time).inserted }.sorted { $0.time < $1.time }
         }
+        guard missingEnergy, !liveEnergy.isEmpty else { return }
         func seconds(_ samples: [Measured]) -> Double {
             samples.reduce(0) { $0 + $1.span.end - $1.span.start }
         }
-        if missingPulse, !live.isEmpty, coverage(live) >= coverage(heartRate) { heartRate = live }
-        if missingEnergy, !liveEnergy.isEmpty, seconds(liveEnergy) >= seconds(energy) { energy = liveEnergy }
+        // Both series are chronological and internally disjoint. Start with
+        // the fuller one and take only whole intervals in its gaps.
+        let (primary, extra) = seconds(liveEnergy) >= seconds(energy) ? (liveEnergy, energy) : (energy, liveEnergy)
+        var next = 0
+        let gaps = extra.filter { item in
+            while next < primary.count, primary[next].span.end <= item.span.start { next += 1 }
+            return next == primary.count || primary[next].span.start >= item.span.end
+        }
+        energy = (primary + gaps).sorted { $0.span.start < $1.span.start }
     }
 }

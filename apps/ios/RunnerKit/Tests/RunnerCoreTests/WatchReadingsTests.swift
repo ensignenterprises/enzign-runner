@@ -54,6 +54,25 @@ struct WatchReadingsTests {
                              pulse: [Measured(start: 30, end: 30, amount: 120), Measured(start: 90, end: 90, amount: 140)],
                              calories: [full])
         #expect(run.energy == [full])
-        #expect(run.heartRate.count == 2)
+        #expect(run.heartRate.map(\.time) == [5, 30, 90])
+    }
+
+    @Test func complementaryStreamsFillGapsWithoutCountingTheSameCaloriesTwice() {
+        var run = RunRecording(startedAt: .now, elapsed: 120)
+        let first = Measured(start: 0, end: 60, amount: 8)
+        let second = Measured(start: 60, end: 120, amount: 12)
+        run.recoverWatchData(
+            live: [HeartRateSample(time: 30, bpm: 125)], energy: [first],
+            pulse: [Measured(start: 30, end: 30, amount: 125), Measured(start: 90, end: 90, amount: 140)],
+            calories: [second]
+        )
+        #expect(run.heartRate.map(\.time) == [30, 90])
+        #expect(run.energy == [first, second])
+        #expect(RunAnalysis(run).total.energy == 20)
+
+        var overlap = RunRecording(startedAt: .now, elapsed: 120)
+        overlap.recoverWatchData(live: [], energy: [first, second], pulse: [],
+                                 calories: [Measured(start: 30, end: 90, amount: 10)])
+        #expect(overlap.energy == [first, second])
     }
 }
