@@ -145,7 +145,7 @@ jobs:
           [[ $original == "$tree" ]] || exit 0
           statuses=$(gh api "$api/commits/$head/statuses?per_page=100") || exit 0
           if jq -e --arg expected "tree $tree" '
-            [.[] | select(.context == "fleet/ios-v1")] | first |
+            [.[] | select((.context | ascii_downcase) == "fleet/ios-v1")] | first |
             .creator.id == 169835201 and .state == "success" and .description == $expected
           ' <<<"$statuses" >/dev/null; then
             echo "Verified full iOS run for $head and tree $tree"
