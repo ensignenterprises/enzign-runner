@@ -69,15 +69,19 @@ final class GroupTests: XCTestCase {
         XCTAssertEqual(edit.value as? String, "Raelyn")
         edit.tap()
         XCTAssertTrue(field.waitForExistence(timeout: 10))
-        field.tap()
-        field.typeText(" A")
+        XCTAssertEqual(field.value as? String, "Raelyn")
+        // Put the cursor at the end and avoid accepting a keyboard suggestion with a space.
+        field.coordinate(withNormalizedOffset: CGVector(dx: 0.85, dy: 0.5)).tap()
+        field.typeText("2")
+        XCTAssertEqual(field.value as? String, "Raelyn2")
         app.alerts.buttons["OK"].tap()
-        waitUntil("Settings kept the old name") { edit.value as? String == "Raelyn A" }
+        XCTAssertTrue(wait(10) { edit.value as? String == "Raelyn2" }, "Settings showed \(edit.value as? String ?? "no name")")
+        save("145-settings-name")
         app.swipeDown(velocity: .fast)
         waitUntil("Settings stayed open") { !edit.exists }
         row.tap()
         app.buttons["People"].tap()
-        XCTAssertTrue(app.staticTexts["Raelyn A"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.staticTexts["Raelyn2"].waitForExistence(timeout: 10))
     }
 
     @MainActor func testWaitsForTheHost() {
